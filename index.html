@@ -264,24 +264,40 @@
           <article class="space-card">
             <p class="space-eyebrow">PRIVATE PHOTO SHELF</p>
             <h2>Keep the moments you want to revisit.</h2>
-            <p class="space-muted" style="margin:7px 0 18px;font-size:13px">Photos are stored in a private bucket. Choose the date they belong to, add a caption, and filter them whenever you need.</p>
+            <p class="space-muted" style="margin:7px 0 18px;font-size:13px">Create albums for shared topics, then add photos from different days. Every photo keeps its own date.</p>
+
+            <div class="gallery-album-header">
+              <div>
+                <p class="space-eyebrow">YOUR PHOTO ALBUMS</p>
+                <p class="space-muted" style="margin:4px 0 0;font-size:12px">Group related memories together.</p>
+              </div>
+              <button id="gallery-album-create" class="space-button" type="button">New album</button>
+            </div>
+            <div id="gallery-albums" class="gallery-albums" aria-label="Photo albums"></div>
+
             <div class="gallery-upload">
-              <label class="space-field">Photo date
+              <label class="space-field">Default photo date
                 <input id="gallery-date" type="date" required>
               </label>
-              <label class="space-field">Caption
-                <input id="gallery-caption" type="text" maxlength="180" placeholder="A little note for this memory">
+              <label class="space-field">Caption (optional)
+                <input id="gallery-caption" type="text" maxlength="180" placeholder="A little note for these memories">
+              </label>
+              <label class="space-field">Add to album
+                <select id="gallery-album-select">
+                  <option value="">No album · keep unsorted</option>
+                </select>
               </label>
               <div class="space-inline">
                 <input id="gallery-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden>
                 <button id="gallery-select" class="space-button secondary" type="button">Choose photos</button>
-                <button id="gallery-upload" class="space-button" type="button" disabled>Save to gallery</button>
+                <button id="gallery-upload" class="space-button" type="button" disabled>Save photos</button>
                 <span id="gallery-file-count" class="space-muted" style="font-size:10px">No photos selected</span>
               </div>
+              <div id="gallery-file-queue" class="gallery-file-queue" hidden></div>
             </div>
 
             <div class="gallery-tools">
-              <label class="space-field">Search captions or dates
+              <label class="space-field">Search captions, dates or albums
                 <input id="gallery-search" type="search" placeholder="Search the gallery">
               </label>
               <label class="space-field">Year
@@ -300,7 +316,6 @@
             <div id="gallery-grid" class="gallery-grid"></div>
           </article>
         </section>
-
         <section id="space-voices" class="space-view" hidden>
           <article class="space-card voice-library-intro">
             <p class="space-eyebrow">KEEP THE LITTLE VOICES</p>
@@ -628,6 +643,23 @@
       <div class="space-dialog-actions">
         <button id="note-cancel" class="space-button ghost" type="button">Cancel</button>
         <button class="space-button" type="submit">Save note</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="gallery-album-dialog" class="space-dialog">
+    <form id="gallery-album-form">
+      <h2 id="gallery-album-dialog-title">Create a photo album</h2>
+      <label class="space-field">Album name
+        <input id="gallery-album-name" type="text" maxlength="80" placeholder="e.g. Little trips, birthdays, our cats..." required>
+      </label>
+      <label class="space-field">Description (optional)
+        <textarea id="gallery-album-description" maxlength="240" rows="3" placeholder="What moments belong in this album?"></textarea>
+      </label>
+      <div class="space-dialog-actions gallery-album-dialog-actions">
+        <button id="gallery-album-delete" class="space-button ghost danger" type="button" hidden>Delete album</button>
+        <button id="gallery-album-cancel" class="space-button ghost" type="button">Cancel</button>
+        <button class="space-button" type="submit">Save album</button>
       </div>
     </form>
   </dialog>
