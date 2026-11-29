@@ -2769,7 +2769,7 @@ const EXPORT_CATEGORIES = [
   },
   {
     id: 'calendar',
-    label: 'Calendar & timeline',
+    label: 'Calendar & ideas',
     tables: [
       { name: 'relationship_events', keys: ['id'], dateColumn: 'event_date', dateType: 'date' },
       { name: 'relationship_timeline_entries', keys: ['id'], dateColumn: 'milestone_date', dateType: 'date' },
