@@ -2809,3 +2809,10 @@ html, body { background: #05040a; }
   #space-storage .storage-optimizer-stats > div { display: block; }
   #space-storage .storage-optimizer-stats small { margin-top: 5px; text-align: left; }
 }
+
+#space-gallery .gallery-upload-help {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--ash);
+  font: 10px/1.45 var(--font);
+}
