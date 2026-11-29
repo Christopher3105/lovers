@@ -14,6 +14,9 @@ const state = {
   events: [],
   tasks: [],
   photos: [],
+  albums: [],
+  selectedAlbumId: null,
+  editingAlbumId: null,
   editingPhotoId: null,
   voices: [],
   voiceUrls: new Map(),
@@ -188,6 +191,7 @@ function setupRealtime() {
   for (const table of [
     'relationship_events',
     'relationship_photos',
+    'relationship_photo_albums',
     'relationship_timeline_entries',
     'relationship_daily_checkins',
     'relationship_voice_records',
@@ -229,6 +233,10 @@ function resetSpace() {
   state.events = [];
   state.tasks = [];
   state.photos = [];
+  state.albums = [];
+  state.selectedAlbumId = null;
+  state.editingAlbumId = null;
+  state.editingPhotoId = null;
   state.voices = [];
   state.voiceUrls.clear();
   state.milestones = [];
@@ -884,32 +892,135 @@ function populateGalleryYears() {
   if (years.includes(Number(selected))) select.value = selected;
 }
 
+function populateGalleryAlbumSelect() {
+  const select = $('gallery-album-select');
+  if (!select) return;
+  const selected = select.value || state.selectedAlbumId || '';
+  select.replaceChildren(new Option('No album · keep unsorted', ''));
+  for (const album of state.albums) select.add(new Option(album.name, album.id));
+  select.value = state.albums.some((album) => album.id === selected) ? selected : '';
+}
+
 function filteredPhotos() {
   const query = $('gallery-search').value.trim().toLowerCase();
   const year = $('gallery-year').value;
   const month = $('gallery-month').value;
   return state.photos.filter((photo) => {
-    const matchesQuery = !query || photo.caption.toLowerCase().includes(query) || photo.photo_date.includes(query);
+    const albumName = state.albums.find((album) => album.id === photo.album_id)?.name || '';
+    const searchable = `${photo.caption || ''} ${photo.photo_date} ${albumName}`.toLowerCase();
+    const matchesQuery = !query || searchable.includes(query);
     const matchesYear = !year || photo.photo_date.startsWith(`${year}-`);
     const matchesMonth = !month || photo.photo_date.slice(5, 7) === month;
-    return matchesQuery && matchesYear && matchesMonth;
+    const matchesAlbum = !state.selectedAlbumId || photo.album_id === state.selectedAlbumId;
+    return matchesQuery && matchesYear && matchesMonth && matchesAlbum;
   });
 }
 
 async function loadPhotos() {
   if (!state.user || state.loadingPhotos) return;
   state.loadingPhotos = true;
-  const { data, error } = await sb.from('relationship_photos').select('*')
-    .order('photo_date', { ascending: false }).order('created_at', { ascending: false });
+  const [photosResult, albumsResult] = await Promise.all([
+    sb.from('relationship_photos').select('*')
+      .order('photo_date', { ascending: false }).order('created_at', { ascending: false }),
+    sb.from('relationship_photo_albums').select('*').order('name', { ascending: true }),
+  ]);
   state.loadingPhotos = false;
-  if (error) {
-    toast(`Couldn't load gallery: ${error.message}`);
+
+  if (photosResult.error) {
+    toast(`Couldn't load gallery: ${photosResult.error.message}`);
     return;
   }
-  state.photos = data || [];
+  if (albumsResult.error) {
+    state.albums = [];
+    toast(`Couldn't load photo albums: ${albumsResult.error.message}`);
+  } else {
+    state.albums = albumsResult.data || [];
+  }
+
+  state.photos = photosResult.data || [];
+  if (state.selectedAlbumId && !state.albums.some((album) => album.id === state.selectedAlbumId)) {
+    state.selectedAlbumId = null;
+  }
   state.signedUrls.clear();
   populateGalleryYears();
+  populateGalleryAlbumSelect();
+  renderGalleryAlbums();
   await renderGallery();
+}
+
+function renderGalleryAlbums() {
+  const container = $('gallery-albums');
+  if (!container) return;
+  container.replaceChildren();
+
+  const allCard = document.createElement('div');
+  allCard.className = `gallery-album-card${state.selectedAlbumId ? '' : ' active'}`;
+  const allPick = document.createElement('button');
+  allPick.type = 'button';
+  allPick.className = 'gallery-album-pick';
+  allPick.setAttribute('aria-pressed', String(!state.selectedAlbumId));
+  const allKicker = document.createElement('span');
+  allKicker.className = 'gallery-album-kicker';
+  allKicker.textContent = 'COLLECTION';
+  const allTitle = document.createElement('strong');
+  allTitle.textContent = 'All photos';
+  const allMeta = document.createElement('small');
+  allMeta.textContent = `${state.photos.length} ${state.photos.length === 1 ? 'photo' : 'photos'} · every album`;
+  allPick.append(allKicker, allTitle, allMeta);
+  allPick.addEventListener('click', () => {
+    state.selectedAlbumId = null;
+    renderGalleryAlbums();
+    renderGallery();
+  });
+  allCard.append(allPick);
+  container.append(allCard);
+
+  for (const album of state.albums) {
+    const photos = state.photos.filter((photo) => photo.album_id === album.id);
+    const dateCount = new Set(photos.map((photo) => photo.photo_date)).size;
+    const card = document.createElement('div');
+    card.className = `gallery-album-card${state.selectedAlbumId === album.id ? ' active' : ''}`;
+
+    const pick = document.createElement('button');
+    pick.type = 'button';
+    pick.className = 'gallery-album-pick';
+    pick.setAttribute('aria-pressed', String(state.selectedAlbumId === album.id));
+    const kicker = document.createElement('span');
+    kicker.className = 'gallery-album-kicker';
+    kicker.textContent = 'PHOTO ALBUM';
+    const title = document.createElement('strong');
+    title.textContent = album.name;
+    const meta = document.createElement('small');
+    const countText = `${photos.length} ${photos.length === 1 ? 'photo' : 'photos'} · ${dateCount} ${dateCount === 1 ? 'date' : 'dates'}`;
+    meta.textContent = album.description ? `${countText} · ${album.description}` : countText;
+    pick.append(kicker, title, meta);
+    pick.addEventListener('click', () => {
+      state.selectedAlbumId = album.id;
+      $('gallery-album-select').value = album.id;
+      renderGalleryAlbums();
+      renderGallery();
+    });
+    card.append(pick);
+
+    if (album.created_by === state.user?.id) {
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'gallery-album-edit';
+      edit.title = 'Edit album';
+      edit.setAttribute('aria-label', `Edit album ${album.name}`);
+      edit.innerHTML = icons.edit;
+      edit.addEventListener('click', () => openAlbumDialog(album));
+      card.append(edit);
+    }
+    container.append(card);
+  }
+
+  if (!state.albums.length) {
+    const empty = document.createElement('p');
+    empty.className = 'gallery-album-empty';
+    empty.textContent = 'Create an album to group photos by topic.';
+    container.append(empty);
+  }
 }
 
 async function renderGallery() {
@@ -920,7 +1031,13 @@ async function renderGallery() {
 
   grid.replaceChildren();
   if (!photos.length) {
-    grid.append(makeEmpty(state.photos.length ? 'No photos match these filters.' : 'Your gallery is waiting for its first photo.'));
+    const selectedAlbum = state.albums.find((album) => album.id === state.selectedAlbumId);
+    grid.append(makeEmpty(state.photos.length
+      ? 'No photos match these filters.'
+      : 'Your gallery is waiting for its first photo.'));
+    if (!state.photos.length && selectedAlbum) {
+      grid.lastElementChild.textContent = `The album “${selectedAlbum.name}” is ready for its first photo.`;
+    }
     return;
   }
 
@@ -956,7 +1073,12 @@ async function renderGallery() {
     const caption = document.createElement('strong');
     caption.textContent = photo.caption || 'A saved moment';
     const detail = document.createElement('span');
-    detail.textContent = `${formatDate(photo.photo_date, { day: 'numeric', month: 'short', year: 'numeric' })} · ${state.names.get(photo.uploaded_by) || 'One of you'}`;
+    const albumName = state.albums.find((album) => album.id === photo.album_id)?.name;
+    detail.textContent = [
+      formatDate(photo.photo_date, { day: 'numeric', month: 'short', year: 'numeric' }),
+      state.names.get(photo.uploaded_by) || 'One of you',
+      albumName ? `Album: ${albumName}` : '',
+    ].filter(Boolean).join(' · ');
     copy.append(caption, detail);
     meta.append(copy);
 
@@ -972,14 +1094,24 @@ async function renderGallery() {
       edit.innerHTML = icons.edit;
       edit.addEventListener('click', () => openCaptionEditor(photo));
 
+      const albumSelect = document.createElement('select');
+      albumSelect.className = 'gallery-item-album-select';
+      albumSelect.setAttribute('aria-label', 'Move photo to an album');
+      albumSelect.title = 'Move photo to an album';
+      albumSelect.add(new Option('No album', ''));
+      for (const album of state.albums) albumSelect.add(new Option(album.name, album.id));
+      albumSelect.value = photo.album_id || '';
+      albumSelect.addEventListener('change', () => movePhotoToAlbum(photo, albumSelect.value));
+
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.className = 'gallery-remove';
       remove.setAttribute('aria-label', 'Delete this photo');
+      remove.title = 'Delete photo';
       remove.innerHTML = icons.trash;
       remove.addEventListener('click', () => deletePhoto(photo));
 
-      actions.append(edit, remove);
+      actions.append(edit, albumSelect, remove);
       meta.append(actions);
     }
 
@@ -988,6 +1120,116 @@ async function renderGallery() {
   }
 }
 
+function openAlbumDialog(album = null) {
+  state.editingAlbumId = album?.id || null;
+  $('gallery-album-dialog-title').textContent = album ? 'Edit photo album' : 'Create a photo album';
+  $('gallery-album-name').value = album?.name || '';
+  $('gallery-album-description').value = album?.description || '';
+  $('gallery-album-delete').hidden = !album || album.created_by !== state.user?.id;
+  $('gallery-album-dialog').showModal();
+  $('gallery-album-name').focus();
+}
+
+async function saveAlbum(event) {
+  event.preventDefault();
+  if (!state.user) return;
+  const name = $('gallery-album-name').value.trim();
+  const description = $('gallery-album-description').value.trim();
+  if (!name) return $('gallery-album-name').focus();
+
+  let result;
+  if (state.editingAlbumId) {
+    result = await sb.from('relationship_photo_albums')
+      .update({ name, description })
+      .eq('id', state.editingAlbumId)
+      .select('*')
+      .single();
+  } else {
+    result = await sb.from('relationship_photo_albums')
+      .insert({ name, description, created_by: state.user.id })
+      .select('*')
+      .single();
+  }
+  if (result.error) {
+    toast(`Couldn't save album: ${result.error.message}`);
+    return;
+  }
+
+  const album = result.data;
+  state.selectedAlbumId = album.id;
+  $('gallery-album-dialog').close();
+  await loadPhotos();
+  $('gallery-album-select').value = album.id;
+  toast(state.editingAlbumId ? 'Album updated.' : 'Album created. Add photos whenever you like.');
+}
+
+async function deleteAlbum() {
+  const album = state.albums.find((item) => item.id === state.editingAlbumId);
+  if (!album || album.created_by !== state.user?.id) return;
+  const confirmed = confirm(`Delete the album “${album.name}”? Its photos will stay in the gallery, with no album.`);
+  if (!confirmed) return;
+
+  const { error } = await sb.from('relationship_photo_albums').delete().eq('id', album.id);
+  if (error) {
+    toast(`Couldn't delete album: ${error.message}`);
+    return;
+  }
+  if (state.selectedAlbumId === album.id) state.selectedAlbumId = null;
+  if ($('gallery-album-select').value === album.id) $('gallery-album-select').value = '';
+  $('gallery-album-dialog').close();
+  await loadPhotos();
+  toast('Album deleted. Its photos are still in your gallery.');
+}
+
+async function movePhotoToAlbum(photo, albumId) {
+  const { data, error } = await sb.from('relationship_photos')
+    .update({ album_id: albumId || null })
+    .eq('id', photo.id)
+    .select('*')
+    .single();
+  if (error) {
+    toast(`Couldn't move photo: ${error.message}`);
+    await renderGallery();
+    return;
+  }
+  state.photos = state.photos.map((item) => item.id === photo.id ? data : item);
+  renderGalleryAlbums();
+  await renderGallery();
+  toast(albumId ? 'Photo added to album.' : 'Photo moved to the unsorted gallery.');
+}
+
+function renderSelectedPhotoQueue() {
+  const files = [...($('gallery-file').files || [])];
+  const queue = $('gallery-file-queue');
+  queue.replaceChildren();
+  if (!files.length) {
+    queue.hidden = true;
+    return;
+  }
+
+  const title = document.createElement('p');
+  title.className = 'gallery-file-queue-title';
+  title.textContent = 'Set a date for each photo. The default date above is copied to all rows; change any row to give it a different date.';
+  queue.append(title);
+
+  const defaultDate = $('gallery-date').value || dateISO(new Date());
+  files.forEach((file, index) => {
+    const row = document.createElement('label');
+    row.className = 'gallery-file-queue-row';
+    const name = document.createElement('span');
+    name.textContent = file.name;
+    const date = document.createElement('input');
+    date.type = 'date';
+    date.className = 'gallery-file-date';
+    date.dataset.photoDate = 'true';
+    date.value = defaultDate;
+    date.required = true;
+    date.setAttribute('aria-label', `Date for ${file.name}`);
+    row.append(name, date);
+    queue.append(row);
+  });
+  queue.hidden = false;
+}
 
 function openCaptionEditor(photo) {
   state.editingPhotoId = photo.id;
@@ -1047,13 +1289,17 @@ async function uploadPhotos() {
   const files = [...(input.files || [])];
   if (!files.length || !state.user) return;
   const caption = $('gallery-caption').value.trim();
-  const photoDate = $('gallery-date').value || dateISO(new Date());
+  const defaultDate = $('gallery-date').value || dateISO(new Date());
+  const dates = [...$('gallery-file-queue').querySelectorAll('input[data-photo-date]')];
+  const albumId = $('gallery-album-select').value || null;
   const button = $('gallery-upload');
   button.disabled = true;
   button.textContent = 'Saving…';
   let saved = 0;
 
-  for (const file of files) {
+  for (let index = 0; index < files.length; index += 1) {
+    const file = files[index];
+    const photoDate = dates[index]?.value || defaultDate;
     if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
       toast(`${file.name}: use JPG, PNG, WEBP, or GIF.`);
       continue;
@@ -1081,6 +1327,7 @@ async function uploadPhotos() {
       caption,
       photo_date: photoDate,
       uploaded_by: state.user.id,
+      album_id: albumId,
     });
     if (rowError) {
       await sb.storage.from(BUCKET).remove([path]);
@@ -1092,8 +1339,10 @@ async function uploadPhotos() {
 
   input.value = '';
   $('gallery-file-count').textContent = 'No photos selected';
+  $('gallery-file-queue').replaceChildren();
+  $('gallery-file-queue').hidden = true;
   button.disabled = true;
-  button.textContent = 'Save to gallery';
+  button.textContent = 'Save photos';
   if (saved) {
     $('gallery-caption').value = '';
     await loadPhotos();
@@ -1109,8 +1358,20 @@ function wireGallery() {
       ? `${files.length} ${files.length === 1 ? 'photo selected' : 'photos selected'}`
       : 'No photos selected';
     $('gallery-upload').disabled = !files.length;
+    renderSelectedPhotoQueue();
+  });
+  $('gallery-date').addEventListener('change', () => {
+    const date = $('gallery-date').value || dateISO(new Date());
+    $('gallery-file-queue').querySelectorAll('.gallery-file-date').forEach((input) => {
+      input.value = date;
+    });
   });
   $('gallery-upload').addEventListener('click', uploadPhotos);
+  $('gallery-album-create').addEventListener('click', () => openAlbumDialog());
+  $('gallery-album-form').addEventListener('submit', saveAlbum);
+  $('gallery-album-cancel').addEventListener('click', () => $('gallery-album-dialog').close());
+  $('gallery-album-delete').addEventListener('click', deleteAlbum);
+  $('gallery-album-dialog').addEventListener('close', () => { state.editingAlbumId = null; });
   $('gallery-caption-form').addEventListener('submit', savePhotoCaption);
   $('gallery-caption-cancel').addEventListener('click', () => {
     state.editingPhotoId = null;
@@ -1125,7 +1386,6 @@ function wireGallery() {
     if (event.target === $('gallery-lightbox')) $('gallery-lightbox').close();
   });
 }
-
 
 /* ----------------------------- Our timeline ----------------------------- */
 async function loadTimeline() {
@@ -2026,6 +2286,7 @@ const EXPORT_CATEGORIES = [
     id: 'gallery',
     label: 'Photo gallery',
     tables: [
+      { name: 'relationship_photo_albums', keys: ['id'] },
       { name: 'relationship_photos', keys: ['id'], dateColumn: 'photo_date', dateType: 'date' },
     ],
     files: [{ table: 'relationship_photos', bucket: BUCKET, columns: ['storage_path'] }],
