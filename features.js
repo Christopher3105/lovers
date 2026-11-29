@@ -892,15 +892,6 @@ function populateGalleryYears() {
   if (years.includes(Number(selected))) select.value = selected;
 }
 
-function populateGalleryAlbumSelect() {
-  const select = $('gallery-album-select');
-  if (!select) return;
-  const selected = select.value || state.selectedAlbumId || '';
-  select.replaceChildren(new Option('No album · keep unsorted', ''));
-  for (const album of state.albums) select.add(new Option(album.name, album.id));
-  select.value = state.albums.some((album) => album.id === selected) ? selected : '';
-}
-
 function filteredPhotos() {
   if (!state.selectedAlbumId) return [];
   const query = $('gallery-search').value.trim().toLowerCase();
@@ -1139,7 +1130,6 @@ async function renderGallery() {
       albumSelect.className = 'gallery-item-album-select';
       albumSelect.setAttribute('aria-label', 'Move photo to an album');
       albumSelect.title = 'Move photo to an album';
-      albumSelect.add(new Option('No album', ''));
       for (const album of state.albums) albumSelect.add(new Option(album.name, album.id));
       albumSelect.value = photo.album_id || '';
       albumSelect.addEventListener('change', () => movePhotoToAlbum(photo, albumSelect.value));
@@ -1207,7 +1197,12 @@ async function saveAlbum(event) {
 async function deleteAlbum() {
   const album = state.albums.find((item) => item.id === state.editingAlbumId);
   if (!album || album.created_by !== state.user?.id) return;
-  const confirmed = confirm(`Delete the album “${album.name}”? Its photos will stay in the gallery, with no album.`);
+  const albumPhotos = state.photos.filter((photo) => photo.album_id === album.id);
+  if (albumPhotos.length) {
+    toast('Move or delete the photos in this album before deleting it.');
+    return;
+  }
+  const confirmed = confirm(`Delete the empty album “${album.name}”?`);
   if (!confirmed) return;
 
   const { error } = await sb.from('relationship_photo_albums').delete().eq('id', album.id);
