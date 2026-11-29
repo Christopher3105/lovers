@@ -1961,7 +1961,7 @@ function renderStorageDashboard(rows, photoCount, thumbnailCount, videoCount) {
   $('storage-storage-percent').textContent = storagePercent.toFixed(1) + '% of file storage used';
 
   const info = {
-    'Gallery media': { source: 'Gallery photos', icon: '▧', description: 'Photos, videos and small previews in your shared albums' },
+    'Gallery media': { source: 'Gallery photos', icon: '▧', description: 'Full-size photos and videos in your shared albums' },
     'Gallery previews': { source: 'Gallery previews', icon: '◫', description: 'Small versions that keep album browsing light' },
     'Chat images': { source: 'Chat images', icon: '▣', description: 'Pictures shared in conversations' },
     'Profile media': { source: 'Profile media', icon: '◎', description: 'Avatars, covers and profile audio' },
