@@ -870,3 +870,8 @@ revoke all on function public.get_lovers_storage_usage() from public;
 revoke all on function public.get_lovers_storage_usage() from anon;
 grant execute on function public.get_lovers_storage_usage() to authenticated;
 
+
+
+-- Index used for thumbnail ownership and profile cleanup.
+create index if not exists relationship_photo_thumbnails_created_by_idx
+  on public.relationship_photo_thumbnails(created_by);
