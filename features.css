@@ -755,18 +755,6 @@ html, body { background: #05040a; }
   .date-idea-list { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
-  .timeline-intro { align-items: flex-start; flex-direction: column; }
-  .timeline-intro .space-button { width: 100%; }
-  .timeline-filter-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .timeline-filter-row .gallery-count { grid-column: 1 / -1; justify-self: start; margin: 0; }
-  .timeline-feed { gap: 10px; }
-  .timeline-item { grid-template-columns: 15px minmax(0, 1fr); gap: 8px; }
-  .timeline-feed::before { left: 6px; }
-  .timeline-marker { width: 10px; height: 10px; margin: 16px 0 0 2px; }
-  .timeline-card { padding: 13px; border-radius: 12px; }
-  .timeline-card h3 { font-size: 15px; }
-  .timeline-card > p { font-size: 12px; }
-  .timeline-meta { align-items: flex-start; flex-direction: column; gap: 4px; }
   .date-jar-hero { padding: 22px 17px; }
   .date-picked { min-height: 145px; padding: 16px; }
   .date-idea-list { grid-template-columns: minmax(0, 1fr); }
@@ -782,7 +770,6 @@ html, body { background: #05040a; }
 @media (max-width: 390px) {
   .mood-choice > span { font-size: 20px; }
   .mood-choice small { font-size: 8px; }
-  .timeline-card { padding: 11px; }
 }
 
 
