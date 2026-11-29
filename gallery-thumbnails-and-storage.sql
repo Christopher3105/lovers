@@ -1,0 +1,84 @@
+-- Lightweight gallery previews and private storage dashboard metrics.
+
+create table if not exists public.relationship_photo_thumbnails (
+  photo_id uuid primary key references public.relationship_photos(id) on delete cascade,
+  thumbnail_path text not null unique,
+  created_by uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+
+alter table public.relationship_photo_thumbnails enable row level security;
+
+drop policy if exists "Couple members can view gallery thumbnails"
+  on public.relationship_photo_thumbnails;
+create policy "Couple members can view gallery thumbnails"
+  on public.relationship_photo_thumbnails for select to authenticated
+  using (exists (select 1 from public.relationship_members m where m.user_id = (select auth.uid())));
+
+drop policy if exists "Members can register their own gallery thumbnails"
+  on public.relationship_photo_thumbnails;
+create policy "Members can register their own gallery thumbnails"
+  on public.relationship_photo_thumbnails for insert to authenticated
+  with check (
+    created_by = (select auth.uid())
+    and exists (select 1 from public.relationship_members m where m.user_id = (select auth.uid()))
+  );
+
+grant select, insert on public.relationship_photo_thumbnails to authenticated;
+
+drop policy if exists "Relationship members can delete gallery preview files" on storage.objects;
+create policy "Relationship members can delete gallery preview files"
+  on storage.objects for delete to authenticated
+  using (
+    bucket_id = 'relationship-gallery'
+    and (storage.foldername(name))[2] = '_thumbnails'
+    and exists (select 1 from public.relationship_members m where m.user_id = (select auth.uid()))
+  );
+
+create or replace function public.get_lovers_storage_usage()
+returns table (category text, bytes bigint, file_count bigint, metric_type text)
+language sql
+stable
+security invoker
+set search_path = ''
+as $function$
+  with authorized_member as (
+    select exists (
+      select 1 from public.relationship_members m where m.user_id = (select auth.uid())
+    ) as allowed
+  ),
+  database_usage as (
+    select pg_catalog.pg_database_size(pg_catalog.current_database())::bigint as used_bytes
+    from authorized_member where allowed
+  ),
+  storage_usage as (
+    select
+      o.bucket_id,
+      (o.bucket_id = 'relationship-gallery' and (storage.foldername(o.name))[2] = '_thumbnails') as is_preview,
+      coalesce(sum(coalesce(nullif(o.metadata->>'size', '')::bigint, 0)), 0)::bigint as used_bytes,
+      count(*)::bigint as used_files
+    from storage.objects o
+    cross join authorized_member a
+    where a.allowed and o.bucket_id in ('relationship-gallery','chat-images','profile-media','relationship-voice')
+    group by o.bucket_id, is_preview
+  )
+  select 'Database'::text, d.used_bytes, 0::bigint, 'database'::text from database_usage d
+  union all
+  select
+    case
+      when s.bucket_id = 'relationship-gallery' and s.is_preview then 'Gallery previews'
+      when s.bucket_id = 'relationship-gallery' then 'Gallery photos'
+      when s.bucket_id = 'chat-images' then 'Chat images'
+      when s.bucket_id = 'profile-media' then 'Profile media'
+      when s.bucket_id = 'relationship-voice' then 'Voice recordings'
+      else s.bucket_id
+    end::text,
+    s.used_bytes,
+    s.used_files,
+    'storage'::text
+  from storage_usage s;
+$function$;
+
+revoke all on function public.get_lovers_storage_usage() from public;
+revoke all on function public.get_lovers_storage_usage() from anon;
+grant execute on function public.get_lovers_storage_usage() to authenticated;
