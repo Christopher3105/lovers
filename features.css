@@ -1892,7 +1892,7 @@ html, body { background: #05040a; }
   }
 
   #space-gallery .gallery-file-queue-row {
-    grid-template-columns: minmax(0, 1fr) 112px;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   #space-gallery .gallery-photo-meta {
