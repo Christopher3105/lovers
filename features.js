@@ -1032,12 +1032,12 @@ async function renderGallery() {
   grid.replaceChildren();
   if (!photos.length) {
     const selectedAlbum = state.albums.find((album) => album.id === state.selectedAlbumId);
-    grid.append(makeEmpty(state.photos.length
-      ? 'No photos match these filters.'
-      : 'Your gallery is waiting for its first photo.'));
-    if (!state.photos.length && selectedAlbum) {
-      grid.lastElementChild.textContent = `The album “${selectedAlbum.name}” is ready for its first photo.`;
-    }
+    const emptyMessage = selectedAlbum
+      ? `The album “${selectedAlbum.name}” is ready for its first photo.`
+      : state.photos.length
+        ? 'No photos match these filters.'
+        : 'Your gallery is waiting for its first photo.';
+    grid.append(makeEmpty(emptyMessage));
     return;
   }
 
@@ -1137,8 +1137,9 @@ async function saveAlbum(event) {
   const description = $('gallery-album-description').value.trim();
   if (!name) return $('gallery-album-name').focus();
 
+  const wasEditing = Boolean(state.editingAlbumId);
   let result;
-  if (state.editingAlbumId) {
+  if (wasEditing) {
     result = await sb.from('relationship_photo_albums')
       .update({ name, description })
       .eq('id', state.editingAlbumId)
@@ -1160,7 +1161,7 @@ async function saveAlbum(event) {
   $('gallery-album-dialog').close();
   await loadPhotos();
   $('gallery-album-select').value = album.id;
-  toast(state.editingAlbumId ? 'Album updated.' : 'Album created. Add photos whenever you like.');
+  toast(wasEditing ? 'Album updated.' : 'Album created. Add photos whenever you like.');
 }
 
 async function deleteAlbum() {
