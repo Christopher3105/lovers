@@ -263,9 +263,9 @@
 
         <section id="space-gallery" class="space-view" hidden>
           <article class="space-card">
-            <p class="space-eyebrow">PRIVATE PHOTO SHELF</p>
+            <p class="space-eyebrow">PRIVATE MEMORY SHELF</p>
             <h2>Keep the moments you want to revisit.</h2>
-            <p class="space-muted" style="margin:7px 0 18px;font-size:13px">Create albums for shared topics, then add photos from different days. Every photo keeps its own date.</p>
+            <p class="space-muted" style="margin:7px 0 18px;font-size:13px">Keep photos and videos together in the same albums. Every memory keeps its own date.</p>
 
             <section id="gallery-album-overview" class="gallery-album-overview">
               <div class="gallery-album-header">
@@ -275,7 +275,7 @@
                 </div>
                 <button id="gallery-album-create" class="space-button" type="button">+ New album</button>
               </div>
-              <div id="gallery-albums" class="gallery-albums" aria-label="Photo albums"></div>
+              <div id="gallery-albums" class="gallery-albums" aria-label="Memory albums"></div>
             </section>
 
             <section id="gallery-album-detail" class="gallery-album-detail" hidden>
@@ -283,7 +283,7 @@
                 <button id="gallery-back-to-albums" class="gallery-back-button" type="button">
                   <span aria-hidden="true">←</span> All albums
                 </button>
-                <span class="gallery-detail-kicker">THE TV GIRL ARCHIVE · PERSONAL MEMORIES</span>
+                <span class="gallery-detail-kicker">A SHARED ARCHIVE · PERSONAL MEMORIES</span>
               </div>
               <div class="gallery-detail-heading">
                 <div class="gallery-detail-copy">
@@ -294,27 +294,34 @@
                 </div>
                 <div class="gallery-detail-actions">
                   <button id="gallery-detail-edit" class="space-button ghost" type="button">Edit</button>
-                  <button id="gallery-add-photos" class="space-button" type="button">+ Add photos</button>
+                  <button id="gallery-add-photos" class="space-button" type="button">+ Add media</button>
                 </div>
               </div>
 
               <div id="gallery-upload" class="gallery-upload" hidden>
-                <label class="space-field">Default photo date
+                <label class="space-field">Default memory date
                   <input id="gallery-date" type="date" required>
                 </label>
                 <label class="space-field">Caption (optional)
                   <input id="gallery-caption" type="text" maxlength="180" placeholder="A little note for these memories">
                 </label>
                 <div class="space-inline">
-                  <input id="gallery-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden>
-                  <button id="gallery-select" class="space-button secondary" type="button">Choose photos</button>
-                  <button id="gallery-upload-submit" class="space-button" type="button" disabled>Save photos</button>
+                  <input id="gallery-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,video/x-m4v,.mov,.mp4,.m4v,.webm" multiple hidden>
+                  <button id="gallery-select" class="space-button secondary" type="button">Choose photos or videos</button>
+                  <button id="gallery-upload-submit" class="space-button" type="button" disabled>Save memories</button>
                   <button id="gallery-upload-cancel" class="space-button ghost" type="button">Cancel</button>
                   <span id="gallery-file-count" class="space-muted" style="font-size:10px">No photos selected</span>
                 </div>
                 <div id="gallery-file-queue" class="gallery-file-queue" hidden></div>
+                <progress id="gallery-upload-progress" class="gallery-upload-progress" max="100" value="0" hidden></progress>
+                <p id="gallery-upload-status" class="gallery-upload-status" role="status" aria-live="polite"></p>
               </div>
 
+              <div class="gallery-media-filters" role="group" aria-label="Filter album memories">
+                <button type="button" class="gallery-media-filter active" data-gallery-filter="all" aria-pressed="true">All</button>
+                <button type="button" class="gallery-media-filter" data-gallery-filter="image" aria-pressed="false">Photos</button>
+                <button type="button" class="gallery-media-filter" data-gallery-filter="video" aria-pressed="false">Videos</button>
+              </div>
               <div class="gallery-tools">
                 <label class="space-field">Find a memory
                   <input id="gallery-search" type="search" placeholder="Search captions or dates">
@@ -600,8 +607,9 @@
                 </div>
                 <p class="storage-optimizer-intro">Your older photos include some very large files. Create small WebP previews for the gallery while keeping every original photo available in full resolution.</p>
                 <div class="storage-optimizer-stats">
-                  <div><strong id="storage-photo-count">— gallery photos</strong><small>In your albums</small></div>
-                  <div><strong id="storage-preview-count">— previews ready</strong><small>Lightweight versions</small></div>
+                  <div><strong id="storage-photo-count">— photos</strong><small>In your albums</small></div>
+                  <div><strong id="storage-video-count">— videos</strong><small>In your albums</small></div>
+                  <div><strong id="storage-preview-count">— previews ready</strong><small>Lightweight image versions</small></div>
                   <div><strong id="storage-pending-count">Checking…</strong><small>Optimization status</small></div>
                 </div>
                 <progress id="storage-optimization-progress" class="storage-progress" max="100" value="0" hidden></progress>
@@ -758,6 +766,7 @@
       <button id="gallery-lightbox-close" class="space-button ghost" type="button">Close</button>
     </div>
     <img id="gallery-lightbox-image" alt="Saved gallery photo">
+    <video id="gallery-lightbox-video" controls playsinline preload="metadata" hidden></video>
     <p id="gallery-lightbox-caption"></p>
   </dialog>
 
