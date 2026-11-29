@@ -2664,3 +2664,135 @@ html, body { background: #05040a; }
 .home-stat span { display: block; margin-top: 6px; color: var(--ash); font-size: 11px; }
 .home-stats-note { min-height: 14px; margin: 12px 0 0; color: var(--ash); font-size: 9px; letter-spacing: .04em; }
 @media (max-width: 760px) { .home-stats-grid { gap: 8px; } .home-stat { padding: 13px 11px; } }
+
+/* ---------- Shared Bucket List ---------- */
+.bucket-hero {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 92% 0%, rgb(255 22 143 / .18), transparent 38%),
+    radial-gradient(ellipse at 0% 100%, rgb(20 120 255 / .16), transparent 42%),
+    linear-gradient(145deg, #171020, #0c0b17 78%);
+}
+.bucket-hero h2 {
+  margin: 0;
+  color: var(--bone);
+  font-family: var(--display);
+  font-size: clamp(27px, 3.3vw, 38px);
+  font-weight: 400;
+  line-height: 1.12;
+}
+.bucket-hero > p.space-muted {
+  max-width: 620px;
+  margin: 9px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.bucket-progress-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 25px 0 9px;
+}
+.bucket-progress-heading strong {
+  color: var(--bone);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.bucket-progress-heading span {
+  color: var(--ash);
+  font-size: 11px;
+}
+.bucket-progress-track {
+  height: 9px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(255 255 255 / .09);
+}
+.bucket-progress-track > span {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--blue), var(--pink));
+  transition: width .25s ease;
+}
+.bucket-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(260px, .8fr);
+  align-items: start;
+  gap: 16px;
+  margin-top: 16px;
+}
+.bucket-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 17px;
+}
+.bucket-section-heading .space-eyebrow { margin-bottom: 5px; }
+.bucket-section-heading h2 {
+  margin: 0;
+  color: var(--bone);
+  font-size: 20px;
+}
+.bucket-section-count {
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgb(255 255 255 / .035);
+  color: var(--blue-hi);
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.bucket-main .task-add-form { margin: 0 0 18px; }
+.bucket-main .task-add-form input {
+  min-width: 0;
+  min-height: 44px;
+  padding: 11px 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  outline: none;
+  background: #100c16;
+  color: var(--bone);
+  font: inherit;
+  font-size: 13px;
+}
+.bucket-main .task-add-form input:focus {
+  border-color: var(--pink);
+  box-shadow: 0 0 0 3px rgb(255 22 143 / .10);
+}
+.bucket-main .task-add-form input::placeholder { color: #8d7b94; }
+.bucket-item-copy { min-width: 0; }
+.bucket-completed-note {
+  margin: 14px 0 0;
+  color: var(--ash);
+  font-size: 10px;
+  line-height: 1.55;
+}
+.bucket-total-note {
+  margin: 12px 2px 0;
+  color: var(--ash);
+  font-size: 10px;
+  text-align: right;
+}
+.bucket-completed .task-row { background: rgb(255 255 255 / .018); }
+.bucket-completed .task-row.done .task-row-title { color: #a99aaa; }
+@media (max-width: 920px) {
+  .bucket-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .bucket-hero { padding: 21px 16px; }
+  .bucket-progress-heading { margin-top: 20px; }
+  .bucket-layout { gap: 12px; margin-top: 12px; }
+  .bucket-main .task-add-form { grid-template-columns: minmax(0, 1fr); }
+  .bucket-main .task-add-form .space-button { width: 100%; }
+  .bucket-total-note { text-align: left; }
+}
