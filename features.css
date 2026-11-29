@@ -1066,44 +1066,6 @@ html, body { background: #05040a; }
 }
 
 
-/* Daily check-in refinement */
-.checkin-hero{max-width:940px;margin-inline:auto;padding:clamp(20px,4vw,34px)}
-.checkin-hero>h2{max-width:680px}
-.mood-picker{max-width:100%;gap:8px}
-.mood-choice{min-height:84px;border-radius:16px}
-.checkin-energy-control,.checkin-highlight-field,.checkin-note-field{max-width:760px}
-.checkin-energy-control{margin:0 0 17px;padding:15px 16px 12px;border:1px solid rgb(255 255 255 / .07);border-radius:15px;background:rgb(255 255 255 / .025)}
-.checkin-control-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.checkin-control-heading strong{color:var(--bone);font-size:12px}
-.checkin-control-heading span{color:var(--blue-hi);font-size:11px;font-weight:750}
-#checkin-energy{display:block;width:100%;margin:14px 0 4px;accent-color:var(--pink)}
-.checkin-energy-labels{display:flex;justify-content:space-between;color:#95859d;font-size:10px}
-.checkin-highlight-field input{width:100%;min-height:44px;padding:11px 13px;border:1px solid var(--line);border-radius:11px;background:#100c16;color:var(--bone);font:inherit;font-size:13px}
-.checkin-highlight-field input:focus{outline:none;border-color:var(--pink);box-shadow:0 0 0 3px rgb(255 22 143 / .12)}
-.checkin-highlight-field{margin-bottom:14px}.checkin-note-field{margin-bottom:16px}
-.checkin-people-card{max-width:940px;margin-inline:auto}
-.checkin-people{grid-template-columns:repeat(2,minmax(0,1fr))}
-.checkin-person-card{padding:17px;background:linear-gradient(145deg,rgb(255 255 255 / .035),transparent 70%),rgb(255 255 255 / .025)}
-.checkin-person-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.checkin-state{flex:none;padding:4px 8px;border-radius:999px;font-size:9px;font-weight:800}
-.checkin-state.complete{color:#a6e7cb;background:rgb(67 190 135 / .10)}
-.checkin-state.pending{color:#b7a8bf;background:rgb(255 255 255 / .06)}
-.checkin-person-mood{margin-top:14px;font-size:19px}
-.checkin-person-details{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;color:var(--blue-hi);font-size:10px;font-weight:700}
-.checkin-highlight-display{margin:11px 0 0;color:var(--pink-hi);font-size:12px;font-weight:700;overflow-wrap:anywhere}
-.checkin-person-note,.checkin-person-pending{margin:8px 0 0;color:#c4b5ca;font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
-.checkin-person-card>small{margin-top:13px}
-.checkin-history{max-width:940px;margin:14px auto 0}
-.checkin-history-row{grid-template-columns:minmax(100px,.45fr) minmax(0,1.55fr);padding:13px 14px}
-@media(max-width:760px){
- .checkin-hero{padding:18px 15px}
- .checkin-hero>h2{font-size:29px;line-height:1.12}
- .mood-picker{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
- .mood-choice{min-height:74px;padding:8px 2px;border-radius:12px}
- .mood-choice>span{font-size:22px}.mood-choice small{font-size:8px}
- .checkin-people{grid-template-columns:minmax(0,1fr)}
- .checkin-history-row{grid-template-columns:minmax(0,1fr);gap:5px}
-}
 .top-search-button{display:grid;place-items:center;width:44px;height:44px;flex:none;border:1px solid rgb(20 120 255 / .32);border-radius:14px;background:rgb(20 120 255 / .10);color:var(--blue-hi)}
 .top-search-button svg{width:20px;height:20px}
 .mobile-more-menu{display:grid;gap:4px;position:fixed;z-index:36;right:14px;bottom:calc(78px + env(safe-area-inset-bottom));width:min(250px,calc(100vw - 28px));padding:8px;border:1px solid rgb(255 255 255 / .12);border-radius:16px;background:rgb(13 9 18 / .97);box-shadow:0 14px 40px rgb(0 0 0 / .55);backdrop-filter:blur(16px)}
@@ -2694,29 +2656,11 @@ html, body { background: #05040a; }
   font: 10px/1.45 var(--font);
 }
 
-/* ---------- Idea Jar page polish ---------- */
-#space-ideas .date-jar-layout > .space-card:not(.date-jar-hero) { align-self: stretch; }
-#space-ideas .date-jar-hero { min-height: 0; }
-#space-ideas .date-idea-form textarea { resize: vertical; min-height: 84px; }
-#space-ideas .date-idea-list-card { margin-top: 2px; }
-#space-ideas .date-idea-list-head h2 { margin: 0; color: var(--bone); }
-#space-ideas .date-idea-row { border-color: var(--line); background: rgb(255 255 255 / .025); }
-#space-ideas .date-idea-copy span { color: var(--ash); }
-#space-ideas .date-idea-remove { color: var(--ash); }
-#space-ideas .date-idea-remove:hover { color: var(--pink-hi); background: rgb(255 111 181 / .08); }
-#space-ideas .date-pick-button { font: 700 14px var(--font); }
-#space-ideas .date-jar-hero > p:not(.space-eyebrow):not(.date-jar-note) { color: var(--ash); }
-#space-ideas .date-picked { border-color: var(--line); background: rgb(0 0 0 / .24); }
-#space-ideas .date-picked p { color: var(--ash); }
-#space-ideas .date-picked-label { color: var(--blue-hi); }
-#space-ideas .date-category { border-color: rgb(111 176 255 / .24); color: var(--blue-hi); background: rgb(111 176 255 / .09); }
-#space-ideas .date-jar-note { color: var(--ash); }
-@media (max-width: 760px) {
-  #space-ideas .date-jar-layout { gap: 12px; }
-  #space-ideas .date-jar-hero { padding: 22px 17px; }
-  #space-ideas .date-picked { min-height: 145px; padding: 16px; }
-  #space-ideas .date-idea-list { grid-template-columns: minmax(0, 1fr); }
-  #space-ideas .date-idea-list-card { padding: 16px 13px; }
-  #space-ideas .date-idea-list-head { align-items: flex-start; flex-direction: column; gap: 4px; }
-  #space-ideas .date-idea-form .space-button { width: 100%; }
-}
+/* ---------- Our Corner shared totals ---------- */
+.home-stats-card h2 { margin: 0 0 15px; }
+.home-stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.home-stat { min-width: 0; padding: 15px 13px; border: 1px solid var(--line); border-radius: 14px; background: linear-gradient(145deg, rgb(255 255 255 / .035), transparent), var(--raised); }
+.home-stat strong { display: block; color: var(--bone); font-size: clamp(23px, 3vw, 30px); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.home-stat span { display: block; margin-top: 6px; color: var(--ash); font-size: 11px; }
+.home-stats-note { min-height: 14px; margin: 12px 0 0; color: var(--ash); font-size: 9px; letter-spacing: .04em; }
+@media (max-width: 760px) { .home-stats-grid { gap: 8px; } .home-stat { padding: 13px 11px; } }
