@@ -2751,3 +2751,61 @@ html, body { background: #05040a; }
   #space-gallery .gallery-upload-progress { width: 100%; grid-column: 1 / -1; }
   #space-gallery .gallery-upload-status { grid-column: 1 / -1; margin: 0; font-size: 11px; }
 }
+
+
+/* Desktop and mobile controls for mixed photo/video albums. */
+#space-gallery .gallery-media-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 16px;
+}
+#space-gallery .gallery-media-filter {
+  min-height: 37px;
+  padding: 8px 15px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ash);
+  background: var(--raised);
+  font: 600 11px var(--font);
+  cursor: pointer;
+  transition: border-color .16s, color .16s, background .16s;
+}
+#space-gallery .gallery-media-filter:hover {
+  border-color: var(--blue);
+  color: var(--blue-hi);
+}
+#space-gallery .gallery-media-filter.active {
+  border-color: var(--pink);
+  color: var(--on-pink);
+  background: var(--pink);
+}
+#space-gallery .gallery-photo-button { position: relative; overflow: hidden; }
+#space-gallery .gallery-photo-button img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+#space-gallery .gallery-upload-progress {
+  display: block;
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 8px;
+  margin-top: 8px;
+  accent-color: var(--pink);
+}
+#space-gallery .gallery-upload-progress[hidden] { display: none !important; }
+#space-gallery .gallery-upload-status {
+  grid-column: 1 / -1;
+  min-height: 14px;
+  margin: 0;
+  color: var(--ash);
+  font: 11px/1.45 var(--font);
+}
+#space-storage .storage-optimizer-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 760px) {
+  #space-gallery .gallery-media-filters { display: flex; gap: 7px; margin: 4px 0 14px; }
+  #space-gallery .gallery-media-filter { min-height: 36px; padding: 8px 14px; font-size: 11px; }
+  #space-storage .storage-optimizer-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 390px) {
+  #space-storage .storage-optimizer-stats > div { display: block; }
+  #space-storage .storage-optimizer-stats small { margin-top: 5px; text-align: left; }
+}
