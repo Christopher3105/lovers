@@ -155,12 +155,13 @@ function setActiveNavigation(page) {
     if (active) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   });
-  $('mobile-more-toggle')?.classList.toggle('active', ['voices', 'saved', 'notes', 'export'].includes(page));
+  $('mobile-more-toggle')?.classList.toggle('active', ['voices', 'bucket', 'saved', 'notes', 'export'].includes(page));
 }
 
 const pageCopy = {
   home: ['Our little universe', 'A small place for the dates, photos, and ordinary moments you want to keep.'],
   calendar: ['Our calendar', 'Birthdays, anniversaries, and the little dates worth remembering.'],
+  bucket: ['Shared Bucket List', 'A shared list of things you would like to do, and the memories you have already ticked off.'],
   gallery: ['Our gallery', 'Your shared photos and videos — private, searchable, and saved with their dates.'],
   voices: ['Voice library', 'Little voice notes and messages, saved with their dates so you can hear them again.'],
   search: ['Search everything', 'Find messages, photo captions, notes, calendar dates and people.'],
@@ -203,6 +204,7 @@ function showPage(page) {
   setActiveNavigation(page);
 
   if (page === 'calendar') renderCalendar();
+  if (page === 'bucket') loadTasks();
   if (page === 'gallery') loadPhotos();
   if (page === 'voices') loadVoices();
   if (page === 'home') {
@@ -254,6 +256,7 @@ function setupRealtime() {
   const channel = sb.channel(`relationship-space-${state.user.id}`);
   for (const table of [
     'relationship_events',
+    'relationship_tasks',
     'relationship_photos',
     'relationship_photo_albums',
     'relationship_voice_records',
@@ -265,6 +268,7 @@ function setupRealtime() {
       state.refreshTimer = setTimeout(async () => {
         await loadBaseData();
         if (state.page === 'home') await loadHomeStats();
+        if (state.page === 'bucket') await loadTasks();
         if (state.page === 'gallery') await loadPhotos();
         if (state.page === 'voices') await loadVoices();
         if (state.page === 'notes') await loadNotes();
@@ -895,29 +899,51 @@ function wireVoices() {
   $('voice-month').addEventListener('change', renderVoices);
 }
 
-/* ----------------------------- Shared to-do list ----------------------------- */
+/* ----------------------------- Shared Bucket List ----------------------------- */
+async function loadTasks() {
+  if (!state.user) return;
+  const { data, error } = await sb.from('relationship_tasks')
+    .select('*')
+    .order('done', { ascending: true })
+    .order('created_at', { ascending: false });
+  if (error) {
+    toast(`Bucket List: ${error.message}`);
+    return;
+  }
+  state.tasks = data || [];
+  renderTasks();
+}
+
 function taskNode(task) {
   const row = document.createElement('div');
   row.className = `task-row${task.done ? ' done' : ''}`;
+
   const check = document.createElement('button');
   check.type = 'button';
   check.className = 'task-check';
   check.setAttribute('aria-label', task.done ? 'Mark as not done' : 'Mark as done');
+  check.setAttribute('aria-pressed', String(Boolean(task.done)));
   check.innerHTML = icons.check;
   check.addEventListener('click', () => toggleTask(task));
 
   const copy = document.createElement('div');
+  copy.className = 'bucket-item-copy';
   const title = document.createElement('div');
   title.className = 'task-row-title';
   title.textContent = task.title;
   const meta = document.createElement('small');
-  meta.textContent = `Added ${formatDate(task.created_at.slice(0, 10), { day: 'numeric', month: 'short' })}`;
+  const addedDate = formatDate(task.created_at.slice(0, 10), { day: 'numeric', month: 'short', year: 'numeric' });
+  const completedDate = task.completed_at
+    ? ' · Completed ' + formatDate(task.completed_at.slice(0, 10), { day: 'numeric', month: 'short' })
+    : '';
+  meta.textContent = 'Added ' + addedDate + completedDate;
   copy.append(title, meta);
 
   const remove = document.createElement('button');
   remove.type = 'button';
   remove.className = 'task-delete';
-  remove.setAttribute('aria-label', `Delete ${task.title}`);
+  remove.setAttribute('aria-label', 'Remove ' + task.title);
+  remove.title = 'Remove item';
   remove.innerHTML = icons.trash;
   remove.addEventListener('click', () => deleteTask(task));
   row.append(check, copy, remove);
@@ -925,37 +951,51 @@ function taskNode(task) {
 }
 
 function renderTasks() {
-  if (!$('task-list')) return;
+  const activeList = $('bucket-active-list');
+  const completedList = $('bucket-completed-list');
+  if (!activeList || !completedList) return;
+
   const active = state.tasks.filter((task) => !task.done);
   const completed = state.tasks.filter((task) => task.done);
-  $('task-count-all').textContent = String(state.tasks.length);
-  $('task-count-open').textContent = String(active.length);
-  $('task-count-done').textContent = String(completed.length);
-  $('task-list').replaceChildren();
-  $('completed-task-list').replaceChildren();
+  const total = state.tasks.length;
+  const percent = total ? Math.round(completed.length / total * 100) : 0;
 
-  if (!active.length) $('task-list').append(makeEmpty('Nothing waiting right now. Add a little plan above.'));
-  else active.forEach((task) => $('task-list').append(taskNode(task)));
+  $('bucket-count-open').textContent = active.length.toLocaleString();
+  $('bucket-count-done').textContent = completed.length.toLocaleString();
+  $('bucket-total').textContent = total + (total === 1 ? ' thing on your list' : ' things on your list');
+  $('bucket-progress-label').textContent = percent + '% complete';
+  $('bucket-progress-note').textContent = completed.length + ' of ' + total + ' completed';
+  $('bucket-progress-fill').style.width = percent + '%';
+  $('bucket-progress').setAttribute('aria-valuenow', String(percent));
 
-  if (!completed.length) $('completed-task-list').append(makeEmpty('Your finished plans will stay here.'));
-  else completed.forEach((task) => $('completed-task-list').append(taskNode(task)));
-  renderHome();
+  activeList.replaceChildren();
+  completedList.replaceChildren();
+  if (!active.length) activeList.append(makeEmpty(
+    total ? 'Everything on your list is done. Nice work.' : 'Your list is waiting for its first idea.'
+  ));
+  else active.forEach((task) => activeList.append(taskNode(task)));
+
+  if (!completed.length) completedList.append(makeEmpty('Completed items will collect here.'));
+  else completed.forEach((task) => completedList.append(taskNode(task)));
 }
 
 async function addTask(event) {
   event.preventDefault();
-  const input = $('task-title');
+  const input = $('bucket-title');
   const title = input.value.trim();
   if (!title || !state.user) return;
+
   const { data, error } = await sb.from('relationship_tasks')
     .insert({ title, created_by: state.user.id })
     .select()
     .single();
-  if (error) return toast(`Couldn't add task: ${error.message}`);
-  state.tasks.unshift(data);
+  if (error) return toast(`Couldn't add item: ${error.message}`);
+
+  state.tasks = [data, ...state.tasks];
+  state.tasks.sort((a, b) => Number(a.done) - Number(b.done) || b.created_at.localeCompare(a.created_at));
   input.value = '';
   renderTasks();
-  toast('Added to your list.');
+  toast('Added to your shared list.');
 }
 
 async function toggleTask(task) {
@@ -965,22 +1005,24 @@ async function toggleTask(task) {
     .eq('id', task.id)
     .select()
     .single();
-  if (error) return toast(`Couldn't update task: ${error.message}`);
+  if (error) return toast(`Couldn't update item: ${error.message}`);
+
   state.tasks = state.tasks.map((item) => item.id === task.id ? data : item);
   state.tasks.sort((a, b) => Number(a.done) - Number(b.done) || b.created_at.localeCompare(a.created_at));
   renderTasks();
 }
 
 async function deleteTask(task) {
+  if (!confirm('Remove "' + task.title + '" from the shared list?')) return;
   const { error } = await sb.from('relationship_tasks').delete().eq('id', task.id);
-  if (error) return toast(`Couldn't delete task: ${error.message}`);
+  if (error) return toast(`Couldn't remove item: ${error.message}`);
   state.tasks = state.tasks.filter((item) => item.id !== task.id);
   renderTasks();
-  toast('Task removed.');
+  toast('Item removed from the shared list.');
 }
 
 function wireTasks() {
-  $('task-form').addEventListener('submit', addTask);
+  $('bucket-form')?.addEventListener('submit', addTask);
 }
 
 /* ----------------------------- Private photo gallery ----------------------------- */
@@ -2597,7 +2639,7 @@ const EXPORT_CATEGORIES = [
   },
   {
     id: 'calendar',
-    label: 'Calendar & archived planning data',
+    label: 'Calendar & Bucket List',
     tables: [
       { name: 'relationship_events', keys: ['id'], dateColumn: 'event_date', dateType: 'date' },
       { name: 'relationship_timeline_entries', keys: ['id'], dateColumn: 'milestone_date', dateType: 'date' },
@@ -2921,6 +2963,7 @@ function wireDataExport() {
 function wireAll() {
   wireNavigation();
   wireCalendar();
+  wireTasks();
   wireGallery();
   wireVoices();
   wireNotes();
