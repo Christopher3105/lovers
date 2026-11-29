@@ -5,6 +5,11 @@ const BUCKET = 'relationship-gallery';
 const MAX_PHOTO_BYTES = 12 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 const GALLERY_PAGE_SIZE = 4;
+const STORAGE_LIMITS = {
+  storage: 1024 * 1024 * 1024,
+  database: 500 * 1024 * 1024,
+};
+const SIGNED_URL_BATCH_SIZE = 4;
 const $ = (id) => document.getElementById(id);
 const sb = window.__loversSupabase || createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -23,6 +28,8 @@ const state = {
   galleryImageObserver: null,
   lightboxRequestId: 0,
   loadingStorage: false,
+  loadingHomeStats: false,
+  homeStatsRefreshTimer: null,
   storageUsage: [],
   thumbnailJob: null,
   editingAlbumId: null,
@@ -30,16 +37,11 @@ const state = {
   voices: [],
   voiceUrls: new Map(),
   names: new Map(),
-  ideas: [],
-  checkins: [],
   notes: [],
   savedMessages: [],
   searchResults: [],
   searchErrors: [],
   editingNoteId: null,
-  selectedIdeaId: null,
-  selectedMood: 'good',
-  selectedEnergy: 3,
   searchReturnPage: 'home',
   exporting: false,
   channel: null,
@@ -92,6 +94,60 @@ function toast(message) {
   toast.timeout = setTimeout(() => node.classList.remove('show'), 2600);
 }
 
+
+function waitForStorage(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+function isTemporaryStorageError(error) {
+  const status = Number(error?.statusCode || error?.status || 0);
+  return status === 429 || status >= 500 ||
+    /\\b429\\b|rate.?limit|too many requests|temporar|internal server/i.test(error?.message || '');
+}
+async function getSignedUrlMap(bucketName, paths, expiresIn = 3600) {
+  const uniquePaths = [...new Set((paths || []).filter(Boolean))];
+  const urlMap = new Map();
+  const missing = [];
+  const now = Date.now();
+  for (const path of uniquePaths) {
+    const key = bucketName + ':' + path;
+    const cached = state.signedUrls.get(key);
+    if (cached && cached.expiresAt > now + 30000) urlMap.set(path, cached.url);
+    else {
+      state.signedUrls.delete(key);
+      missing.push(path);
+    }
+  }
+  const retryDelays = [300, 800, 1600];
+  let lastError = null;
+  for (let index = 0; index < missing.length; index += SIGNED_URL_BATCH_SIZE) {
+    const batch = missing.slice(index, index + SIGNED_URL_BATCH_SIZE);
+    let result = null;
+    for (let attempt = 0; attempt <= retryDelays.length; attempt += 1) {
+      try {
+        result = await sb.storage.from(bucketName).createSignedUrls(batch, expiresIn);
+      } catch (error) {
+        result = { data: null, error };
+      }
+      if (!result.error) break;
+      lastError = result.error;
+      if (!isTemporaryStorageError(result.error) || attempt === retryDelays.length) break;
+      await waitForStorage(retryDelays[attempt]);
+    }
+    if (!result?.error) {
+      for (const item of result.data || []) {
+        if (!item?.path || !item?.signedUrl) continue;
+        urlMap.set(item.path, item.signedUrl);
+        state.signedUrls.set(bucketName + ':' + item.path, {
+          url: item.signedUrl,
+          expiresAt: Date.now() + expiresIn * 1000 - 60000,
+        });
+      }
+    } else console.warn('Storage signed URL batch failed:', bucketName, result.error);
+    if (index + SIGNED_URL_BATCH_SIZE < missing.length) await waitForStorage(120);
+  }
+  return { urlMap, error: lastError };
+}
+
 function setActiveNavigation(page) {
   document.querySelectorAll('[data-space]').forEach((button) => {
     const active = button.dataset.space === page;
@@ -99,7 +155,7 @@ function setActiveNavigation(page) {
     if (active) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   });
-  $('mobile-more-toggle')?.classList.toggle('active', ['voices', 'ideas', 'checkin', 'saved', 'notes', 'export'].includes(page));
+  $('mobile-more-toggle')?.classList.toggle('active', ['voices', 'saved', 'notes', 'export'].includes(page));
 }
 
 const pageCopy = {
@@ -107,8 +163,6 @@ const pageCopy = {
   calendar: ['Our calendar', 'Birthdays, anniversaries, and the little dates worth remembering.'],
   gallery: ['Our gallery', 'Your shared photos and videos — private, searchable, and saved with their dates.'],
   voices: ['Voice library', 'Little voice notes and messages, saved with their dates so you can hear them again.'],
-  ideas: ['Idea jar', 'A shared collection of simple plans, with a random pick when you need inspiration.'],
-  checkin: ['Daily check-in', 'A small daily pause to share how today is going.'],
   search: ['Search everything', 'Find messages, photo captions, notes, calendar dates and people.'],
   saved: ['Saved messages', 'Your personal shelf for messages you want to find again.'],
   notes: ['Shared notes', 'A little notebook both of you can read and update.'],
@@ -151,9 +205,10 @@ function showPage(page) {
   if (page === 'calendar') renderCalendar();
   if (page === 'gallery') loadPhotos();
   if (page === 'voices') loadVoices();
-  if (page === 'home') renderHome();
-  if (page === 'ideas') loadDateIdeas();
-  if (page === 'checkin') loadCheckins();
+  if (page === 'home') {
+    renderHome();
+    loadHomeStats();
+  }
   if (page === 'saved') loadSavedMessages();
   if (page === 'notes') loadNotes();
   if (page === 'storage') loadStorageDashboard();
@@ -201,8 +256,6 @@ function setupRealtime() {
     'relationship_events',
     'relationship_photos',
     'relationship_photo_albums',
-    'relationship_date_ideas',
-    'relationship_daily_checkins',
     'relationship_voice_records',
     'relationship_notes',
     'relationship_saved_messages',
@@ -211,15 +264,19 @@ function setupRealtime() {
       clearTimeout(state.refreshTimer);
       state.refreshTimer = setTimeout(async () => {
         await loadBaseData();
+        if (state.page === 'home') await loadHomeStats();
         if (state.page === 'gallery') await loadPhotos();
-        if (state.page === 'ideas') await loadDateIdeas();
-        if (state.page === 'checkin') await loadCheckins();
         if (state.page === 'voices') await loadVoices();
         if (state.page === 'notes') await loadNotes();
         if (state.page === 'saved') await loadSavedMessages();
       }, 250);
     });
   }
+  channel.on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => {
+    if (state.page !== 'home') return;
+    clearTimeout(state.homeStatsRefreshTimer);
+    state.homeStatsRefreshTimer = setTimeout(loadHomeStats, 300);
+  });
   channel.subscribe();
   state.channel = channel;
 }
@@ -250,16 +307,14 @@ function resetSpace() {
   if (state.thumbnailJob) state.thumbnailJob.cancelled = true;
   state.thumbnailJob = null;
   state.storageUsage = [];
+  state.signedUrls.clear();
   state.editingAlbumId = null;
   state.editingPhotoId = null;
   state.voices = [];
   state.voiceUrls.clear();
-  state.ideas = [];
-  state.checkins = [];
   state.notes = [];
   state.savedMessages = [];
   state.editingNoteId = null;
-  state.selectedIdeaId = null;
   state.names.clear();
   clearInterval(state.timer);
   clearTimeout(state.refreshTimer);
@@ -370,6 +425,43 @@ function renderHome() {
     }
   }
 
+}
+
+
+async function loadHomeStats() {
+  if (!state.user || state.loadingHomeStats) return;
+  state.loadingHomeStats = true;
+  const status = $('home-stats-updated');
+  if (status) status.textContent = 'Updating shared totals…';
+  try {
+    const [messagesResult, chatMediaResult, galleryResult, voiceResult] = await Promise.all([
+      sb.from('messages').select('id', { count: 'exact', head: true }).is('deleted_at', null),
+      sb.from('messages').select('id').not('image_path', 'is', null).is('deleted_at', null),
+      sb.from('relationship_photos').select('id,source_message_id'),
+      sb.from('relationship_voice_records').select('id,source_message_id'),
+    ]);
+    const failure = messagesResult.error || chatMediaResult.error || galleryResult.error || voiceResult.error;
+    if (failure) throw failure;
+    const mediaKeys = new Set();
+    for (const item of chatMediaResult.data || []) mediaKeys.add('message:' + item.id);
+    for (const item of galleryResult.data || []) {
+      mediaKeys.add(item.source_message_id ? 'message:' + item.source_message_id : 'gallery:' + item.id);
+    }
+    for (const item of voiceResult.data || []) {
+      mediaKeys.add(item.source_message_id ? 'message:' + item.source_message_id : 'voice:' + item.id);
+    }
+    $('home-message-count').textContent = Number(messagesResult.count || 0).toLocaleString();
+    $('home-media-count').textContent = mediaKeys.size.toLocaleString();
+    if (status) status.textContent = 'Live shared totals · UPDATED ' +
+      new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  } catch (error) {
+    $('home-message-count').textContent = '—';
+    $('home-media-count').textContent = '—';
+    if (status) status.textContent = 'Shared totals could not be loaded.';
+    console.warn('Our Corner stats:', error);
+  } finally {
+    state.loadingHomeStats = false;
+  }
 }
 
 function makeEmpty(message) {
@@ -627,15 +719,11 @@ async function loadVoices() {
   state.voices = data || [];
   state.voiceUrls.clear();
   if (state.voices.length) {
-    const { data: signed, error: signedError } = await sb.storage.from(VOICE_BUCKET)
-      .createSignedUrls(state.voices.map((voice) => voice.storage_path), 3600);
-    if (signedError) {
-      toast(`Couldn't open saved voices: ${signedError.message}`);
-    } else {
-      for (const item of signed || []) {
-        if (item.signedUrl) state.voiceUrls.set(item.path, item.signedUrl);
-      }
-    }
+    const { urlMap, error: signedError } = await getSignedUrlMap(
+      VOICE_BUCKET, state.voices.map((voice) => voice.storage_path), 3600
+    );
+    if (signedError && !urlMap.size) toast(`Couldn't open saved voices: ${signedError.message}`);
+    for (const [path, url] of urlMap) state.voiceUrls.set(path, url);
   }
   populateVoiceYears();
   renderVoices();
@@ -945,7 +1033,6 @@ async function loadPhotos() {
   }));
   if (thumbnailsResult.error) toast(`Photo previews: ${thumbnailsResult.error.message}`);
   if (state.selectedAlbumId && !state.albums.some((album) => album.id === state.selectedAlbumId)) state.selectedAlbumId = null;
-  state.signedUrls.clear();
   populateGalleryYears();
   if (state.selectedAlbumId) openGalleryAlbum(state.selectedAlbumId);
   else showGalleryAlbumOverview();
@@ -1014,11 +1101,7 @@ async function renderGalleryAlbums() {
     .map((item) => item ? (item.thumbnail_path || (item.media_type === 'image' ? item.storage_path : null)) : null)
     .filter(Boolean))];
 
-  let urlMap = new Map();
-  if (paths.length) {
-    const { data: signed, error } = await sb.storage.from(BUCKET).createSignedUrls(paths, 3600);
-    if (!error) urlMap = new Map((signed || []).map((entry) => [entry.path, entry.signedUrl]));
-  }
+  const { urlMap } = await getSignedUrlMap(BUCKET, paths, 3600);
 
   if (!albums.length) {
     const empty = document.createElement('div');
@@ -1146,15 +1229,11 @@ async function renderGallery() {
   const previewPaths = [...new Set(visibleMedia
     .map((item) => item.thumbnail_path || (item.media_type === 'image' ? item.storage_path : null))
     .filter(Boolean))];
-  let urlMap = new Map();
-  if (previewPaths.length) {
-    const { data: signed, error } = await sb.storage.from(BUCKET).createSignedUrls(previewPaths, 3600);
-    if (error) {
-      grid.append(makeEmpty('Your memories could not be opened: ' + error.message));
-      if (loadMore) loadMore.hidden = true;
-      return;
-    }
-    urlMap = new Map((signed || []).map((item) => [item.path, item.signedUrl]));
+  const { urlMap, error: signError } = await getSignedUrlMap(BUCKET, previewPaths, 3600);
+  if (signError && !urlMap.size) {
+    grid.append(makeEmpty('Your memories could not be opened right now. Please refresh and try again.'));
+    if (loadMore) loadMore.hidden = true;
+    return;
   }
 
   let imageObserver = null;
@@ -1455,19 +1534,20 @@ async function openGalleryMedia(media) {
   ].join(' · ');
   $('gallery-lightbox').showModal();
 
-  const { data, error } = await sb.storage.from(BUCKET).createSignedUrl(media.storage_path, 3600);
+  const { urlMap, error } = await getSignedUrlMap(BUCKET, [media.storage_path], 3600);
+  const signedUrl = urlMap.get(media.storage_path);
   if (requestId !== state.lightboxRequestId || !$('gallery-lightbox').open) return;
-  if (error || !data?.signedUrl) {
-    $('gallery-lightbox-caption').textContent = 'This original memory could not be opened.';
+  if (error || !signedUrl) {
+    $('gallery-lightbox-caption').textContent = 'This original memory could not be opened right now. Please try again.';
     return;
   }
 
   if (isVideo) {
-    video.src = data.signedUrl;
+    video.src = signedUrl;
     video.load();
     video.play().catch(() => {});
   } else {
-    image.src = data.signedUrl;
+    image.src = signedUrl;
   }
 
   $('gallery-lightbox-caption').textContent = [
@@ -2106,258 +2186,6 @@ function wireStorageDashboard() {
   });
 }
 
-/* ----------------------------- Idea Jar (lightweight replacement for Timeline) ----------------------------- */
-/* ----------------------------- Date night jar ----------------------------- */
-async function loadDateIdeas() {
-  if (!state.user) return;
-  const { data, error } = await sb.from('relationship_date_ideas')
-    .select('*').order('category', { ascending: true }).order('created_at', { ascending: false });
-  if (error) {
-    toast(`Date jar: ${error.message}`);
-    return;
-  }
-  state.ideas = data || [];
-  // Always reflect the most recent shared draw, including draws made by the other account.
-  const recent = [...state.ideas]
-    .filter((idea) => idea.last_picked_at)
-    .sort((a, b) => b.last_picked_at.localeCompare(a.last_picked_at))[0];
-  state.selectedIdeaId = recent?.id || null;
-  renderDateIdeas();
-}
-
-function renderDateIdeas() {
-  const list = $('date-idea-list');
-  if (!list) return;
-  list.replaceChildren();
-
-  const selected = state.ideas.find((idea) => idea.id === state.selectedIdeaId) ||
-    [...state.ideas].filter((idea) => idea.last_picked_at)
-      .sort((a, b) => b.last_picked_at.localeCompare(a.last_picked_at))[0] || null;
-
-  const pickedCard = $('date-picked');
-  pickedCard.replaceChildren();
-  if (selected) {
-    const label = document.createElement('span');
-    label.className = 'date-picked-label';
-    label.textContent = 'THE JAR PICKED';
-    const title = document.createElement('h2');
-    title.textContent = selected.title;
-    const description = document.createElement('p');
-    description.textContent = selected.description || 'A little plan, just waiting to happen.';
-    const category = document.createElement('span');
-    category.className = 'date-category';
-    category.textContent = selected.category;
-    pickedCard.append(label, title, description, category);
-  } else {
-    pickedCard.append(makeEmpty('Add a few ideas, then let the jar surprise you.'));
-  }
-
-  $('date-idea-count').textContent = `${state.ideas.length} ${state.ideas.length === 1 ? 'idea' : 'ideas'} in the jar`;
-
-  for (const idea of state.ideas) {
-    const row = document.createElement('article');
-    row.className = 'date-idea-row';
-    const copy = document.createElement('div');
-    copy.className = 'date-idea-copy';
-    const title = document.createElement('strong');
-    title.textContent = idea.title;
-    const detail = document.createElement('span');
-    detail.textContent = `${idea.category}${idea.last_picked_at ? ` · Picked ${formatDate(idea.last_picked_at.slice(0, 10), { day: 'numeric', month: 'short' })}` : ' · Not picked yet'}`;
-    copy.append(title, detail);
-    row.append(copy);
-
-    const remove = document.createElement('button');
-    remove.type = 'button';
-    remove.className = 'date-idea-remove';
-    remove.setAttribute('aria-label', `Remove ${idea.title} from the shared jar`);
-    remove.title = 'Remove from the shared jar';
-    remove.innerHTML = icons.trash;
-    remove.addEventListener('click', () => deleteDateIdea(idea.id));
-    row.append(remove);
-    list.append(row);
-  }
-
-  if (!state.ideas.length) list.append(makeEmpty('The jar is empty. Add the first idea.'));
-}
-
-async function pickDateIdea() {
-  if (!state.ideas.length) return toast('Add an idea to the jar first.');
-  const unpicked = state.ideas.filter((idea) => !idea.last_picked_at);
-  let pool = unpicked;
-  if (!pool.length) {
-    const oldestTime = Math.min(...state.ideas.map((idea) => new Date(idea.last_picked_at).getTime()));
-    pool = state.ideas.filter((idea) => new Date(idea.last_picked_at).getTime() === oldestTime);
-  }
-
-  const selected = pool[Math.floor(Math.random() * pool.length)];
-  const pickedAt = new Date().toISOString();
-  const { error } = await sb.from('relationship_date_ideas')
-    .update({ last_picked_at: pickedAt }).eq('id', selected.id);
-  if (error) return toast(`Couldn't draw an idea: ${error.message}`);
-
-  state.ideas = state.ideas.map((idea) =>
-    idea.id === selected.id ? { ...idea, last_picked_at: pickedAt } : idea
-  );
-  state.selectedIdeaId = selected.id;
-  renderDateIdeas();
-}
-
-async function addDateIdea(event) {
-  event.preventDefault();
-  const title = $('date-idea-title').value.trim();
-  if (!title || !state.user) return;
-  const { data, error } = await sb.from('relationship_date_ideas').insert({
-    title,
-    description: $('date-idea-description').value.trim(),
-    category: $('date-idea-category').value,
-    created_by: state.user.id,
-  }).select().single();
-
-  if (error) {
-    const duplicate = /duplicate key/i.test(error.message);
-    return toast(duplicate ? 'That idea is already in your jar.' : `Couldn't add idea: ${error.message}`);
-  }
-
-  state.ideas.unshift(data);
-  state.selectedIdeaId = null;
-  $('date-idea-form').reset();
-  renderDateIdeas();
-  toast('Added to your date jar.');
-}
-
-async function deleteDateIdea(id) {
-  if (!confirm('Remove this idea from the shared jar?')) return;
-  const { error } = await sb.from('relationship_date_ideas').delete().eq('id', id);
-  if (error) return toast(`Couldn't remove idea: ${error.message}`);
-  state.ideas = state.ideas.filter((idea) => idea.id !== id);
-  if (state.selectedIdeaId === id) state.selectedIdeaId = null;
-  renderDateIdeas();
-}
-
-function wireDateJar() {
-  $('date-pick').addEventListener('click', pickDateIdea);
-  $('date-idea-form').addEventListener('submit', addDateIdea);
-}
-
-/* ----------------------------- Daily check-in ----------------------------- */
-const MOODS = {
-  great: { emoji: '🌞', label: 'Great' },
-  good: { emoji: '😊', label: 'Good' },
-  okay: { emoji: '😐', label: 'Okay' },
-  tired: { emoji: '😴', label: 'Tired' },
-  quiet: { emoji: '🤍', label: 'Need a quiet day' },
-};
-
-async function loadCheckins() {
-  if (!state.user) return;
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  start.setDate(start.getDate() - 6);
-  const today = dateISO(new Date());
-  const { data, error } = await sb.from('relationship_daily_checkins').select('*')
-    .gte('checkin_date', dateISO(start)).lte('checkin_date', today)
-    .order('checkin_date', { ascending: false }).order('updated_at', { ascending: false });
-  if (error) {
-    toast(`Daily check-in: ${error.message}`);
-    return;
-  }
-
-  state.checkins = data || [];
-  const own = state.checkins.find((entry) => entry.user_id === state.user.id && entry.checkin_date === today);
-  const editing = Boolean(document.activeElement?.closest?.('.checkin-hero'));
-  if (!editing) {
-    state.selectedMood = own?.mood || 'good';
-    state.selectedEnergy = own?.energy_level || 3;
-    $('checkin-energy').value = String(state.selectedEnergy);
-    $('checkin-highlight').value = own?.highlight || '';
-    $('checkin-note').value = own?.note || '';
-  }
-  updateCheckinEnergyLabel();
-  $('checkin-date-label').textContent = formatDate(today, { weekday: 'long', day: 'numeric', month: 'long' });
-  renderCheckins();
-}
-
-function energyLabel(value) {
-  return ({1:'Very low',2:'Low',3:'Steady',4:'Good',5:'High'})[Number(value)] || 'Steady';
-}
-function updateCheckinEnergyLabel() {
-  const label=$('checkin-energy-label');
-  if(label) label.textContent=energyLabel(state.selectedEnergy);
-}
-function renderCheckins() {
-  const today=dateISO(new Date());
-  const todayRows=state.checkins.filter(entry=>entry.checkin_date===today);
-  const grid=$('checkin-people'); grid.replaceChildren();
-  for(const [userId,name] of state.names.entries()){
-    const entry=todayRows.find(item=>item.user_id===userId);
-    const card=document.createElement('article'); card.className='checkin-person-card';
-    const head=document.createElement('div'); head.className='checkin-person-head';
-    const who=document.createElement('strong'); who.textContent=userId===state.user.id?`${name} · You`:name;
-    const status=document.createElement('span'); status.className=entry?'checkin-state complete':'checkin-state pending'; status.textContent=entry?'Shared today':'Not yet';
-    head.append(who,status); card.append(head);
-    if(entry){
-      const mood=MOODS[entry.mood]||MOODS.okay;
-      const moodNode=document.createElement('div'); moodNode.className='checkin-person-mood'; moodNode.textContent=`${mood.emoji} ${mood.label}`; card.append(moodNode);
-      if(entry.energy_level){const energy=document.createElement('div');energy.className='checkin-person-details';energy.textContent=`Energy · ${energyLabel(entry.energy_level)}`;card.append(energy);}
-      if(entry.highlight){const highlight=document.createElement('p');highlight.className='checkin-highlight-display';highlight.textContent=`✦ ${entry.highlight}`;card.append(highlight);}
-      if(entry.note){const note=document.createElement('p');note.className='checkin-person-note';note.textContent=entry.note;card.append(note);}
-      const updated=document.createElement('small');updated.textContent=`Updated ${new Date(entry.updated_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}`;card.append(updated);
-    }else{
-      const pending=document.createElement('p');pending.className='checkin-person-pending';pending.textContent=userId===state.user.id?'Your check-in is ready whenever you are.':'Their check-in will appear here when they share it.';card.append(pending);
-    }
-    grid.append(card);
-  }
-  document.querySelectorAll('[data-mood]').forEach(button=>{
-    const active=button.dataset.mood===state.selectedMood;button.classList.toggle('selected',active);button.setAttribute('aria-pressed',String(active));
-  });
-  $('checkin-energy').value=String(state.selectedEnergy);updateCheckinEnergyLabel();
-  const history=$('checkin-history');history.replaceChildren();
-  const older=state.checkins.filter(entry=>entry.checkin_date!==today);
-  if(!older.length){history.append(makeEmpty('Your recent check-ins will collect here day by day.'));}
-  else for(const entry of older){
-    const row=document.createElement('article');row.className='checkin-history-row';
-    const mood=MOODS[entry.mood]||MOODS.okay;
-    const title=document.createElement('strong');title.textContent=`${formatDate(entry.checkin_date,{day:'numeric',month:'short'})} · ${state.names.get(entry.user_id)||'One of you'}`;
-    const detail=document.createElement('span');const parts=[`${mood.emoji} ${mood.label}`];
-    if(entry.energy_level)parts.push(`Energy: ${energyLabel(entry.energy_level)}`);
-    if(entry.highlight)parts.push(`✦ ${entry.highlight}`);
-    if(entry.note)parts.push(entry.note);
-    detail.textContent=parts.join(' · ');row.append(title,detail);history.append(row);
-  }
-}
-async function saveCheckin() {
-  if (!state.user) return;
-  const today = dateISO(new Date());
-  const { data, error } = await sb.from('relationship_daily_checkins').upsert({
-    user_id: state.user.id,
-    checkin_date: today,
-    mood: state.selectedMood,
-    energy_level: state.selectedEnergy,
-    highlight: $('checkin-highlight').value.trim(),
-    note: $('checkin-note').value.trim(),
-    updated_at: new Date().toISOString(),
-  }, { onConflict: 'user_id,checkin_date' }).select().single();
-
-  if (error) return toast(`Couldn't save check-in: ${error.message}`);
-  state.checkins = [
-    data,
-    ...state.checkins.filter((entry) => !(entry.user_id === data.user_id && entry.checkin_date === data.checkin_date)),
-  ];
-  renderCheckins();
-  toast('Your check-in is shared.');
-}
-
-function wireCheckins() {
-  document.querySelectorAll('[data-mood]').forEach((button) => {
-    button.addEventListener('click', () => {
-      state.selectedMood = button.dataset.mood;
-      renderCheckins();
-    });
-  });
-  $('checkin-energy').addEventListener('input',()=>{state.selectedEnergy=Number($('checkin-energy').value);updateCheckinEnergyLabel();});
-  $('checkin-save').addEventListener('click', saveCheckin);
-}
-
 /* ----------------------------- Shared notes ----------------------------- */
 async function loadNotes() {
   if (!state.user) return;
@@ -2769,7 +2597,7 @@ const EXPORT_CATEGORIES = [
   },
   {
     id: 'calendar',
-    label: 'Calendar & ideas',
+    label: 'Calendar & archived planning data',
     tables: [
       { name: 'relationship_events', keys: ['id'], dateColumn: 'event_date', dateType: 'date' },
       { name: 'relationship_timeline_entries', keys: ['id'], dateColumn: 'milestone_date', dateType: 'date' },
@@ -2797,7 +2625,7 @@ const EXPORT_CATEGORIES = [
   },
   {
     id: 'checkins',
-    label: 'Daily check-ins',
+    label: 'Archived check-in data',
     tables: [
       { name: 'relationship_daily_checkins', keys: ['id'], dateColumn: 'checkin_date', dateType: 'date' },
     ],
@@ -3095,8 +2923,6 @@ function wireAll() {
   wireCalendar();
   wireGallery();
   wireVoices();
-  wireDateJar();
-  wireCheckins();
   wireNotes();
   wireSearch();
   wireDataExport();
