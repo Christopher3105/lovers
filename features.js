@@ -3,7 +3,7 @@ import { SUPABASE_URL, SUPABASE_KEY, IMAGE_BUCKET, PROFILE_BUCKET } from './conf
 
 const BUCKET = 'relationship-gallery';
 const MAX_PHOTO_BYTES = 12 * 1024 * 1024;
-const GALLERY_PAGE_SIZE = 8;
+const GALLERY_PAGE_SIZE = 4;
 const $ = (id) => document.getElementById(id);
 const sb = window.__loversSupabase || createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -19,6 +19,10 @@ const state = {
   selectedAlbumId: null,
   galleryVisibleCount: GALLERY_PAGE_SIZE,
   galleryImageObserver: null,
+  lightboxRequestId: 0,
+  loadingStorage: false,
+  storageUsage: [],
+  thumbnailJob: null,
   editingAlbumId: null,
   editingPhotoId: null,
   voices: [],
@@ -109,6 +113,7 @@ const pageCopy = {
   saved: ['Saved messages', 'Your personal shelf for messages you want to find again.'],
   notes: ['Shared notes', 'A little notebook both of you can read and update.'],
   export: ['Export your data', 'Choose the parts of Lovers you want to keep, and the dates to include.'],
+  storage: ['Storage overview', 'See how much space your shared memories use and keep the gallery running smoothly.'],
 };
 
 function openGlobalSearch() {
@@ -151,6 +156,7 @@ function showPage(page) {
   if (page === 'checkin') loadCheckins();
   if (page === 'saved') loadSavedMessages();
   if (page === 'notes') loadNotes();
+  if (page === 'storage') loadStorageDashboard();
 }
 
 function wireNavigation() {
@@ -241,6 +247,9 @@ function resetSpace() {
   state.galleryImageObserver?.disconnect();
   state.galleryImageObserver = null;
   state.galleryVisibleCount = GALLERY_PAGE_SIZE;
+  if (state.thumbnailJob) state.thumbnailJob.cancelled = true;
+  state.thumbnailJob = null;
+  state.storageUsage = [];
   state.editingAlbumId = null;
   state.editingPhotoId = null;
   state.voices = [];
@@ -914,10 +923,11 @@ function filteredPhotos() {
 async function loadPhotos() {
   if (!state.user || state.loadingPhotos) return;
   state.loadingPhotos = true;
-  const [photosResult, albumsResult] = await Promise.all([
+  const [photosResult, albumsResult, thumbnailsResult] = await Promise.all([
     sb.from('relationship_photos').select('*')
       .order('photo_date', { ascending: false }).order('created_at', { ascending: false }),
     sb.from('relationship_photo_albums').select('*').order('name', { ascending: true }),
+    sb.from('relationship_photo_thumbnails').select('photo_id, thumbnail_path'),
   ]);
   state.loadingPhotos = false;
   if (photosResult.error) {
@@ -929,7 +939,12 @@ async function loadPhotos() {
     toast(`Couldn't load photo albums: ${albumsResult.error.message}`);
   } else state.albums = albumsResult.data || [];
 
-  state.photos = photosResult.data || [];
+  const thumbnailMap = new Map((thumbnailsResult.data || []).map((item) => [item.photo_id, item.thumbnail_path]));
+  state.photos = (photosResult.data || []).map((photo) => ({
+    ...photo,
+    thumbnail_path: thumbnailMap.get(photo.id) || null,
+  }));
+  if (thumbnailsResult.error) toast(`Photo previews: ${thumbnailsResult.error.message}`);
   if (state.selectedAlbumId && !state.albums.some((album) => album.id === state.selectedAlbumId)) state.selectedAlbumId = null;
   state.signedUrls.clear();
   populateGalleryYears();
@@ -986,7 +1001,7 @@ async function renderGalleryAlbums() {
     album,
     photos: state.photos.filter((photo) => photo.album_id === album.id),
   }));
-  const paths = [...new Set(albums.flatMap((entry) => entry.photos.slice(0, 1).map((photo) => photo.storage_path)))];
+  const paths = [...new Set(albums.flatMap((entry) => entry.photos.slice(0, 1).map((photo) => photo.thumbnail_path || photo.storage_path)))];
   let urlMap = new Map();
   if (paths.length) {
     const { data: signed, error } = await sb.storage.from(BUCKET).createSignedUrls(paths, 3600);
@@ -1012,7 +1027,7 @@ async function renderGalleryAlbums() {
     const cover = document.createElement('span');
     cover.className = 'gallery-album-cover';
     photos.slice(0, 1).forEach((photo) => {
-      const url = urlMap.get(photo.storage_path);
+      const url = urlMap.get(photo.thumbnail_path || photo.storage_path);
       if (!url) return;
       const image = new Image();
       image.src = url;
@@ -1097,8 +1112,9 @@ async function renderGallery() {
   }
 
   // Create signed URLs only for this small batch.
+  const previewPaths = visiblePhotos.map((photo) => photo.thumbnail_path || photo.storage_path);
   const { data: signed, error } = await sb.storage.from(BUCKET)
-    .createSignedUrls(visiblePhotos.map((photo) => photo.storage_path), 3600);
+    .createSignedUrls(previewPaths, 3600);
   if (error) {
     grid.append(makeEmpty(`Photos couldn't be opened: ${error.message}`));
     if (loadMore) loadMore.hidden = true;
@@ -1125,7 +1141,7 @@ async function renderGallery() {
   }
 
   for (const photo of visiblePhotos) {
-    const url = urlMap.get(photo.storage_path);
+    const url = urlMap.get(photo.thumbnail_path || photo.storage_path);
     if (!url) continue;
     const card = document.createElement('article');
     card.className = 'gallery-item';
@@ -1142,7 +1158,7 @@ async function renderGallery() {
     if (imageObserver) imageObserver.observe(img);
     else img.src = url;
     open.append(img);
-    open.addEventListener('click', () => openGalleryPhoto(url, photo));
+    open.addEventListener('click', () => openGalleryPhoto(photo));
 
     const meta = document.createElement('div');
     meta.className = 'gallery-photo-meta';
@@ -1280,7 +1296,7 @@ async function movePhotoToAlbum(photo, albumId) {
     await renderGallery();
     return;
   }
-  state.photos = state.photos.map((item) => item.id === photo.id ? data : item);
+  state.photos = state.photos.map((item) => item.id === photo.id ? { ...data, thumbnail_path: item.thumbnail_path } : item);
   await renderGallery();
   toast('Photo moved to another album.');
 }
@@ -1341,7 +1357,7 @@ async function savePhotoCaption(event) {
     return;
   }
 
-  state.photos = state.photos.map((photo) => photo.id === photoId ? data : photo);
+  state.photos = state.photos.map((photo) => photo.id === photoId ? { ...data, thumbnail_path: photo.thumbnail_path } : photo);
   state.editingPhotoId = null;
   $('gallery-caption-dialog').close();
   populateGalleryYears();
@@ -1350,18 +1366,38 @@ async function savePhotoCaption(event) {
   toast('Photo caption updated.');
 }
 
-function openGalleryPhoto(url, photo) {
-  $('gallery-lightbox-image').src = url;
+async function openGalleryPhoto(photo) {
+  const requestId = ++state.lightboxRequestId;
+  const image = $('gallery-lightbox-image');
+  image.removeAttribute('src');
+  image.alt = photo.caption || 'A saved moment';
+  $('gallery-lightbox-caption').textContent = [
+    photo.caption || 'A saved moment',
+    formatDate(photo.photo_date, { day: 'numeric', month: 'long', year: 'numeric' }),
+    'Loading original…',
+  ].join(' · ');
+  $('gallery-lightbox').showModal();
+
+  const { data, error } = await sb.storage.from(BUCKET).createSignedUrl(photo.storage_path, 3600);
+  if (requestId !== state.lightboxRequestId || !$('gallery-lightbox').open) return;
+  if (error || !data?.signedUrl) {
+    $('gallery-lightbox-caption').textContent = 'This original photo could not be opened.';
+    return;
+  }
+  image.src = data.signedUrl;
   $('gallery-lightbox-caption').textContent = [
     photo.caption || 'A saved moment',
     formatDate(photo.photo_date, { day: 'numeric', month: 'long', year: 'numeric' }),
   ].join(' · ');
-  $('gallery-lightbox').showModal();
 }
 
 async function deletePhoto(photo) {
   if (!confirm('Delete this photo from your shared gallery?')) return;
-  const { error: storageError } = await sb.storage.from(BUCKET).remove([photo.storage_path]);
+  const { data: thumbnail, error: thumbnailQueryError } = await sb.from('relationship_photo_thumbnails')
+    .select('thumbnail_path').eq('photo_id', photo.id).maybeSingle();
+  if (thumbnailQueryError) return toast(`Couldn't check photo preview: ${thumbnailQueryError.message}`);
+  const pathsToRemove = [photo.storage_path, thumbnail?.thumbnail_path].filter(Boolean);
+  const { error: storageError } = await sb.storage.from(BUCKET).remove(pathsToRemove);
   if (storageError) return toast(`Couldn't remove photo file: ${storageError.message}`);
   const { error } = await sb.from('relationship_photos').delete().eq('id', photo.id);
   if (error) return toast(`File removed, but its gallery entry couldn't be deleted: ${error.message}`);
@@ -1403,6 +1439,29 @@ async function optimizeGalleryImage(file) {
   }
 }
 
+async function createGalleryThumbnail(fileOrBlob) {
+  if (typeof createImageBitmap !== 'function') return null;
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(fileOrBlob);
+    const maxSide = 520;
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d', { alpha: true });
+    if (!context) return null;
+    context.drawImage(bitmap, 0, 0, width, height);
+    return await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.68));
+  } catch {
+    return null;
+  } finally {
+    bitmap?.close?.();
+  }
+}
+
 async function uploadPhotos() {
   const input = $('gallery-file');
   const files = [...(input.files || [])];
@@ -1438,14 +1497,33 @@ async function uploadPhotos() {
       toast(`Couldn't upload ${file.name}: ${uploadError.message}`);
       continue;
     }
-    const { error: rowError } = await sb.from('relationship_photos').insert({
+    const { data: photoRow, error: rowError } = await sb.from('relationship_photos').insert({
       storage_path: path, caption, photo_date: photoDate,
       uploaded_by: state.user.id, album_id: albumId,
-    });
+    }).select('id').single();
     if (rowError) {
       await sb.storage.from(BUCKET).remove([path]);
       toast(`Couldn't save ${file.name}: ${rowError.message}`);
       continue;
+    }
+
+    const previewBlob = await createGalleryThumbnail(uploadFile);
+    if (previewBlob?.size) {
+      const previewPath = `${state.user.id}/_thumbnails/${photoRow.id}-${unique}.webp`;
+      const { error: previewUploadError } = await sb.storage.from(BUCKET).upload(previewPath, previewBlob, {
+        cacheControl: '31536000', contentType: 'image/webp', upsert: false,
+      });
+      if (!previewUploadError) {
+        const { error: previewRowError } = await sb.from('relationship_photo_thumbnails').insert({
+          photo_id: photoRow.id, thumbnail_path: previewPath, created_by: state.user.id,
+        });
+        if (previewRowError) {
+          await sb.storage.from(BUCKET).remove([previewPath]);
+          toast(`Photo saved; its preview could not be registered: ${previewRowError.message}`);
+        }
+      } else {
+        toast(`Photo saved; preview upload skipped: ${previewUploadError.message}`);
+      }
     }
     saved += 1;
   }
@@ -1516,15 +1594,225 @@ function wireGallery() {
   });
 }
 
+/* ----------------------------- Storage dashboard ----------------------------- */
+const STORAGE_LIMITS = {
+  database: 500 * 1024 * 1024,
+  storage: 1024 * 1024 * 1024,
+};
+
+function formatStorageBytes(bytes) {
+  const value = Math.max(0, Number(bytes) || 0);
+  if (value < 1024) return `${Math.round(value)} B`;
+  if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
+  if (value < 1024 * 1024 * 1024) return `${(value / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(value / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+async function loadStorageDashboard() {
+  if (!state.user || state.loadingStorage) return;
+  state.loadingStorage = true;
+  $('storage-updated').textContent = 'Refreshing live project data…';
+
+  const [usageResult, photosResult, thumbnailsResult] = await Promise.all([
+    sb.rpc('get_lovers_storage_usage'),
+    sb.from('relationship_photos').select('id', { count: 'exact', head: true }),
+    sb.from('relationship_photo_thumbnails').select('photo_id', { count: 'exact', head: true }),
+  ]);
+  state.loadingStorage = false;
+
+  if (usageResult.error) {
+    $('storage-updated').textContent = 'Usage data could not be loaded.';
+    toast(`Storage dashboard: ${usageResult.error.message}`);
+    return;
+  }
+
+  state.storageUsage = usageResult.data || [];
+  renderStorageDashboard(state.storageUsage, photosResult.count || 0, thumbnailsResult.count || 0);
+  $('storage-updated').textContent = `LIVE PROJECT DATA · UPDATED ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+}
+
+function renderStorageDashboard(rows, photoCount, thumbnailCount) {
+  const database = rows.find((row) => row.metric_type === 'database') || { bytes: 0 };
+  const categories = rows.filter((row) => row.metric_type === 'storage');
+  const storageBytes = categories.reduce((total, row) => total + Number(row.bytes || 0), 0);
+  const storageFiles = categories.reduce((total, row) => total + Number(row.file_count || 0), 0);
+  const dbPercent = Math.min(100, Number(database.bytes || 0) / STORAGE_LIMITS.database * 100);
+  const storagePercent = Math.min(100, storageBytes / STORAGE_LIMITS.storage * 100);
+  const available = Math.max(0, STORAGE_LIMITS.storage - storageBytes);
+
+  $('storage-total-used').textContent = formatStorageBytes(storageBytes);
+  $('storage-total-limit').textContent = `of ${formatStorageBytes(STORAGE_LIMITS.storage)}`;
+  $('storage-total-available').textContent = `${formatStorageBytes(available)} available`;
+  $('storage-file-count').textContent = `${storageFiles.toLocaleString()} stored files`;
+  $('storage-ring-percent').textContent = `${storagePercent.toFixed(1)}%`;
+  $('storage-ring').style.setProperty('--storage-progress', `${storagePercent * 3.6}deg`);
+
+  $('storage-db-used').textContent = formatStorageBytes(database.bytes);
+  $('storage-db-limit').textContent = `of ${formatStorageBytes(STORAGE_LIMITS.database)}`;
+  $('storage-db-percent').textContent = `${dbPercent.toFixed(1)}% used`;
+  $('storage-db-bar').style.width = `${dbPercent}%`;
+  $('storage-storage-bar').style.width = `${storagePercent}%`;
+  $('storage-storage-percent').textContent = `${storagePercent.toFixed(1)}% of file storage used`;
+
+  const info = {
+    'Gallery photos': { icon: '▧', description: 'Full-quality originals in your private albums' },
+    'Gallery previews': { icon: '◫', description: 'Small versions that make the gallery fast' },
+    'Chat images': { icon: '▣', description: 'Pictures shared in conversations' },
+    'Profile media': { icon: '◎', description: 'Avatars, covers and profile audio' },
+    'Voice recordings': { icon: '♫', description: 'Saved voice recordings' },
+  };
+  const list = $('storage-category-list');
+  list.replaceChildren();
+  for (const category of Object.keys(info)) {
+    const row = categories.find((item) => item.category === category) || { bytes: 0, file_count: 0 };
+    const descriptor = info[category];
+    const card = document.createElement('article');
+    card.className = 'storage-category-card';
+
+    const icon = document.createElement('span');
+    icon.className = 'storage-category-icon';
+    icon.textContent = descriptor.icon;
+
+    const details = document.createElement('div');
+    details.className = 'storage-category-copy';
+    const title = document.createElement('strong');
+    title.textContent = category;
+    const note = document.createElement('small');
+    note.textContent = descriptor.description;
+    details.append(title, note);
+
+    const numbers = document.createElement('div');
+    numbers.className = 'storage-category-numbers';
+    const size = document.createElement('strong');
+    size.textContent = formatStorageBytes(row.bytes);
+    const count = document.createElement('small');
+    count.textContent = `${Number(row.file_count || 0).toLocaleString()} files`;
+    numbers.append(size, count);
+
+    const bar = document.createElement('span');
+    bar.className = 'storage-category-bar';
+    const fill = document.createElement('i');
+    fill.style.width = storageBytes ? `${Math.min(100, Number(row.bytes || 0) / storageBytes * 100)}%` : '0%';
+    bar.append(fill);
+    card.append(icon, details, numbers, bar);
+    list.append(card);
+  }
+
+  const ready = Math.min(photoCount, thumbnailCount);
+  const pending = Math.max(0, photoCount - ready);
+  $('storage-photo-count').textContent = `${photoCount.toLocaleString()} gallery photos`;
+  $('storage-preview-count').textContent = `${ready.toLocaleString()} of ${photoCount.toLocaleString()} lightweight previews ready`;
+  $('storage-pending-count').textContent = pending
+    ? `${pending.toLocaleString()} older photos still need previews`
+    : 'Every gallery photo has a lightweight preview';
+  $('storage-optimize-button').disabled = pending === 0 || Boolean(state.thumbnailJob);
+  $('storage-optimize-button').textContent = pending
+    ? `GENERATE ${pending.toLocaleString()} PREVIEWS`
+    : 'ALL PREVIEWS READY';
+}
+
+async function optimizeExistingGalleryPhotos() {
+  if (!state.user || state.thumbnailJob) return;
+  const [photosResult, thumbnailsResult] = await Promise.all([
+    sb.from('relationship_photos').select('id, storage_path').order('created_at', { ascending: true }),
+    sb.from('relationship_photo_thumbnails').select('photo_id'),
+  ]);
+  if (photosResult.error || thumbnailsResult.error) {
+    toast(`Couldn't prepare gallery optimization: ${photosResult.error?.message || thumbnailsResult.error?.message}`);
+    return;
+  }
+
+  const existing = new Set((thumbnailsResult.data || []).map((item) => item.photo_id));
+  const pending = (photosResult.data || []).filter((photo) => !existing.has(photo.id));
+  if (!pending.length) {
+    toast('All gallery photos already have lightweight previews.');
+    await loadStorageDashboard();
+    return;
+  }
+
+  const job = { cancelled: false };
+  state.thumbnailJob = job;
+  $('storage-optimize-button').disabled = true;
+  $('storage-stop-optimization').hidden = false;
+  $('storage-optimization-progress').hidden = false;
+  $('storage-optimization-progress').value = 0;
+
+  let completed = 0;
+  let failed = 0;
+  for (let index = 0; index < pending.length; index += 1) {
+    if (job.cancelled) break;
+    const photo = pending[index];
+    $('storage-optimization-status').textContent = `Preparing preview ${index + 1} of ${pending.length}…`;
+
+    const { data: original, error: downloadError } = await sb.storage.from(BUCKET).download(photo.storage_path);
+    if (downloadError || !original) {
+      failed += 1;
+    } else {
+      const previewBlob = await createGalleryThumbnail(original);
+      if (!previewBlob?.size) {
+        failed += 1;
+      } else {
+        const random = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+        const previewPath = `${state.user.id}/_thumbnails/${photo.id}-${random}.webp`;
+        const { error: uploadError } = await sb.storage.from(BUCKET).upload(previewPath, previewBlob, {
+          cacheControl: '31536000', contentType: 'image/webp', upsert: false,
+        });
+        if (uploadError) {
+          failed += 1;
+        } else {
+          const { error: rowError } = await sb.from('relationship_photo_thumbnails').insert({
+            photo_id: photo.id, thumbnail_path: previewPath, created_by: state.user.id,
+          });
+          if (rowError) {
+            await sb.storage.from(BUCKET).remove([previewPath]);
+            failed += 1;
+          } else {
+            completed += 1;
+          }
+        }
+      }
+    }
+
+    $('storage-optimization-progress').value = Math.round((index + 1) / pending.length * 100);
+    $('storage-optimization-status').textContent =
+      `${index + 1} of ${pending.length} checked · ${completed} ready · ${failed} skipped`;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+
+  const wasCancelled = job.cancelled;
+  state.thumbnailJob = null;
+  $('storage-stop-optimization').hidden = true;
+  $('storage-optimize-button').disabled = false;
+  await loadStorageDashboard();
+  if (state.page === 'gallery') await loadPhotos();
+
+  $('storage-optimization-status').textContent = wasCancelled
+    ? `Paused · ${completed} previews created. Your originals are untouched.`
+    : `Finished · ${completed} previews created, ${failed} skipped. Your originals are untouched.`;
+  toast(wasCancelled ? 'Gallery preview generation paused.' : 'Gallery previews generated.');
+}
+
+function wireStorageDashboard() {
+  $('storage-refresh')?.addEventListener('click', loadStorageDashboard);
+  $('storage-optimize-button')?.addEventListener('click', optimizeExistingGalleryPhotos);
+  $('storage-stop-optimization')?.addEventListener('click', () => {
+    if (state.thumbnailJob) {
+      state.thumbnailJob.cancelled = true;
+      $('storage-optimization-status').textContent = 'Pausing after the current photo…';
+    }
+  });
+}
+
 /* ----------------------------- Our timeline ----------------------------- */
 async function loadTimeline() {
   if (!state.user) return;
 
-  const [milestonesResult, photosResult] = await Promise.all([
+  const [milestonesResult, photosResult, thumbnailsResult] = await Promise.all([
     sb.from('relationship_timeline_entries').select('*')
       .order('milestone_date', { ascending: false }).limit(100),
     sb.from('relationship_photos').select('*')
       .order('photo_date', { ascending: false }).order('created_at', { ascending: false }).limit(40),
+    sb.from('relationship_photo_thumbnails').select('photo_id, thumbnail_path'),
   ]);
 
   if (milestonesResult.error) {
@@ -1542,10 +1830,11 @@ async function loadTimeline() {
   }
 
   const photos = photosResult.data || [];
+  const thumbnailMap = new Map((thumbnailsResult.data || []).map((item) => [item.photo_id, item.thumbnail_path]));
   let urlMap = new Map();
   if (photos.length) {
-    const { data: signed, error } = await sb.storage.from(BUCKET)
-      .createSignedUrls(photos.map((photo) => photo.storage_path), 3600);
+    const previewPaths = photos.map((photo) => thumbnailMap.get(photo.id) || photo.storage_path);
+    const { data: signed, error } = await sb.storage.from(BUCKET).createSignedUrls(previewPaths, 3600);
     if (!error) urlMap = new Map((signed || []).map((entry) => [entry.path, entry.signedUrl]));
   }
 
@@ -1584,7 +1873,7 @@ async function loadTimeline() {
   }
 
   for (const photo of photos) {
-    const url = urlMap.get(photo.storage_path);
+    const url = urlMap.get(thumbnailMap.get(photo.id) || photo.storage_path);
     if (!url) continue;
     items.push({
       id: `photo:${photo.id}`,
@@ -1666,8 +1955,9 @@ function renderTimeline() {
       image.src = item.url;
       image.alt = item.title;
       image.loading = 'lazy';
+      image.decoding = 'async';
       imageButton.append(image);
-      imageButton.addEventListener('click', () => openGalleryPhoto(item.url, item.photo));
+      imageButton.addEventListener('click', () => openGalleryPhoto(item.photo));
       body.append(imageButton);
     }
 
@@ -2733,6 +3023,7 @@ function wireAll() {
   wireNotes();
   wireSearch();
   wireDataExport();
+  wireStorageDashboard();
   window.addEventListener('lovers:show-chat', () => showPage('chat'));
   window.addEventListener('lovers:saved-changed', () => {
     if (state.page === 'saved') loadSavedMessages();
