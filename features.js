@@ -1803,6 +1803,8 @@ async function uploadPhotos() {
   $('gallery-file-queue').hidden = true;
   progress.hidden = true;
   status.textContent = '';
+  button.disabled = true;
+  button.textContent = 'Save memories';
   if (saved) {
     $('gallery-caption').value = '';
     $('gallery-upload').hidden = true;
@@ -1810,8 +1812,6 @@ async function uploadPhotos() {
     toast(saved + (saved === 1 ? ' memory saved in this album.' : ' memories saved in this album.') +
       (failed ? ' ' + failed + ' file(s) could not be saved.' : ''));
   } else {
-    button.disabled = false;
-    button.textContent = 'Save memories';
     progress.hidden = true;
     status.textContent = failed ? 'Some files could not be saved. Check their formats and sizes, then try again.' : '';
   }
