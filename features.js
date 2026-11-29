@@ -902,17 +902,15 @@ function populateGalleryAlbumSelect() {
 }
 
 function filteredPhotos() {
+  if (!state.selectedAlbumId) return [];
   const query = $('gallery-search').value.trim().toLowerCase();
   const year = $('gallery-year').value;
   const month = $('gallery-month').value;
   return state.photos.filter((photo) => {
-    const albumName = state.albums.find((album) => album.id === photo.album_id)?.name || '';
-    const searchable = `${photo.caption || ''} ${photo.photo_date} ${albumName}`.toLowerCase();
-    const matchesQuery = !query || searchable.includes(query);
+    const matchesQuery = !query || (photo.caption || '').toLowerCase().includes(query) || photo.photo_date.includes(query);
     const matchesYear = !year || photo.photo_date.startsWith(`${year}-`);
     const matchesMonth = !month || photo.photo_date.slice(5, 7) === month;
-    const matchesAlbum = !state.selectedAlbumId || photo.album_id === state.selectedAlbumId;
-    return matchesQuery && matchesYear && matchesMonth && matchesAlbum;
+    return matchesQuery && matchesYear && matchesMonth && photo.album_id === state.selectedAlbumId;
   });
 }
 
@@ -925,7 +923,6 @@ async function loadPhotos() {
     sb.from('relationship_photo_albums').select('*').order('name', { ascending: true }),
   ]);
   state.loadingPhotos = false;
-
   if (photosResult.error) {
     toast(`Couldn't load gallery: ${photosResult.error.message}`);
     return;
@@ -933,76 +930,121 @@ async function loadPhotos() {
   if (albumsResult.error) {
     state.albums = [];
     toast(`Couldn't load photo albums: ${albumsResult.error.message}`);
-  } else {
-    state.albums = albumsResult.data || [];
-  }
+  } else state.albums = albumsResult.data || [];
 
   state.photos = photosResult.data || [];
-  if (state.selectedAlbumId && !state.albums.some((album) => album.id === state.selectedAlbumId)) {
-    state.selectedAlbumId = null;
-  }
+  if (state.selectedAlbumId && !state.albums.some((album) => album.id === state.selectedAlbumId)) state.selectedAlbumId = null;
   state.signedUrls.clear();
   populateGalleryYears();
-  populateGalleryAlbumSelect();
-  renderGalleryAlbums();
-  await renderGallery();
+  await renderGalleryAlbums();
+  if (state.selectedAlbumId) openGalleryAlbum(state.selectedAlbumId);
+  else showGalleryAlbumOverview();
 }
 
-function renderGalleryAlbums() {
+function showGalleryAlbumOverview() {
+  state.selectedAlbumId = null;
+  $('gallery-album-overview').hidden = false;
+  $('gallery-album-detail').hidden = true;
+  $('gallery-upload').hidden = true;
+  $('gallery-file').value = '';
+  $('gallery-file-count').textContent = 'No photos selected';
+  $('gallery-file-queue').replaceChildren();
+  $('gallery-file-queue').hidden = true;
+  $('gallery-upload-submit').disabled = true;
+  $('gallery-upload-submit').textContent = 'Save photos';
+  renderGalleryAlbums();
+}
+
+function openGalleryAlbum(albumId) {
+  const album = state.albums.find((item) => item.id === albumId);
+  if (!album) return showGalleryAlbumOverview();
+  state.selectedAlbumId = album.id;
+  $('gallery-album-overview').hidden = true;
+  $('gallery-album-detail').hidden = false;
+  $('gallery-upload').hidden = true;
+  $('gallery-detail-title').textContent = album.name;
+  $('gallery-detail-description').textContent = album.description || 'A little collection of moments, kept together.';
+  $('gallery-detail-edit').hidden = album.created_by !== state.user?.id;
+  $('gallery-search').value = '';
+  $('gallery-year').value = '';
+  $('gallery-month').value = '';
+  renderGallery();
+}
+
+function toggleGalleryUpload(show = true) {
+  if (!state.selectedAlbumId) return;
+  $('gallery-upload').hidden = !show;
+  if (show) $('gallery-date').focus();
+}
+
+async function renderGalleryAlbums() {
   const container = $('gallery-albums');
   if (!container) return;
   container.replaceChildren();
-
-  const allCard = document.createElement('div');
-  allCard.className = `gallery-album-card${state.selectedAlbumId ? '' : ' active'}`;
-  const allPick = document.createElement('button');
-  allPick.type = 'button';
-  allPick.className = 'gallery-album-pick';
-  allPick.setAttribute('aria-pressed', String(!state.selectedAlbumId));
-  const allKicker = document.createElement('span');
-  allKicker.className = 'gallery-album-kicker';
-  allKicker.textContent = 'COLLECTION';
-  const allTitle = document.createElement('strong');
-  allTitle.textContent = 'All photos';
-  const allMeta = document.createElement('small');
-  allMeta.textContent = `${state.photos.length} ${state.photos.length === 1 ? 'photo' : 'photos'} · every album`;
-  allPick.append(allKicker, allTitle, allMeta);
-  allPick.addEventListener('click', () => {
-    state.selectedAlbumId = null;
-    $('gallery-album-select').value = '';
-    renderGalleryAlbums();
-    renderGallery();
-  });
-  allCard.append(allPick);
-  container.append(allCard);
-
-  for (const album of state.albums) {
-    const photos = state.photos.filter((photo) => photo.album_id === album.id);
+  const albums = state.albums.map((album) => ({
+    album,
+    photos: state.photos.filter((photo) => photo.album_id === album.id),
+  }));
+  const paths = [...new Set(albums.flatMap((entry) => entry.photos.slice(0, 3).map((photo) => photo.storage_path)))];
+  let urlMap = new Map();
+  if (paths.length) {
+    const { data: signed, error } = await sb.storage.from(BUCKET).createSignedUrls(paths, 3600);
+    if (!error) urlMap = new Map((signed || []).map((entry) => [entry.path, entry.signedUrl]));
+  }
+  if (!albums.length) {
+    const empty = document.createElement('div');
+    empty.className = 'gallery-album-empty-card';
+    empty.innerHTML = '<span class="gallery-album-empty-mark">✳</span><strong>Your photo story starts here.</strong><p>Create your first album, then add photos from any date.</p>';
+    container.append(empty);
+    return;
+  }
+  for (let index = 0; index < albums.length; index += 1) {
+    const { album, photos } = albums[index];
     const dateCount = new Set(photos.map((photo) => photo.photo_date)).size;
-    const card = document.createElement('div');
-    card.className = `gallery-album-card${state.selectedAlbumId === album.id ? ' active' : ''}`;
+    const card = document.createElement('article');
+    card.className = 'gallery-album-card';
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'gallery-album-pick';
+    open.setAttribute('aria-label', `Open album ${album.name}`);
 
-    const pick = document.createElement('button');
-    pick.type = 'button';
-    pick.className = 'gallery-album-pick';
-    pick.setAttribute('aria-pressed', String(state.selectedAlbumId === album.id));
-    const kicker = document.createElement('span');
-    kicker.className = 'gallery-album-kicker';
-    kicker.textContent = 'PHOTO ALBUM';
+    const cover = document.createElement('span');
+    cover.className = 'gallery-album-cover';
+    photos.slice(0, 3).forEach((photo, photoIndex) => {
+      const url = urlMap.get(photo.storage_path);
+      if (!url) return;
+      const image = new Image();
+      image.src = url;
+      image.alt = '';
+      image.loading = 'lazy';
+      image.className = `gallery-album-cover-photo cover-photo-${photoIndex + 1}`;
+      cover.append(image);
+    });
+    if (!cover.children.length) {
+      const placeholder = document.createElement('span');
+      placeholder.className = 'gallery-album-cover-placeholder';
+      placeholder.innerHTML = '<span class="album-vinyl-disc"></span><span class="album-cover-star">✳</span>';
+      cover.append(placeholder);
+    }
+
+    const label = document.createElement('span');
+    label.className = 'gallery-album-kicker';
+    label.textContent = `SIDE A · ALBUM ${String(index + 1).padStart(2, '0')}`;
     const title = document.createElement('strong');
+    title.className = 'gallery-album-title';
     title.textContent = album.name;
     const meta = document.createElement('small');
-    const countText = `${photos.length} ${photos.length === 1 ? 'photo' : 'photos'} · ${dateCount} ${dateCount === 1 ? 'date' : 'dates'}`;
-    meta.textContent = album.description ? `${countText} · ${album.description}` : countText;
-    pick.append(kicker, title, meta);
-    pick.addEventListener('click', () => {
-      state.selectedAlbumId = album.id;
-      $('gallery-album-select').value = album.id;
-      renderGalleryAlbums();
-      renderGallery();
-    });
-    card.append(pick);
-
+    meta.className = 'gallery-album-meta';
+    meta.textContent = `${photos.length} PHOTOS  ·  ${dateCount} DAYS`;
+    const note = document.createElement('span');
+    note.className = 'gallery-album-description';
+    note.textContent = album.description || 'A little collection of moments.';
+    const enter = document.createElement('span');
+    enter.className = 'gallery-album-enter';
+    enter.textContent = 'OPEN ALBUM  ↗';
+    open.append(cover, label, title, meta, note, enter);
+    open.addEventListener('click', () => openGalleryAlbum(album.id));
+    card.append(open);
     if (album.created_by === state.user?.id) {
       const edit = document.createElement('button');
       edit.type = 'button';
@@ -1015,19 +1057,17 @@ function renderGalleryAlbums() {
     }
     container.append(card);
   }
-
-  if (!state.albums.length) {
-    const empty = document.createElement('p');
-    empty.className = 'gallery-album-empty';
-    empty.textContent = 'Create an album to group photos by topic.';
-    container.append(empty);
-  }
 }
 
 async function renderGallery() {
   if (!$('gallery-grid')) return;
   const grid = $('gallery-grid');
   const photos = filteredPhotos();
+  const selectedAlbum = state.albums.find((album) => album.id === state.selectedAlbumId);
+  if (selectedAlbum) {
+    const albumPhotos = state.photos.filter((photo) => photo.album_id === selectedAlbum.id);
+    $('gallery-detail-count').textContent = `${albumPhotos.length} PHOTOS · ${new Set(albumPhotos.map((photo) => photo.photo_date)).size} DAYS`;
+  }
   $('gallery-count').textContent = `${photos.length} ${photos.length === 1 ? 'photo' : 'photos'}`;
 
   grid.replaceChildren();
@@ -1161,7 +1201,6 @@ async function saveAlbum(event) {
   state.selectedAlbumId = album.id;
   $('gallery-album-dialog').close();
   await loadPhotos();
-  $('gallery-album-select').value = album.id;
   toast(wasEditing ? 'Album updated.' : 'Album created. Add photos whenever you like.');
 }
 
@@ -1177,7 +1216,6 @@ async function deleteAlbum() {
     return;
   }
   if (state.selectedAlbumId === album.id) state.selectedAlbumId = null;
-  if ($('gallery-album-select').value === album.id) $('gallery-album-select').value = '';
   $('gallery-album-dialog').close();
   await loadPhotos();
   toast('Album deleted. Its photos are still in your gallery.');
@@ -1195,9 +1233,9 @@ async function movePhotoToAlbum(photo, albumId) {
     return;
   }
   state.photos = state.photos.map((item) => item.id === photo.id ? data : item);
-  renderGalleryAlbums();
+  await renderGalleryAlbums();
   await renderGallery();
-  toast(albumId ? 'Photo added to album.' : 'Photo moved to the unsorted gallery.');
+  toast('Photo moved to another album.');
 }
 
 function renderSelectedPhotoQueue() {
@@ -1282,6 +1320,7 @@ async function deletePhoto(photo) {
   if (error) return toast(`File removed, but its gallery entry couldn't be deleted: ${error.message}`);
   state.photos = state.photos.filter((item) => item.id !== photo.id);
   populateGalleryYears();
+  await renderGalleryAlbums();
   renderGallery();
   toast('Photo deleted.');
 }
@@ -1290,15 +1329,15 @@ async function uploadPhotos() {
   const input = $('gallery-file');
   const files = [...(input.files || [])];
   if (!files.length || !state.user) return;
+  const albumId = state.selectedAlbumId;
+  if (!albumId) return toast('Open an album before adding photos.');
   const caption = $('gallery-caption').value.trim();
   const defaultDate = $('gallery-date').value || dateISO(new Date());
   const dates = [...$('gallery-file-queue').querySelectorAll('input[data-photo-date]')];
-  const albumId = $('gallery-album-select').value || null;
-  const button = $('gallery-upload');
+  const button = $('gallery-upload-submit');
   button.disabled = true;
   button.textContent = 'Saving…';
   let saved = 0;
-
   for (let index = 0; index < files.length; index += 1) {
     const file = files[index];
     const photoDate = dates[index]?.value || defaultDate;
@@ -1310,26 +1349,19 @@ async function uploadPhotos() {
       toast(`${file.name}: maximum size is 12 MB.`);
       continue;
     }
-
     const extension = file.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
     const unique = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
     const path = `${state.user.id}/${unique}.${extension}`;
     const { error: uploadError } = await sb.storage.from(BUCKET).upload(path, file, {
-      cacheControl: '3600',
-      contentType: file.type,
-      upsert: false,
+      cacheControl: '3600', contentType: file.type, upsert: false,
     });
     if (uploadError) {
       toast(`Couldn't upload ${file.name}: ${uploadError.message}`);
       continue;
     }
-
     const { error: rowError } = await sb.from('relationship_photos').insert({
-      storage_path: path,
-      caption,
-      photo_date: photoDate,
-      uploaded_by: state.user.id,
-      album_id: albumId,
+      storage_path: path, caption, photo_date: photoDate,
+      uploaded_by: state.user.id, album_id: albumId,
     });
     if (rowError) {
       await sb.storage.from(BUCKET).remove([path]);
@@ -1338,7 +1370,6 @@ async function uploadPhotos() {
     }
     saved += 1;
   }
-
   input.value = '';
   $('gallery-file-count').textContent = 'No photos selected';
   $('gallery-file-queue').replaceChildren();
@@ -1347,29 +1378,38 @@ async function uploadPhotos() {
   button.textContent = 'Save photos';
   if (saved) {
     $('gallery-caption').value = '';
+    $('gallery-upload').hidden = true;
     await loadPhotos();
-    toast(`${saved} ${saved === 1 ? 'photo' : 'photos'} saved in your private gallery.`);
+    toast(`${saved} ${saved === 1 ? 'photo' : 'photos'} saved in this album.`);
+  } else {
+    button.disabled = false;
+    button.textContent = 'Save photos';
   }
 }
 
 function wireGallery() {
+  $('gallery-album-create').addEventListener('click', () => openAlbumDialog());
+  $('gallery-back-to-albums').addEventListener('click', showGalleryAlbumOverview);
+  $('gallery-detail-edit').addEventListener('click', () => {
+    const album = state.albums.find((item) => item.id === state.selectedAlbumId);
+    if (album) openAlbumDialog(album);
+  });
+  $('gallery-add-photos').addEventListener('click', () => toggleGalleryUpload(true));
+  $('gallery-upload-cancel').addEventListener('click', () => toggleGalleryUpload(false));
   $('gallery-select').addEventListener('click', () => $('gallery-file').click());
   $('gallery-file').addEventListener('change', () => {
     const files = [...$('gallery-file').files];
     $('gallery-file-count').textContent = files.length
       ? `${files.length} ${files.length === 1 ? 'photo selected' : 'photos selected'}`
       : 'No photos selected';
-    $('gallery-upload').disabled = !files.length;
+    $('gallery-upload-submit').disabled = !files.length;
     renderSelectedPhotoQueue();
   });
   $('gallery-date').addEventListener('change', () => {
     const date = $('gallery-date').value || dateISO(new Date());
-    $('gallery-file-queue').querySelectorAll('.gallery-file-date').forEach((input) => {
-      input.value = date;
-    });
+    $('gallery-file-queue').querySelectorAll('.gallery-file-date').forEach((input) => { input.value = date; });
   });
-  $('gallery-upload').addEventListener('click', uploadPhotos);
-  $('gallery-album-create').addEventListener('click', () => openAlbumDialog());
+  $('gallery-upload-submit').addEventListener('click', uploadPhotos);
   $('gallery-album-form').addEventListener('submit', saveAlbum);
   $('gallery-album-cancel').addEventListener('click', () => $('gallery-album-dialog').close());
   $('gallery-album-delete').addEventListener('click', deleteAlbum);
