@@ -30,8 +30,6 @@ const state = {
   voices: [],
   voiceUrls: new Map(),
   names: new Map(),
-  milestones: [],
-  timelineItems: [],
   ideas: [],
   checkins: [],
   notes: [],
@@ -101,7 +99,7 @@ function setActiveNavigation(page) {
     if (active) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   });
-  $('mobile-more-toggle')?.classList.toggle('active', ['voices', 'timeline', 'checkin', 'saved', 'notes', 'export'].includes(page));
+  $('mobile-more-toggle')?.classList.toggle('active', ['voices', 'ideas', 'checkin', 'saved', 'notes', 'export'].includes(page));
 }
 
 const pageCopy = {
@@ -109,7 +107,7 @@ const pageCopy = {
   calendar: ['Our calendar', 'Birthdays, anniversaries, and the little dates worth remembering.'],
   gallery: ['Our gallery', 'Your shared photos and videos — private, searchable, and saved with their dates.'],
   voices: ['Voice library', 'Little voice notes and messages, saved with their dates so you can hear them again.'],
-  timeline: ['Our timeline', 'A growing story made from your dates, photographs, and little milestones.'],
+  ideas: ['Idea jar', 'A shared collection of simple plans, with a random pick when you need inspiration.'],
   checkin: ['Daily check-in', 'A small daily pause to share how today is going.'],
   search: ['Search everything', 'Find messages, photo captions, notes, calendar dates and people.'],
   saved: ['Saved messages', 'Your personal shelf for messages you want to find again.'],
@@ -154,7 +152,7 @@ function showPage(page) {
   if (page === 'gallery') loadPhotos();
   if (page === 'voices') loadVoices();
   if (page === 'home') renderHome();
-  if (page === 'timeline') loadTimeline();
+  if (page === 'ideas') loadDateIdeas();
   if (page === 'checkin') loadCheckins();
   if (page === 'saved') loadSavedMessages();
   if (page === 'notes') loadNotes();
@@ -203,7 +201,7 @@ function setupRealtime() {
     'relationship_events',
     'relationship_photos',
     'relationship_photo_albums',
-    'relationship_timeline_entries',
+    'relationship_date_ideas',
     'relationship_daily_checkins',
     'relationship_voice_records',
     'relationship_notes',
@@ -214,7 +212,7 @@ function setupRealtime() {
       state.refreshTimer = setTimeout(async () => {
         await loadBaseData();
         if (state.page === 'gallery') await loadPhotos();
-        if (state.page === 'timeline') await loadTimeline();
+        if (state.page === 'ideas') await loadDateIdeas();
         if (state.page === 'checkin') await loadCheckins();
         if (state.page === 'voices') await loadVoices();
         if (state.page === 'notes') await loadNotes();
@@ -256,8 +254,6 @@ function resetSpace() {
   state.editingPhotoId = null;
   state.voices = [];
   state.voiceUrls.clear();
-  state.milestones = [];
-  state.timelineItems = [];
   state.ideas = [];
   state.checkins = [];
   state.notes = [];
@@ -1424,7 +1420,7 @@ async function savePhotoCaption(event) {
   $('gallery-caption-dialog').close();
   populateGalleryYears();
   renderGallery();
-  if (state.page === 'timeline') await loadTimeline();
+
   toast('Memory caption updated.');
 }
 
@@ -2110,233 +2106,7 @@ function wireStorageDashboard() {
   });
 }
 
-/* ----------------------------- Our timeline ----------------------------- */
-async function loadTimeline() {
-  if (!state.user) return;
-
-  const [milestonesResult, photosResult, thumbnailsResult] = await Promise.all([
-    sb.from('relationship_timeline_entries').select('*')
-      .order('milestone_date', { ascending: false }).limit(100),
-    sb.from('relationship_photos').select('*').eq('media_type', 'image')
-      .order('photo_date', { ascending: false }).order('created_at', { ascending: false }).limit(40),
-    sb.from('relationship_photo_thumbnails').select('photo_id, thumbnail_path'),
-  ]);
-
-  if (milestonesResult.error) {
-    toast(`Timeline: ${milestonesResult.error.message}`);
-    state.milestones = [];
-  } else {
-    state.milestones = milestonesResult.data || [];
-  }
-
-  if (photosResult.error) {
-    toast(`Timeline photos: ${photosResult.error.message}`);
-    state.timelineItems = [];
-    renderTimeline();
-    return;
-  }
-
-  const photos = photosResult.data || [];
-  const thumbnailMap = new Map((thumbnailsResult.data || []).map((item) => [item.photo_id, item.thumbnail_path]));
-  let urlMap = new Map();
-  if (photos.length) {
-    const previewPaths = photos.map((photo) => thumbnailMap.get(photo.id) || photo.storage_path);
-    const { data: signed, error } = await sb.storage.from(BUCKET).createSignedUrls(previewPaths, 3600);
-    if (!error) urlMap = new Map((signed || []).map((entry) => [entry.path, entry.signedUrl]));
-  }
-
-  const items = [];
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
-  for (const event of state.events) {
-    const date = event.repeat_yearly
-      ? nextOccurrence(event, today)
-      : parseDate(event.event_date);
-    if (!date) continue;
-    items.push({
-      id: `event:${event.id}`,
-      type: 'event',
-      date: dateISO(date),
-      title: event.title,
-      description: event.description || (event.repeat_yearly ? 'A date that comes around every year.' : ''),
-      color: event.color || '#1478ff',
-      repeat: Boolean(event.repeat_yearly),
-      author: 'Shared calendar',
-    });
-  }
-
-  for (const milestone of state.milestones) {
-    items.push({
-      id: `milestone:${milestone.id}`,
-      type: 'milestone',
-      date: milestone.milestone_date,
-      title: milestone.title,
-      description: milestone.description || '',
-      color: milestone.color || '#ff168f',
-      author: state.names.get(milestone.created_by) || 'One of you',
-      createdBy: milestone.created_by,
-    });
-  }
-
-  for (const photo of photos) {
-    const url = urlMap.get(thumbnailMap.get(photo.id) || photo.storage_path);
-    if (!url) continue;
-    items.push({
-      id: `photo:${photo.id}`,
-      type: 'photo',
-      date: photo.photo_date,
-      title: photo.caption || 'A saved moment',
-      description: '',
-      color: '#1478ff',
-      author: state.names.get(photo.uploaded_by) || 'One of you',
-      url,
-      photo,
-    });
-  }
-
-  state.timelineItems = items.sort((a, b) =>
-    b.date.localeCompare(a.date) || a.title.localeCompare(b.title)
-  );
-  renderTimeline();
-}
-
-function renderTimeline() {
-  const feed = $('timeline-feed');
-  if (!feed) return;
-
-  const type = $('timeline-kind')?.value || 'all';
-  const year = $('timeline-year')?.value || '';
-  const years = [...new Set(state.timelineItems.map((item) => item.date.slice(0, 4)))].sort().reverse();
-  const yearSelect = $('timeline-year');
-  const previousYear = yearSelect.value;
-  yearSelect.replaceChildren(new Option('All years', ''));
-  years.forEach((value) => yearSelect.add(new Option(value, value)));
-  if (years.includes(previousYear)) yearSelect.value = previousYear;
-
-  const items = state.timelineItems.filter((item) =>
-    (type === 'all' || item.type === type) &&
-    (!year || item.date.startsWith(`${year}-`))
-  );
-
-  $('timeline-count').textContent = `${items.length} ${items.length === 1 ? 'moment' : 'moments'}`;
-  feed.replaceChildren();
-
-  if (!items.length) {
-    feed.append(makeEmpty('Your story will appear here as you save photos, dates, and milestones.'));
-    return;
-  }
-
-  for (const item of items) {
-    const card = document.createElement('article');
-    card.className = `timeline-item timeline-${item.type}`;
-    card.style.setProperty('--timeline-color', item.color);
-
-    const marker = document.createElement('span');
-    marker.className = 'timeline-marker';
-    marker.setAttribute('aria-hidden', 'true');
-
-    const body = document.createElement('div');
-    body.className = 'timeline-card';
-
-    const meta = document.createElement('div');
-    meta.className = 'timeline-meta';
-    const kind = document.createElement('span');
-    kind.className = 'timeline-kind';
-    kind.textContent = item.type === 'event' ? 'CALENDAR DATE' : item.type === 'photo' ? 'PHOTO MEMORY' : 'MILESTONE';
-    const date = document.createElement('time');
-    date.dateTime = item.date;
-    date.textContent = formatDate(item.date, { day: 'numeric', month: 'long', year: 'numeric' });
-    meta.append(kind, date);
-
-    const heading = document.createElement('h3');
-    heading.textContent = item.title;
-    body.append(meta, heading);
-
-    if (item.type === 'photo' && item.url) {
-      const imageButton = document.createElement('button');
-      imageButton.type = 'button';
-      imageButton.className = 'timeline-photo-button';
-      imageButton.setAttribute('aria-label', `Open ${item.title}`);
-      const image = new Image();
-      image.src = item.url;
-      image.alt = item.title;
-      image.loading = 'lazy';
-      image.decoding = 'async';
-      imageButton.append(image);
-      imageButton.addEventListener('click', () => openGalleryMedia(item.photo));
-      body.append(imageButton);
-    }
-
-    if (item.description) {
-      const description = document.createElement('p');
-      description.textContent = item.description;
-      body.append(description);
-    }
-
-    const footer = document.createElement('div');
-    footer.className = 'timeline-footer';
-    const author = document.createElement('span');
-    author.textContent = item.repeat ? 'Repeats every year' : item.author;
-    footer.append(author);
-
-    if (item.type === 'milestone' && item.createdBy === state.user.id) {
-      const remove = document.createElement('button');
-      remove.type = 'button';
-      remove.className = 'timeline-remove';
-      remove.textContent = 'Remove';
-      remove.addEventListener('click', () => deleteMilestone(item.id.slice('milestone:'.length)));
-      footer.append(remove);
-    }
-    body.append(footer);
-    card.append(marker, body);
-    feed.append(card);
-  }
-}
-
-async function deleteMilestone(id) {
-  if (!confirm('Remove this milestone from your shared timeline?')) return;
-  const { error } = await sb.from('relationship_timeline_entries').delete().eq('id', id);
-  if (error) return toast(`Couldn't remove milestone: ${error.message}`);
-  state.milestones = state.milestones.filter((item) => item.id !== id);
-  await loadTimeline();
-  toast('Milestone removed.');
-}
-
-function openMilestoneDialog() {
-  $('timeline-form').reset();
-  $('milestone-date').value = dateISO(new Date());
-  $('milestone-color').value = '#ff168f';
-  $('timeline-dialog').showModal();
-}
-
-async function saveMilestone(event) {
-  event.preventDefault();
-  const title = $('milestone-title').value.trim();
-  const date = $('milestone-date').value;
-  if (!title || !date || !state.user) return;
-
-  const { error } = await sb.from('relationship_timeline_entries').insert({
-    title,
-    description: $('milestone-description').value.trim(),
-    milestone_date: date,
-    color: $('milestone-color').value,
-    created_by: state.user.id,
-  });
-  if (error) return toast(`Couldn't save milestone: ${error.message}`);
-  $('timeline-dialog').close();
-  await loadTimeline();
-  toast('Milestone added to your story.');
-}
-
-function wireTimeline() {
-  $('timeline-add').addEventListener('click', openMilestoneDialog);
-  $('timeline-dialog-close').addEventListener('click', () => $('timeline-dialog').close());
-  $('timeline-form').addEventListener('submit', saveMilestone);
-  $('timeline-kind').addEventListener('change', renderTimeline);
-  $('timeline-year').addEventListener('change', renderTimeline);
-}
-
+/* ----------------------------- Idea Jar (lightweight replacement for Timeline) ----------------------------- */
 /* ----------------------------- Date night jar ----------------------------- */
 async function loadDateIdeas() {
   if (!state.user) return;
@@ -3325,7 +3095,7 @@ function wireAll() {
   wireCalendar();
   wireGallery();
   wireVoices();
-  wireTimeline();
+  wireDateJar();
   wireCheckins();
   wireNotes();
   wireSearch();
