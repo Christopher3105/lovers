@@ -1910,7 +1910,9 @@ async function loadStorageDashboard() {
     sb.rpc('get_lovers_storage_usage'),
     sb.from('relationship_photos').select('id', { count: 'exact', head: true }).eq('media_type', 'image'),
     sb.from('relationship_photos').select('id', { count: 'exact', head: true }).eq('media_type', 'video'),
-    sb.from('relationship_photo_thumbnails').select('photo_id', { count: 'exact', head: true }),
+    sb.from('relationship_photo_thumbnails')
+      .select('photo_id, relationship_photos!inner(media_type)', { count: 'exact', head: true })
+      .eq('relationship_photos.media_type', 'image'),
   ]);
   state.loadingStorage = false;
 
