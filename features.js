@@ -3,6 +3,7 @@ import { SUPABASE_URL, SUPABASE_KEY, IMAGE_BUCKET, PROFILE_BUCKET } from './conf
 
 const BUCKET = 'relationship-gallery';
 const MAX_PHOTO_BYTES = 12 * 1024 * 1024;
+const GALLERY_PAGE_SIZE = 8;
 const $ = (id) => document.getElementById(id);
 const sb = window.__loversSupabase || createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -16,6 +17,8 @@ const state = {
   photos: [],
   albums: [],
   selectedAlbumId: null,
+  galleryVisibleCount: GALLERY_PAGE_SIZE,
+  galleryImageObserver: null,
   editingAlbumId: null,
   editingPhotoId: null,
   voices: [],
@@ -235,6 +238,9 @@ function resetSpace() {
   state.photos = [];
   state.albums = [];
   state.selectedAlbumId = null;
+  state.galleryImageObserver?.disconnect();
+  state.galleryImageObserver = null;
+  state.galleryVisibleCount = GALLERY_PAGE_SIZE;
   state.editingAlbumId = null;
   state.editingPhotoId = null;
   state.voices = [];
@@ -927,12 +933,13 @@ async function loadPhotos() {
   if (state.selectedAlbumId && !state.albums.some((album) => album.id === state.selectedAlbumId)) state.selectedAlbumId = null;
   state.signedUrls.clear();
   populateGalleryYears();
-  await renderGalleryAlbums();
   if (state.selectedAlbumId) openGalleryAlbum(state.selectedAlbumId);
   else showGalleryAlbumOverview();
 }
 
 function showGalleryAlbumOverview() {
+  state.galleryImageObserver?.disconnect();
+  state.galleryImageObserver = null;
   state.selectedAlbumId = null;
   $('gallery-album-overview').hidden = false;
   $('gallery-album-detail').hidden = true;
@@ -950,6 +957,9 @@ function openGalleryAlbum(albumId) {
   const album = state.albums.find((item) => item.id === albumId);
   if (!album) return showGalleryAlbumOverview();
   state.selectedAlbumId = album.id;
+  state.galleryVisibleCount = GALLERY_PAGE_SIZE;
+  state.galleryImageObserver?.disconnect();
+  state.galleryImageObserver = null;
   $('gallery-album-overview').hidden = true;
   $('gallery-album-detail').hidden = false;
   $('gallery-upload').hidden = true;
@@ -976,7 +986,7 @@ async function renderGalleryAlbums() {
     album,
     photos: state.photos.filter((photo) => photo.album_id === album.id),
   }));
-  const paths = [...new Set(albums.flatMap((entry) => entry.photos.slice(0, 3).map((photo) => photo.storage_path)))];
+  const paths = [...new Set(albums.flatMap((entry) => entry.photos.slice(0, 1).map((photo) => photo.storage_path)))];
   let urlMap = new Map();
   if (paths.length) {
     const { data: signed, error } = await sb.storage.from(BUCKET).createSignedUrls(paths, 3600);
@@ -1001,14 +1011,15 @@ async function renderGalleryAlbums() {
 
     const cover = document.createElement('span');
     cover.className = 'gallery-album-cover';
-    photos.slice(0, 3).forEach((photo, photoIndex) => {
+    photos.slice(0, 1).forEach((photo) => {
       const url = urlMap.get(photo.storage_path);
       if (!url) return;
       const image = new Image();
       image.src = url;
       image.alt = '';
       image.loading = 'lazy';
-      image.className = `gallery-album-cover-photo cover-photo-${photoIndex + 1}`;
+      image.decoding = 'async';
+      image.className = 'gallery-album-cover-photo cover-photo-1';
       cover.append(image);
     });
     if (!cover.children.length) {
@@ -1052,37 +1063,68 @@ async function renderGalleryAlbums() {
 
 async function renderGallery() {
   if (!$('gallery-grid')) return;
+  state.galleryImageObserver?.disconnect();
+  state.galleryImageObserver = null;
+
   const grid = $('gallery-grid');
   const photos = filteredPhotos();
+  const visiblePhotos = photos.slice(0, state.galleryVisibleCount);
   const selectedAlbum = state.albums.find((album) => album.id === state.selectedAlbumId);
   if (selectedAlbum) {
     const albumPhotos = state.photos.filter((photo) => photo.album_id === selectedAlbum.id);
     $('gallery-detail-count').textContent = `${albumPhotos.length} PHOTOS · ${new Set(albumPhotos.map((photo) => photo.photo_date)).size} DAYS`;
   }
   $('gallery-count').textContent = `${photos.length} ${photos.length === 1 ? 'photo' : 'photos'}`;
+  $('gallery-loaded-count').textContent = photos.length
+    ? `SHOWING ${visiblePhotos.length} OF ${photos.length} PHOTOS`
+    : 'NO PHOTOS TO SHOW';
 
   grid.replaceChildren();
+  const loadMore = $('gallery-load-more');
   if (!photos.length) {
-    const selectedAlbum = state.albums.find((album) => album.id === state.selectedAlbumId);
     const emptyMessage = selectedAlbum
       ? `The album “${selectedAlbum.name}” is ready for its first photo.`
       : state.photos.length
         ? 'No photos match these filters.'
         : 'Your gallery is waiting for its first photo.';
     grid.append(makeEmpty(emptyMessage));
+    if (loadMore) loadMore.hidden = true;
+    return;
+  }
+  if (!visiblePhotos.length) {
+    if (loadMore) loadMore.hidden = true;
     return;
   }
 
+  // Create signed URLs only for this small batch.
   const { data: signed, error } = await sb.storage.from(BUCKET)
-    .createSignedUrls(photos.map((photo) => photo.storage_path), 3600);
+    .createSignedUrls(visiblePhotos.map((photo) => photo.storage_path), 3600);
   if (error) {
     grid.append(makeEmpty(`Photos couldn't be opened: ${error.message}`));
+    if (loadMore) loadMore.hidden = true;
     return;
   }
   const urlMap = new Map((signed || []).map((item) => [item.path, item.signedUrl]));
-  state.signedUrls = urlMap;
 
-  for (const photo of photos) {
+  // Defer image downloads until cards are close to the viewport.
+  let imageObserver = null;
+  if ('IntersectionObserver' in window) {
+    imageObserver = new IntersectionObserver((entries, observer) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const image = entry.target;
+        const source = image.dataset.src;
+        if (source) {
+          image.src = source;
+          image.removeAttribute('data-src');
+        }
+        observer.unobserve(image);
+      }
+    }, { rootMargin: '500px 0px', threshold: 0.01 });
+    state.galleryImageObserver = imageObserver;
+  }
+
+  for (const photo of visiblePhotos) {
     const url = urlMap.get(photo.storage_path);
     if (!url) continue;
     const card = document.createElement('article');
@@ -1092,9 +1134,13 @@ async function renderGallery() {
     open.className = 'gallery-photo-button';
     open.setAttribute('aria-label', `Open photo from ${formatDate(photo.photo_date)}`);
     const img = new Image();
-    img.src = url;
     img.alt = photo.caption || `Photo from ${formatDate(photo.photo_date)}`;
     img.loading = 'lazy';
+    img.decoding = 'async';
+    img.dataset.src = url;
+    img.className = 'gallery-photo-image';
+    if (imageObserver) imageObserver.observe(img);
+    else img.src = url;
     open.append(img);
     open.addEventListener('click', () => openGalleryPhoto(url, photo));
 
@@ -1117,7 +1163,6 @@ async function renderGallery() {
     if (photo.uploaded_by === state.user.id) {
       const actions = document.createElement('div');
       actions.className = 'gallery-photo-actions';
-
       const edit = document.createElement('button');
       edit.type = 'button';
       edit.className = 'gallery-edit';
@@ -1141,16 +1186,24 @@ async function renderGallery() {
       remove.title = 'Delete photo';
       remove.innerHTML = icons.trash;
       remove.addEventListener('click', () => deletePhoto(photo));
-
       actions.append(edit, albumSelect, remove);
       meta.append(actions);
     }
-
     card.append(open, meta);
     grid.append(card);
   }
-}
 
+  const remaining = photos.length - visiblePhotos.length;
+  if (loadMore) {
+    loadMore.hidden = remaining <= 0;
+    loadMore.textContent = remaining > 0
+      ? `LOAD ${Math.min(GALLERY_PAGE_SIZE, remaining)} MORE PHOTOS`
+      : 'ALL PHOTOS LOADED';
+    loadMore.setAttribute('aria-label', remaining > 0
+      ? `Load ${Math.min(GALLERY_PAGE_SIZE, remaining)} more photos`
+      : 'All photos loaded');
+  }
+}
 function openAlbumDialog(album = null) {
   state.editingAlbumId = album?.id || null;
   $('gallery-album-dialog-title').textContent = album ? 'Edit photo album' : 'Create a photo album';
@@ -1228,7 +1281,6 @@ async function movePhotoToAlbum(photo, albumId) {
     return;
   }
   state.photos = state.photos.map((item) => item.id === photo.id ? data : item);
-  await renderGalleryAlbums();
   await renderGallery();
   toast('Photo moved to another album.');
 }
@@ -1315,9 +1367,40 @@ async function deletePhoto(photo) {
   if (error) return toast(`File removed, but its gallery entry couldn't be deleted: ${error.message}`);
   state.photos = state.photos.filter((item) => item.id !== photo.id);
   populateGalleryYears();
-  await renderGalleryAlbums();
   renderGallery();
   toast('Photo deleted.');
+}
+
+async function optimizeGalleryImage(file) {
+  // Keep animated GIFs intact; canvas conversion would remove their animation.
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return file;
+  if (typeof createImageBitmap !== 'function') return file;
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+    const longestSide = Math.max(bitmap.width, bitmap.height);
+    if (longestSide <= 1800 && file.size <= 450 * 1024) return file;
+    const scale = Math.min(1, 1800 / longestSide);
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d', { alpha: true });
+    if (!context) return file;
+    context.drawImage(bitmap, 0, 0, width, height);
+    const optimized = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.82));
+    if (!optimized || optimized.size >= file.size * 0.92) return file;
+    const baseName = file.name.replace(/\.[^.]+$/, '') || 'photo';
+    return new File([optimized], `${baseName}.webp`, {
+      type: 'image/webp',
+      lastModified: file.lastModified,
+    });
+  } catch {
+    return file;
+  } finally {
+    bitmap?.close?.();
+  }
 }
 
 async function uploadPhotos() {
@@ -1344,11 +1427,12 @@ async function uploadPhotos() {
       toast(`${file.name}: maximum size is 12 MB.`);
       continue;
     }
-    const extension = file.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+    const uploadFile = await optimizeGalleryImage(file);
+    const extension = uploadFile.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
     const unique = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
     const path = `${state.user.id}/${unique}.${extension}`;
-    const { error: uploadError } = await sb.storage.from(BUCKET).upload(path, file, {
-      cacheControl: '3600', contentType: file.type, upsert: false,
+    const { error: uploadError } = await sb.storage.from(BUCKET).upload(path, uploadFile, {
+      cacheControl: '31536000', contentType: uploadFile.type || file.type, upsert: false,
     });
     if (uploadError) {
       toast(`Couldn't upload ${file.name}: ${uploadError.message}`);
@@ -1415,9 +1499,17 @@ function wireGallery() {
     $('gallery-caption-dialog').close();
   });
   $('gallery-caption-dialog').addEventListener('close', () => { state.editingPhotoId = null; });
-  $('gallery-search').addEventListener('input', renderGallery);
-  $('gallery-year').addEventListener('change', renderGallery);
-  $('gallery-month').addEventListener('change', renderGallery);
+  const restartGalleryBatch = () => {
+    state.galleryVisibleCount = GALLERY_PAGE_SIZE;
+    renderGallery();
+  };
+  $('gallery-search').addEventListener('input', restartGalleryBatch);
+  $('gallery-year').addEventListener('change', restartGalleryBatch);
+  $('gallery-month').addEventListener('change', restartGalleryBatch);
+  $('gallery-load-more').addEventListener('click', () => {
+    state.galleryVisibleCount += GALLERY_PAGE_SIZE;
+    renderGallery();
+  });
   $('gallery-lightbox-close').addEventListener('click', () => $('gallery-lightbox').close());
   $('gallery-lightbox').addEventListener('click', (event) => {
     if (event.target === $('gallery-lightbox')) $('gallery-lightbox').close();
