@@ -67,6 +67,7 @@
         <p class="space-nav-label">YOUR SPACE</p>
         <button class="space-nav-button" type="button" data-space="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg> Our corner</button>
         <button class="space-nav-button" type="button" data-space="calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg> Calendar</button>
+        <button class="space-nav-button" type="button" data-space="bucket"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 .8.8 1.7-1.7M3.5 12l.8.8L6 11M3.5 18l.8.8L6 17"/></svg> Shared Bucket List</button>
         <button class="space-nav-button" type="button" data-space="gallery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg> Gallery</button>
         <button class="space-nav-button" type="button" data-space="storage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg> Storage</button>
         <button class="space-nav-button" type="button" data-space="voices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4m-4 0h8"/></svg> Voice library</button>
@@ -267,6 +268,51 @@
           </div>
         </section>
 
+
+        <section id="space-bucket" class="space-view" hidden>
+          <article class="space-card bucket-hero">
+            <p class="space-eyebrow">PLANS YOU'RE KEEPING TOGETHER</p>
+            <h2>A list of things to look forward to.</h2>
+            <p class="space-muted">Big plans, small plans, and everything you'd like to do together. Add an item and check it off when it's done.</p>
+            <div class="bucket-progress-heading">
+              <strong id="bucket-progress-label">0% complete</strong>
+              <span id="bucket-progress-note">0 of 0 completed</span>
+            </div>
+            <div class="bucket-progress-track" role="progressbar" aria-label="Bucket list progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bucket-progress">
+              <span id="bucket-progress-fill"></span>
+            </div>
+          </article>
+
+          <div class="bucket-layout">
+            <article class="space-card bucket-main">
+              <div class="bucket-section-heading">
+                <div>
+                  <p class="space-eyebrow">YOUR SHARED LIST</p>
+                  <h2>Still to do</h2>
+                </div>
+                <span id="bucket-count-open" class="bucket-section-count">0</span>
+              </div>
+              <form id="bucket-form" class="task-add-form">
+                <input id="bucket-title" type="text" maxlength="160" placeholder="Add something you'd like to do…" aria-label="New bucket list item" required>
+                <button class="space-button" type="submit">Add item</button>
+              </form>
+              <div id="bucket-active-list" class="task-list" aria-live="polite"></div>
+            </article>
+
+            <article class="space-card bucket-completed">
+              <div class="bucket-section-heading">
+                <div>
+                  <p class="space-eyebrow">LOOK WHAT YOU'VE DONE</p>
+                  <h2>Completed</h2>
+                </div>
+                <span id="bucket-count-done" class="bucket-section-count">0</span>
+              </div>
+              <div id="bucket-completed-list" class="task-list" aria-live="polite"></div>
+              <p class="bucket-completed-note">Finished items stay here, so you can look back at what you've ticked off.</p>
+            </article>
+          </div>
+          <p id="bucket-total" class="bucket-total-note">0 things on your list</p>
+        </section>
         <section id="space-gallery" class="space-view" hidden>
           <article class="space-card">
             <p class="space-eyebrow">PRIVATE MEMORY SHELF</p>
@@ -479,7 +525,7 @@
                 </label>
                 <label class="export-choice">
                   <input type="checkbox" name="export-category" value="calendar" checked>
-                  <span><strong>Calendar &amp; archived planning data</strong><small>Events and older saved planning records kept for your backup.</small></span>
+                  <span><strong>Calendar &amp; Bucket List</strong><small>Calendar events, shared list items, and older archived planning records.</small></span>
                 </label>
                 <label class="export-choice">
                   <input type="checkbox" name="export-category" value="gallery" checked>
@@ -602,6 +648,7 @@
 
       <div id="mobile-more-menu" class="mobile-more-menu" hidden>
   <button type="button" data-space="voices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3m-4 0h8"/></svg> Voice library</button>
+  <button type="button" data-space="bucket"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 .8.8L6 5M3.5 12l.8.8L6 11M3.5 18l.8.8L6 17"/></svg> Shared Bucket List</button>
   <button type="button" data-space="saved"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 4h12v17l-6-4-6 4z"/></svg> Saved messages</button>
   <button type="button" data-space="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 3h7l5 5v13H7zM14 3v5h5M9 13h6M9 17h6"/></svg> Shared notes</button>
   <button type="button" data-space="storage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg> Storage</button>
