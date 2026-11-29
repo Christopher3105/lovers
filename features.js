@@ -969,6 +969,7 @@ function renderGalleryAlbums() {
   allPick.append(allKicker, allTitle, allMeta);
   allPick.addEventListener('click', () => {
     state.selectedAlbumId = null;
+    $('gallery-album-select').value = '';
     renderGalleryAlbums();
     renderGallery();
   });
