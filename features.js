@@ -107,7 +107,7 @@ function setActiveNavigation(page) {
 const pageCopy = {
   home: ['Our little universe', 'A small place for the dates, photos, and ordinary moments you want to keep.'],
   calendar: ['Our calendar', 'Birthdays, anniversaries, and the little dates worth remembering.'],
-  gallery: ['Our gallery', 'Your shared photo shelf — private, searchable, and saved with its date.'],
+  gallery: ['Our gallery', 'Your shared photos and videos — private, searchable, and saved with their dates.'],
   voices: ['Voice library', 'Little voice notes and messages, saved with their dates so you can hear them again.'],
   timeline: ['Our timeline', 'A growing story made from your dates, photographs, and little milestones.'],
   checkin: ['Daily check-in', 'A small daily pause to share how today is going.'],
@@ -1353,13 +1353,13 @@ async function movePhotoToAlbum(photo, albumId) {
     .select('*')
     .single();
   if (error) {
-    toast(`Couldn't move photo: ${error.message}`);
+    toast(`Couldn't move memory: ${error.message}`);
     await renderGallery();
     return;
   }
   state.photos = state.photos.map((item) => item.id === photo.id ? { ...data, thumbnail_path: item.thumbnail_path } : item);
   await renderGallery();
-  toast('Photo moved to another album.');
+  toast('Memory moved to another album.');
 }
 
 function renderSelectedPhotoQueue() {
@@ -3010,7 +3010,7 @@ const EXPORT_CATEGORIES = [
   },
   {
     id: 'gallery',
-    label: 'Photo gallery',
+    label: 'Memory gallery',
     tables: [
       { name: 'relationship_photo_albums', keys: ['id'] },
       { name: 'relationship_photos', keys: ['id'], dateColumn: 'photo_date', dateType: 'date' },
