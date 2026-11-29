@@ -1872,7 +1872,7 @@ html, body { background: #05040a; }
     padding: 8px;
   }
 
-  #space-gallery .gallery-lightbox {
+  .gallery-lightbox {
     width: calc(100vw - 20px);
     max-width: calc(100vw - 20px);
     max-height: 88dvh;
