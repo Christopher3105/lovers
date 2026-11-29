@@ -1633,3 +1633,283 @@ html, body { background: #05040a; }
   .gallery-photo-actions { gap: 3px; }
   .gallery-item-album-select { width: 86px; max-width: 86px; }
 }
+
+/* ---------- Gallery phone layout polish ---------- */
+@media (max-width: 760px) {
+  #space-gallery .space-card {
+    padding: 18px 13px 24px;
+    border-radius: 18px;
+  }
+
+  #space-gallery .space-card > h2 {
+    max-width: 28ch;
+    font-size: clamp(19px, 5.2vw, 22px);
+    line-height: 1.25;
+  }
+
+  #space-gallery .gallery-album-header {
+    align-items: center;
+    gap: 10px;
+    margin-top: 22px;
+  }
+
+  #space-gallery .gallery-album-header .space-button {
+    flex: none;
+    min-height: 39px;
+    padding: 9px 12px;
+    font-size: 12px;
+  }
+
+  #space-gallery .gallery-albums {
+    gap: 9px;
+    margin-right: -13px;
+    padding: 2px 13px 12px 1px;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #space-gallery .gallery-album-card {
+    flex: 0 0 min(72vw, 235px);
+    min-height: 88px;
+    scroll-snap-align: start;
+  }
+
+  #space-gallery .gallery-album-pick {
+    gap: 6px;
+    padding: 12px;
+  }
+
+  #space-gallery .gallery-album-pick strong {
+    font-size: 13px;
+  }
+
+  #space-gallery .gallery-album-pick small {
+    font-size: 10px;
+    line-height: 1.35;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  #space-gallery .gallery-upload {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 12px;
+    padding: 13px;
+    margin: 4px 0 18px;
+    border-radius: 15px;
+  }
+
+  #space-gallery .gallery-upload > .space-field {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  #space-gallery .gallery-upload > .space-field input,
+  #space-gallery .gallery-upload > .space-field select {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    margin-top: 6px;
+  }
+
+  #space-gallery .gallery-upload > .space-inline {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  #space-gallery .gallery-upload > .space-inline .space-button {
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    padding: 9px 7px;
+    white-space: normal;
+    text-align: center;
+    font-size: 12px;
+  }
+
+  #space-gallery #gallery-file-count {
+    grid-column: 1 / -1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: 10px;
+    line-height: 1.4;
+  }
+
+  #space-gallery .gallery-file-queue {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-height: 240px;
+    padding: 10px;
+  }
+
+  #space-gallery .gallery-file-queue-row {
+    grid-template-columns: minmax(0, 1fr) minmax(112px, 128px);
+    gap: 8px;
+  }
+
+  #space-gallery .gallery-file-queue-row span {
+    font-size: 10px;
+    line-height: 1.35;
+  }
+
+  #space-gallery .gallery-file-queue-row input {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    padding: 8px 6px;
+    font-size: 10px;
+  }
+
+  #space-gallery .gallery-tools {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+    gap: 10px 8px;
+  }
+
+  #space-gallery .gallery-tools .space-field:first-child {
+    grid-column: 1 / -1;
+  }
+
+  #space-gallery .gallery-tools .space-field {
+    min-width: 0;
+  }
+
+  #space-gallery .gallery-tools input,
+  #space-gallery .gallery-tools select {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  #space-gallery .gallery-count {
+    align-self: center;
+    margin: 0;
+    text-align: right;
+  }
+
+  #space-gallery .gallery-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 10px;
+  }
+
+  #space-gallery .gallery-item {
+    min-width: 0;
+    border-radius: 13px;
+  }
+
+  #space-gallery .gallery-photo-button,
+  #space-gallery .gallery-photo-button img {
+    width: 100%;
+  }
+
+  #space-gallery .gallery-photo-button img {
+    aspect-ratio: 1 / 1;
+  }
+
+  #space-gallery .gallery-photo-meta {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 9px;
+  }
+
+  #space-gallery .gallery-photo-copy {
+    min-width: 0;
+  }
+
+  #space-gallery .gallery-photo-copy strong {
+    font-size: 11px;
+    line-height: 1.35;
+  }
+
+  #space-gallery .gallery-photo-copy span {
+    font-size: 9px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  #space-gallery .gallery-photo-actions {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) 34px 34px;
+    align-items: center;
+    justify-content: stretch;
+    gap: 5px;
+    width: 100%;
+  }
+
+  #space-gallery .gallery-item-album-select {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    height: 34px;
+    padding: 5px 6px;
+    font-size: 9px;
+  }
+
+  #space-gallery .gallery-photo-actions .gallery-edit,
+  #space-gallery .gallery-photo-actions .gallery-remove {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    padding: 8px;
+  }
+
+  #space-gallery .gallery-lightbox {
+    width: calc(100vw - 20px);
+    max-width: calc(100vw - 20px);
+    max-height: 88dvh;
+    padding: 9px;
+    border-radius: 15px;
+  }
+
+  #space-gallery .gallery-lightbox img {
+    max-width: 100%;
+    max-height: 72dvh;
+  }
+}
+
+@media (max-width: 390px) {
+  #space-gallery .space-card {
+    padding: 16px 10px 22px;
+  }
+
+  #space-gallery .gallery-file-queue-row {
+    grid-template-columns: minmax(0, 1fr) 112px;
+  }
+
+  #space-gallery .gallery-photo-meta {
+    padding: 8px;
+  }
+
+  #space-gallery .gallery-photo-actions {
+    grid-template-columns: minmax(0, 1fr) 31px 31px;
+    gap: 4px;
+  }
+
+  #space-gallery .gallery-photo-actions .gallery-edit,
+  #space-gallery .gallery-photo-actions .gallery-remove {
+    width: 31px;
+    height: 31px;
+    min-width: 31px;
+    padding: 7px;
+  }
+}
+
