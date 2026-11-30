@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="heart" x1="90" y1="56" x2="420" y2="440" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ff79c9"/>
+      <stop offset=".48" stop-color="#ff168f"/>
+      <stop offset="1" stop-color="#b90068"/>
+    </linearGradient>
+    <linearGradient id="ribbon" x1="170" y1="130" x2="345" y2="340" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffb2df"/>
+      <stop offset=".48" stop-color="#ff3fa9"/>
+      <stop offset="1" stop-color="#e9007b"/>
+    </linearGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#ff168f" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#ff168f" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="13"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#0b0711"/>
+  <circle cx="256" cy="245" r="205" fill="url(#halo)"/>
+  <path d="M256 426C196 374 72 288 72 164 72 95 118 51 185 65c34 7 59 30 71 58 12-28 37-51 71-58 67-14 113 30 113 99 0 124-124 210-184 262Z" fill="url(#heart)" filter="url(#glow)" opacity=".76"/>
+  <path d="M256 426C196 374 72 288 72 164 72 95 118 51 185 65c34 7 59 30 71 58 12-28 37-51 71-58 67-14 113 30 113 99 0 124-124 210-184 262Z" fill="url(#heart)"/>
+  <path d="M256 362c-39-36-113-96-113-165 0-37 24-62 58-62 23 0 43 16 55 38 12-22 32-38 55-38 34 0 58 25 58 62 0 69-74 129-113 165Z" fill="#100914" opacity=".96"/>
+  <path d="M177 183c4-39 45-48 79-5 34-43 75-34 79 5 4 41-43 84-79 117-36-33-83-76-79-117Z" fill="none" stroke="url(#ribbon)" stroke-width="25" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M115 159c16-46 65-66 105-46" fill="none" stroke="#ffd6ef" stroke-width="10" stroke-linecap="round" opacity=".42"/>
+</svg>
