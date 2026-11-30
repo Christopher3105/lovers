@@ -1,3 +1,9 @@
+/*
+ * BEGINNER GUIDE — CONFIGURATION
+ * This file contains the public settings needed by the browser app: Supabase project URL, publishable key, application labels, Storage bucket names and built-in sticker paths.
+ * Only a publishable/anon key belongs here. Never add a service-role or secret key to a file served by GitHub Pages.
+ */
+
 // =====================================================================
 //  SETTINGS — the only file you need to edit
 // =====================================================================
