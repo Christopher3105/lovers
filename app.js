@@ -688,7 +688,8 @@ function startMessagePolling() {
       .map((message) => Number(message.id) || 0)
   );
   pollIncomingMessages();
-  state.messagePoll = setInterval(pollIncomingMessages, 3000);
+  // Realtime delivers messages immediately; poll less often as a recovery fallback.
+  state.messagePoll = setInterval(pollIncomingMessages, 15_000);
 }
 
 // ============================================================ REALTIME
@@ -2853,7 +2854,7 @@ const player = {
   cur: null,   // { key, ui, dur }
   init() {
     const a = this.audio;
-    a.preload = 'metadata';
+    a.preload = 'none';
     a.addEventListener('timeupdate', () => this.cur?.ui.setProgress(a.currentTime, a.duration));
     a.addEventListener('play', () => this.cur?.ui.setPlaying(true));
     a.addEventListener('pause', () => this.cur?.ui.setPlaying(false));
@@ -2944,6 +2945,7 @@ function buildVoice(m) {
     i.style.height = `${Math.round(18 + v * 82)}%`;
     return i;
   }));
+  const barNodes = [...wave.children];
   const time = document.createElement('span');
   time.className = 'voice-time';
   time.textContent = fmtDuration(info.d);
@@ -2960,7 +2962,9 @@ function buildVoice(m) {
       const dur = Number.isFinite(d) && d > 0 ? d : info.d;
       const frac = dur ? t / dur : 0;
       const lit = Math.round(frac * bars.length);
-      [...wave.children].forEach((bar, n) => bar.classList.toggle('on', n < lit && t > 0));
+      for (let i = 0; i < barNodes.length; i += 1) {
+        barNodes[i].classList.toggle('on', i < lit && t > 0);
+      }
       time.textContent = t > 0 ? fmtDuration(t) : fmtDuration(info.d);
     },
   };
@@ -3039,11 +3043,13 @@ async function startRecording() {
   const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
   Object.assign(rec, { mr, stream, chunks: [], start: Date.now(), levels: [] });
   mr.addEventListener('dataavailable', (e) => { if (e.data.size) rec.chunks.push(e.data); });
-  mr.start(250);
+  // One chunk per second is enough for uploads and avoids frequent dataavailable events.
+  mr.start(1000);
   try {
-    rec.ctx = new AudioContext();
+    rec.ctx = new AudioContext({ latencyHint: 'interactive' });
     rec.analyser = rec.ctx.createAnalyser();
-    rec.analyser.fftSize = 1024;
+    rec.analyser.fftSize = 256;
+    rec.analyser.smoothingTimeConstant = 0.78;
     rec.ctx.createMediaStreamSource(stream).connect(rec.analyser);
   } catch { /* the waveform is optional */ }
 
@@ -3058,7 +3064,18 @@ async function startRecording() {
   el.send.setAttribute('aria-label', 'Send voice message');
   el.recWave.replaceChildren();
   el.recTime.textContent = '0:00';
-  const buf = new Uint8Array(1024);
+
+  // Reuse a fixed set of bars instead of creating and removing DOM nodes
+  // on every sample. This keeps the recording animation light on phones.
+  const waveformValues = new Array(48).fill(0.1);
+  const waveformBars = waveformValues.map(() => {
+    const bar = document.createElement('i');
+    bar.style.height = '10%';
+    return bar;
+  });
+  el.recWave.replaceChildren(...waveformBars);
+
+  const buf = new Uint8Array(256);
   rec.timer = setInterval(() => {
     const secs = (Date.now() - rec.start) / 1000;
     el.recTime.textContent = fmtDuration(secs);
@@ -3066,16 +3083,22 @@ async function startRecording() {
     if (rec.analyser) {
       rec.analyser.getByteTimeDomainData(buf);
       let sum = 0;
-      for (const v of buf) sum += ((v - 128) / 128) ** 2;
+      for (let i = 0; i < buf.length; i += 1) {
+        const sample = (buf[i] - 128) / 128;
+        sum += sample * sample;
+      }
       level = Math.min(1, Math.sqrt(sum / buf.length) * 5);
     }
+
     rec.levels.push(level);
-    const bar = document.createElement('i');
-    bar.style.height = `${Math.max(10, level * 100)}%`;
-    el.recWave.append(bar);
-    if (el.recWave.childElementCount > 90) el.recWave.firstElementChild.remove();
+    waveformValues.shift();
+    waveformValues.push(level);
+    for (let i = 0; i < waveformBars.length; i += 1) {
+      waveformBars[i].style.height = Math.max(10, waveformValues[i] * 100) + '%';
+    }
+
     if (secs >= MAX_VOICE_SECONDS) finishRecording(true);
-  }, 100);
+  }, 200);
 }
 
 /**
