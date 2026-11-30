@@ -2602,3 +2602,202 @@ html, body { background: #05040a; }
   .bucket-main .task-add-form .space-button { width: 100%; }
   .bucket-total-note { text-align: left; }
 }
+
+
+/* ---------- Shared desktop/mobile finish (keep the existing TV Girl palette) ---------- */
+.couple-space {
+  height: var(--lovers-viewport-height, 100dvh);
+  scroll-behavior: smooth;
+  overscroll-behavior-y: contain;
+}
+
+.space-topbar {
+  align-items: flex-end;
+}
+
+.space-title {
+  font-size: clamp(30px, 4vw, 46px);
+  letter-spacing: -.025em;
+}
+
+.space-subtitle {
+  line-height: 1.6;
+}
+
+.space-card {
+  border-color: var(--line);
+  box-shadow: 0 18px 48px rgb(0 0 0 / .19);
+  transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+
+.space-card h2,
+.space-card h3 {
+  letter-spacing: -.015em;
+}
+
+.space-button,
+.top-search-button,
+.gallery-media-filter,
+.space-nav-button {
+  transition: color .16s ease, background .16s ease, border-color .16s ease, transform .16s ease, box-shadow .16s ease;
+}
+
+.space-button:focus-visible,
+.gallery-media-filter:focus-visible,
+.space-nav-button:focus-visible,
+.space-field input:focus-visible,
+.space-field textarea:focus-visible,
+.space-field select:focus-visible {
+  outline: 2px solid var(--blue-hi);
+  outline-offset: 3px;
+}
+
+.space-body,
+.space-view,
+.space-card,
+.home-layout,
+.home-side,
+.calendar-layout,
+.gallery-layout,
+.bucket-layout {
+  min-width: 0;
+}
+
+.space-field input,
+.space-field textarea,
+.space-field select,
+.task-add-form input {
+  max-width: 100%;
+  font-size: 16px;
+}
+
+.gallery-media-filter {
+  min-height: 38px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .space-card:hover {
+    border-color: rgb(255 22 143 / .22);
+    box-shadow: 0 22px 56px rgb(0 0 0 / .23);
+  }
+
+  .space-button:hover,
+  .top-search-button:hover {
+    transform: translateY(-1px);
+  }
+}
+
+@media (max-width: 760px) {
+  .couple-space {
+    height: var(--lovers-viewport-height, 100dvh);
+    padding: max(16px, env(safe-area-inset-top)) 13px calc(88px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .space-topbar {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 17px;
+  }
+
+  .space-kicker {
+    font-size: 9px;
+    letter-spacing: .14em;
+  }
+
+  .space-title {
+    font-size: clamp(27px, 7.6vw, 36px);
+    line-height: 1.08;
+  }
+
+  .space-subtitle {
+    max-width: 100%;
+    margin-top: 7px;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .space-body {
+    width: 100%;
+  }
+
+  .space-card {
+    padding: 18px 16px;
+    border-radius: 18px;
+    box-shadow: 0 12px 34px rgb(0 0 0 / .17);
+  }
+
+  .space-card h2 {
+    font-size: 19px;
+  }
+
+  .space-button {
+    min-height: 42px;
+    padding: 9px 13px;
+  }
+
+  .space-field input,
+  .space-field textarea,
+  .space-field select,
+  .task-add-form input {
+    font-size: 16px;
+  }
+
+  .gallery-media-filters {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+
+  .gallery-media-filters::-webkit-scrollbar {
+    display: none;
+  }
+
+  .gallery-media-filter {
+    flex: 0 0 auto;
+  }
+
+  .calendar-toolbar {
+    gap: 10px;
+  }
+
+  .calendar-toolbar .space-inline {
+    flex-wrap: wrap;
+  }
+
+  .home-stats-card,
+  .anniversary-card,
+  .bucket-hero {
+    border-radius: 18px;
+  }
+}
+
+@media (max-width: 390px) {
+  .couple-space {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .space-card {
+    padding: 16px 13px;
+  }
+
+  .space-topbar {
+    margin-bottom: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .couple-space {
+    scroll-behavior: auto;
+  }
+
+  .space-card,
+  .space-button,
+  .top-search-button,
+  .gallery-media-filter,
+  .space-nav-button {
+    transition: none;
+  }
+}
