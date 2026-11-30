@@ -2,6 +2,14 @@ name: Build Lovers Android APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "capacitor.config.json"
+      - "android-layout.css"
+      - "scripts/build-web.mjs"
+      - ".github/workflows/build-android-apk.yml"
 
 permissions:
   contents: read
