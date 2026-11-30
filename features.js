@@ -340,11 +340,25 @@ function setupRealtime() {
       }, 250);
     });
   }
-  channel.on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => {
-    if (state.page !== 'home') return;
+  // Read receipts do not change either shared total. Refresh the dashboard only
+  // for a new message or an unsent message, and batch rapid activity together.
+  const scheduleHomeStatsRefresh = () => {
+    if (state.page !== 'home' || document.visibilityState !== 'visible') return;
     clearTimeout(state.homeStatsRefreshTimer);
-    state.homeStatsRefreshTimer = setTimeout(loadHomeStats, 300);
-  });
+    state.homeStatsRefreshTimer = setTimeout(() => {
+      if (state.page === 'home' && document.visibilityState === 'visible') {
+        loadHomeStats();
+      }
+    }, 1200);
+  };
+
+  channel
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' },
+      scheduleHomeStatsRefresh)
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages' },
+      (payload) => {
+        if (payload.new?.deleted_at) scheduleHomeStatsRefresh();
+      });
   channel.subscribe();
   state.channel = channel;
 }
@@ -393,6 +407,7 @@ function resetSpace() {
   state.names.clear();
   clearInterval(state.timer);
   clearTimeout(state.refreshTimer);
+  clearTimeout(state.homeStatsRefreshTimer);
   $('couple-space').hidden = true;
   $('app').classList.remove('space-open');
   showPage('chat');
