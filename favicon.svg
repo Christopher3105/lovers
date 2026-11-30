@@ -1,5 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
-  <defs><linearGradient id="p" x1="6" y1="4" x2="42" y2="44"><stop stop-color="#ff75c8"/><stop offset=".55" stop-color="#ff168f"/><stop offset="1" stop-color="#bf006d"/></linearGradient></defs>
-  <rect width="48" height="48" rx="13" fill="#17111c"/>
-  <path d="M24 39.5 8.2 24.8C-.4 16.7 5.5 4.4 15.8 6.2c3.7.7 6.3 3.2 8.2 5.9 1.9-2.7 4.5-5.2 8.2-5.9 10.3-1.8 16.2 10.5 7.6 18.6L24 39.5Z" fill="url(#p)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="h" x1="90" y1="56" x2="420" y2="440" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ff79c9"/><stop offset=".48" stop-color="#ff168f"/><stop offset="1" stop-color="#b90068"/>
+    </linearGradient>
+    <linearGradient id="r" x1="170" y1="130" x2="345" y2="340" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffb2df"/><stop offset=".48" stop-color="#ff3fa9"/><stop offset="1" stop-color="#e9007b"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#0b0711"/>
+  <path d="M256 426C196 374 72 288 72 164 72 95 118 51 185 65c34 7 59 30 71 58 12-28 37-51 71-58 67-14 113 30 113 99 0 124-124 210-184 262Z" fill="url(#h)"/>
+  <path d="M256 362c-39-36-113-96-113-165 0-37 24-62 58-62 23 0 43 16 55 38 12-22 32-38 55-38 34 0 58 25 58 62 0 69-74 129-113 165Z" fill="#100914"/>
+  <path d="M177 183c4-39 45-48 79-5 34-43 75-34 79 5 4 41-43 84-79 117-36-33-83-76-79-117Z" fill="none" stroke="url(#r)" stroke-width="25" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
