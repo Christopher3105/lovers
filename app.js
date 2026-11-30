@@ -27,6 +27,22 @@ const isConfigured = !SUPABASE_URL.includes('YOUR-PROJECT') && !SUPABASE_KEY.sta
 const sb = isConfigured ? createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 // Share the existing authenticated client with the private-space module.
 if (sb) window.__loversSupabase = sb;
+
+/**
+ * Register the service worker used by the installed Android app.
+ * It displays persistent notifications and receives future Web Push events.
+ * The scope is calculated from this file so it works under GitHub Pages /lovers/.
+ */
+const serviceWorkerReady = ('serviceWorker' in navigator)
+  ? navigator.serviceWorker.register(new URL('./service-worker.js', import.meta.url), {
+      scope: new URL('./', import.meta.url).pathname,
+    })
+      .then(() => navigator.serviceWorker.ready)
+      .catch((error) => {
+        console.warn('Lovers service worker could not be registered:', error);
+        return null;
+      })
+  : Promise.resolve(null);
 const isTouch = matchMedia('(pointer: coarse)').matches;
 /**
  * Purpose: Checks whether narrow meets the required condition.
@@ -247,9 +263,15 @@ async function boot(user) {
   startMessagePolling();
   startHeartbeat();
 
+  // A notification can request that the app opens a specific conversation.
+  const requestedChat = new URLSearchParams(location.search).get('openChat');
   const saved = store.get('chat:last-chat');
-  const first = state.contacts.has(saved) ? saved : sortedContacts()[0]?.id;
-  if (first && (state.contacts.size === 1 || !isNarrow())) openConvo(first);
+  const first = state.contacts.has(requestedChat)
+    ? requestedChat
+    : (state.contacts.has(saved) ? saved : sortedContacts()[0]?.id);
+
+  if (requestedChat) history.replaceState(null, '', location.pathname);
+  if (first && (requestedChat || state.contacts.size === 1 || !isNarrow())) openConvo(first);
 }
 
 /**
@@ -2887,9 +2909,15 @@ function notificationsAllowed() {
 async function enableNotifications() {
   try {
     if (!('Notification' in window)) return false;
+
+    // Ask only after the user enables the notification setting.
     let perm = Notification.permission;
     if (perm === 'default') perm = await Notification.requestPermission();
     if (perm !== 'granted') return false;
+
+    // Android needs a service worker for persistent notifications.
+    if ('serviceWorker' in navigator && !(await serviceWorkerReady)) return false;
+
     store.set('chat:notify', 'on');
     return true;
   } catch {
@@ -2898,17 +2926,40 @@ async function enableNotifications() {
 }
 
 /**
- * Purpose: Handles the notify operation. Read the steps in the function body to see how the operation is performed.
- * @param {*} title - Input used by this function.
- * @param {*} body - Input used by this function.
- * @param {*} fromId - Input used by this function.
+ * Purpose: Displays a chat alert using the service worker when it is available.
+ * This makes the notification persistent on mobile browsers.
+ * @param {*} title - Name of the person who sent the message or reaction.
+ * @param {*} body - Short preview shown in the notification.
+ * @param {*} fromId - Profile ID used to open the conversation when tapped.
  */
-function notify(title, body, fromId) {
+async function notify(title, body, fromId) {
   if (document.visibilityState === 'visible' || store.get('chat:notify') !== 'on' || !notificationsAllowed()) return;
+
+  const options = {
+    body,
+    tag: `chat-${fromId}`,
+    icon: new URL('./icons/icon-192.png', import.meta.url).href,
+    badge: new URL('./icons/icon-192.png', import.meta.url).href,
+    data: { peerId: fromId },
+  };
+
   try {
-    const n = new Notification(title, { body, tag: `chat-${fromId}`, icon: 'icons/icon-192.png' });
-    n.onclick = () => { window.focus(); openConvo(fromId); n.close(); };
-  } catch { /* some phones only allow notifications from installed apps */ }
+    const registration = await serviceWorkerReady;
+    if (registration) {
+      await registration.showNotification(title, options);
+      return;
+    }
+
+    // Desktop fallback for browsers that do not support service workers.
+    const notification = new Notification(title, options);
+    notification.onclick = () => {
+      window.focus();
+      openConvo(fromId);
+      notification.close();
+    };
+  } catch {
+    // The browser may block alerts when permission is disabled in system settings.
+  }
 }
 
 // ============================================================ EVENTS
@@ -2917,6 +2968,15 @@ function notify(title, body, fromId) {
  */
 function wireEvents() {
   window.addEventListener('lovers:open-message', (event) => jumpToMessage(event.detail));
+
+  // The service worker sends this message after a notification is tapped.
+  navigator.serviceWorker?.addEventListener('message', (event) => {
+    if (event.data?.type === 'LOVERS_OPEN_CHAT' && event.data.peerId) {
+      window.dispatchEvent(new CustomEvent('lovers:open-conversation', {
+        detail: { peerId: event.data.peerId },
+      }));
+    }
+  });
   window.addEventListener('lovers:open-conversation', (event) => {
     const peerId = event.detail?.peerId;
     if (peerId && state.contacts.has(peerId)) {
