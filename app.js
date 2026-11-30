@@ -2746,7 +2746,10 @@ async function saveSettings(e) {
     if (el.setNotify.checked) {
       if (!(await enableNotifications())) {
         el.setNotify.checked = false;
-        throw new Error('This browser blocked notifications. Allow them in the site settings, then try again.');
+        const nativeApp = window.Capacitor?.isNativePlatform?.();
+        throw new Error(nativeApp
+          ? 'Android could not register notifications. Check Lovers notification permission and finish the Firebase setup in ANDROID_BUILD.md.'
+          : 'This browser blocked notifications. Allow them in the site settings, then try again.');
       }
     } else {
       store.set('chat:notify', 'off');
