@@ -47,6 +47,7 @@ const state = {
   editingPhotoId: null,
   voices: [],
   voiceUrls: new Map(),
+  voiceObserver: null,
   names: new Map(),
   notes: [],
   savedMessages: [],
@@ -400,6 +401,8 @@ function resetSpace() {
   state.editingAlbumId = null;
   state.editingPhotoId = null;
   state.voices = [];
+  state.voiceObserver?.disconnect();
+  state.voiceObserver = null;
   state.voiceUrls.clear();
   state.notes = [];
   state.savedMessages = [];
@@ -866,14 +869,12 @@ async function loadVoices() {
   }
 
   state.voices = data || [];
+  state.voiceObserver?.disconnect();
+  state.voiceObserver = null;
   state.voiceUrls.clear();
-  if (state.voices.length) {
-    const { urlMap, error: signedError } = await getSignedUrlMap(
-      VOICE_BUCKET, state.voices.map((voice) => voice.storage_path), 3600
-    );
-    if (signedError && !urlMap.size) toast(`Couldn't open saved voices: ${signedError.message}`);
-    for (const [path, url] of urlMap) state.voiceUrls.set(path, url);
-  }
+
+  // Do not request playback URLs for every saved recording up front.
+  // renderVoices signs only the audio cards near the visible scroll area.
   populateVoiceYears();
   renderVoices();
 }
@@ -911,6 +912,42 @@ function filteredVoices() {
 function renderVoices() {
   const grid = $('voice-grid');
   if (!grid) return;
+
+  state.voiceObserver?.disconnect();
+  state.voiceObserver = null;
+
+  const loadPlayerUrls = async (players) => {
+    const pending = players.filter((player) =>
+      player.isConnected &&
+      !player.src &&
+      !player.dataset.urlLoading &&
+      player.dataset.storagePath
+    );
+    if (!pending.length) return;
+
+    pending.forEach((player) => { player.dataset.urlLoading = 'true'; });
+    const paths = pending.map((player) => player.dataset.storagePath);
+    try {
+      const { urlMap, error } = await getSignedUrlMap(VOICE_BUCKET, paths, 3600);
+      for (const player of pending) {
+        const path = player.dataset.storagePath;
+        const url = urlMap.get(path);
+        delete player.dataset.urlLoading;
+        if (url) {
+          state.voiceUrls.set(path, url);
+          if (player.isConnected) player.src = url;
+        }
+      }
+      if (error && !urlMap.size) {
+        toast("Couldn't prepare voice playback. Check your connection and open the library again.");
+      }
+    } catch (error) {
+      pending.forEach((player) => { delete player.dataset.urlLoading; });
+      console.warn('Voice playback links could not be prepared:', error);
+      toast("Couldn't prepare voice playback. Check your connection and try again.");
+    }
+  };
+
   const voices = filteredVoices();
   $('voice-count').textContent = `${voices.length} ${voices.length === 1 ? 'recording' : 'recordings'}`;
   grid.replaceChildren();
@@ -951,11 +988,34 @@ function renderVoices() {
     player.className = 'voice-library-player';
     player.controls = true;
     player.preload = 'none';
+    player.dataset.storagePath = voice.storage_path;
     player.src = state.voiceUrls.get(voice.storage_path) || '';
     player.setAttribute('aria-label', `Play ${voice.title}`);
 
     card.append(top, player);
     grid.append(card);
+
+    if (!player.src) {
+      if (!state.voiceObserver && 'IntersectionObserver' in window) {
+        state.voiceObserver = new IntersectionObserver((entries, observer) => {
+          const players = [];
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            const audio = entry.target.querySelector('.voice-library-player');
+            if (audio && !audio.src) players.push(audio);
+            observer.unobserve(entry.target);
+          }
+          loadPlayerUrls(players);
+        }, {
+          root: $('couple-space'),
+          rootMargin: '320px 0px',
+          threshold: 0.01,
+        });
+      }
+
+      if (state.voiceObserver) state.voiceObserver.observe(card);
+      else loadPlayerUrls([player]);
+    }
   }
 }
 
