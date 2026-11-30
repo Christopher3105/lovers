@@ -58,6 +58,13 @@ jobs:
       - name: Install JavaScript dependencies
         run: npm install
 
+      - name: Validate JavaScript syntax
+        run: |
+          node --check app.js
+          node --check features.js
+          node --check scripts/build-web.mjs
+          node --check scripts/patch-android-manifest.mjs
+
       - name: Prepare the local website bundle
         run: npm run build:web
 
