@@ -29,8 +29,17 @@ When the website code changes, run the workflow again to create an APK containin
 
 The application ID should not be changed after people begin installing the app, because Android uses it to identify the installed application.
 
+## Android permissions
+
+The APK declares the permissions used by the app:
+
+- **Microphone:** Android asks when the user taps the voice-message microphone. The permission is needed for voice recording.
+- **Notifications:** Android asks after sign-in on Android 13 and newer. Earlier Android versions do not show this runtime prompt.
+
+A user can deny either permission and later enable it in Android Settings → Apps → Lovers → Permissions.
+
 ## Notifications
 
-Building the APK does **not** automatically enable background message notifications. The next notification step is to connect this Android application ID to Firebase Cloud Messaging, add the Android Firebase configuration file, register each device's push token, and send message notifications from a trusted server-side function.
+The notification permission only allows the app to display notifications. It does **not** connect the app to a push service. Background message alerts still require Firebase Cloud Messaging, a Firebase Android configuration file, device-token registration, and a trusted server-side sender.
 
 Do not put Firebase server credentials or a Supabase service-role key in website JavaScript or in the APK.
