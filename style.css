@@ -1062,3 +1062,38 @@ emoji-picker {
     margin-left: 0;
   }
 }
+
+
+/* Personal quick-reaction preferences and compact overflow. */
+.reaction-emoji-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  margin: 3px 0 8px;
+}
+.reaction-preview-chip {
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 7px;
+  border: 1px solid rgb(255 42 157 / 24%);
+  border-radius: 11px;
+  background: rgb(255 42 157 / 9%);
+  font-size: 19px;
+}
+.reaction-emoji-preview.invalid .reaction-preview-chip {
+  opacity: .65;
+}
+.reaction-settings-field input {
+  letter-spacing: .04em;
+}
+.reacts-more {
+  min-width: 28px;
+  padding-inline: 7px;
+  color: var(--ash);
+  font-size: 11px;
+  font-weight: 700;
+}
