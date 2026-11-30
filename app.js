@@ -1,3 +1,10 @@
+/*
+ * BEGINNER GUIDE — CHAT MODULE
+ * This file runs the sign-in flow, chat list, conversations, message sending, attachments, reactions, voice messages and profile settings.
+ * Start at start(). The state object stores the current user and temporary UI data. Functions beginning with load/fetch read data; render/build functions update the page; wireEvents connects controls to actions.
+ * Keep database table names and message fields aligned with the current Supabase schema. The browser uses the publishable key from config.js; never put a service-role key in this file.
+ */
+
 // =====================================================================
 //  1-to-1 chat (Supabase + plain JS). App name + logo: config.js and logo.svg
 // =====================================================================
@@ -21,6 +28,9 @@ const sb = isConfigured ? createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 // Share the existing authenticated client with the private-space module.
 if (sb) window.__loversSupabase = sb;
 const isTouch = matchMedia('(pointer: coarse)').matches;
+/**
+ * Purpose: Checks whether narrow meets the required condition.
+ */
 const isNarrow = () => matchMedia('(max-width: 760px)').matches;
 
 // localStorage can be missing or blocked (private mode): never let it crash the app
@@ -30,6 +40,10 @@ const store = {
 };
 
 // ---------------------------------------------------------------- DOM
+/**
+ * Purpose: Finds one page element using its CSS selector.
+ * @param {*} sel - Input used by this function.
+ */
 const $ = (sel) => document.querySelector(sel);
 const el = {
   boot: $('#boot'),
@@ -105,6 +119,10 @@ const state = {
   stickerEdit: false,       // showing the "remove" buttons in the sticker tray
 };
 
+/**
+ * Purpose: Gets or creates the cached state object for one conversation.
+ * @param {*} id - Input used by this function.
+ */
 function convo(id) {
   if (!state.convos.has(id)) {
     state.convos.set(id, {
@@ -124,6 +142,9 @@ buildQuickReacts();
 wireEvents();
 start();
 
+/**
+ * Purpose: Starts the application after checking Supabase configuration and the current login session.
+ */
 async function start() {
   if (!sb) {
     showLogin('Add your Supabase URL and key in config.js first.');
@@ -137,6 +158,9 @@ async function start() {
   else showLogin();
 }
 
+/**
+ * Purpose: Opens or displays the login view and prepares the data it needs.
+ */
 function showLogin(message = '') {
   el.boot.hidden = true;
   el.app.hidden = true;
@@ -147,6 +171,10 @@ function showLogin(message = '') {
   if (!isTouch) el.loginUser.focus();
 }
 
+/**
+ * Purpose: Handles the login operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} e - Input used by this function.
+ */
 async function login(e) {
   e.preventDefault();
   if (!sb) {
@@ -193,6 +221,10 @@ async function login(e) {
   }
 }
 
+/**
+ * Purpose: Loads the signed-in user's profile and prepares the main chat interface.
+ * @param {*} user - Input used by this function.
+ */
 async function boot(user) {
   const { data: me, error } = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
   if (error || !me) {
@@ -220,6 +252,9 @@ async function boot(user) {
   if (first && (state.contacts.size === 1 || !isNarrow())) openConvo(first);
 }
 
+/**
+ * Purpose: Stops active listeners, timers and temporary resources when the app closes or signs out.
+ */
 function teardown() {
   sb?.removeAllChannels();
   clearInterval(state.heartbeat);
@@ -246,12 +281,18 @@ function teardown() {
 }
 
 // ============================================================ LOADING
+/**
+ * Purpose: Loads the other members' profiles so the chat list can be displayed.
+ */
 async function loadContacts() {
   const { data, error } = await sb.from('profiles').select('*').neq('id', state.me.id).order('username');
   if (error) { toast(`Can't load contacts: ${error.message}`); return; }
   state.contacts = new Map(data.map((p) => [p.id, p]));
 }
 
+/**
+ * Purpose: Counts unread messages for each conversation.
+ */
 async function loadUnread() {
   const { data, error } = await sb.from('messages').select('sender_id')
     .eq('receiver_id', state.me.id).is('read_at', null).is('deleted_at', null);
@@ -260,6 +301,9 @@ async function loadUnread() {
   for (const row of data) state.unread.set(row.sender_id, (state.unread.get(row.sender_id) || 0) + 1);
 }
 
+/**
+ * Purpose: Loads the latest message for each conversation to show a chat preview.
+ */
 async function loadPreviews() {
   await Promise.all([...state.contacts.keys()].map(async (id) => {
     const { data } = await conversationQuery(id).order('id', { ascending: false }).limit(1);
@@ -267,12 +311,20 @@ async function loadPreviews() {
   }));
 }
 
+/**
+ * Purpose: Builds the database query used to read one conversation.
+ * @param {*} otherId - Input used by this function.
+ */
 function conversationQuery(otherId) {
   const me = state.me.id;
   return sb.from('messages').select('*')
     .or(`and(sender_id.eq.${me},receiver_id.eq.${otherId}),and(sender_id.eq.${otherId},receiver_id.eq.${me})`);
 }
 
+/**
+ * Purpose: Fetches one page of messages, using pagination to avoid loading the entire chat at once.
+ * @param {*} otherId - Input used by this function.
+ */
 async function fetchPage(otherId, beforeId = null) {
   let q = conversationQuery(otherId).order('id', { ascending: false }).limit(PAGE_SIZE);
   if (beforeId) q = q.lt('id', beforeId);
@@ -283,6 +335,10 @@ async function fetchPage(otherId, beforeId = null) {
   return page;
 }
 
+/**
+ * Purpose: Loads reactions from Supabase or the current application state.
+ * @param {*} ids - Input used by this function.
+ */
 async function loadReactions(ids) {
   if (!ids.length) return;
   const { data, error } = await sb.from('reactions').select('message_id, user_id, emoji').in('message_id', ids);
@@ -294,6 +350,9 @@ async function loadReactions(ids) {
   }
 }
 
+/**
+ * Purpose: Loads older from Supabase or the current application state.
+ */
 async function loadOlder() {
   const id = state.activeId;
   const c = convo(id);
@@ -318,6 +377,9 @@ async function loadOlder() {
 }
 
 // Fetch anything missed while the tab slept or the connection dropped.
+/**
+ * Purpose: Synchronizes messages that arrived while this device was inactive.
+ */
 async function syncMissed() {
   if (!state.me || Date.now() - state.lastSync < 3000) return;
   state.lastSync = Date.now();
@@ -393,6 +455,9 @@ async function pollIncomingMessages() {
   }
 }
 
+/**
+ * Purpose: Starts or enables message polling.
+ */
 function startMessagePolling() {
   clearInterval(state.messagePoll);
   // loadPreviews() ran before boot() starts the poller; use their latest
@@ -408,6 +473,9 @@ function startMessagePolling() {
 }
 
 // ============================================================ REALTIME
+/**
+ * Purpose: Subscribes to the realtime events needed by the current chat.
+ */
 function subscribe() {
   const me = state.me.id;
   const inbox = sb.channel(`inbox-${me}`);
@@ -468,6 +536,10 @@ function subscribe() {
   state.room = room;
 }
 
+/**
+ * Purpose: Handles the sent from other device event or user action.
+ * @param {*} m - Input used by this function.
+ */
 function onSentFromOtherDevice(m) {
   if (!m || m.sender_id !== state.me?.id) return;
   if (state.seenOutgoing.has(m.id)) return;
@@ -494,6 +566,10 @@ function onSentFromOtherDevice(m) {
   renderHeader();
 }
 
+/**
+ * Purpose: Handles the incoming event or user action.
+ * @param {*} m - Input used by this function.
+ */
 function onIncoming(m) {
   if (!m || m.receiver_id !== state.me?.id) return;
   if (state.seenIncoming.has(m.id)) return;
@@ -532,6 +608,10 @@ function onIncoming(m) {
 }
 
 // A message changed: read receipt, or unsent.
+/**
+ * Purpose: Handles the apply update operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} m - Input used by this function.
+ */
 function applyUpdate(m) {
   const other = m.sender_id === state.me.id ? m.receiver_id : m.sender_id;
   const c = convo(other);
@@ -553,6 +633,10 @@ function applyUpdate(m) {
   renderContacts();
 }
 
+/**
+ * Purpose: Handles the profile change event or user action.
+ * @param {*} row - Input used by this function.
+ */
 function onProfileChange(row) {
   if (!row?.id || !state.me) return;
   if (row.id === state.me.id) {
@@ -571,6 +655,10 @@ function onProfileChange(row) {
   if (state.profileViewId === p.id && el.profileView.open) openProfile(p.id);
 }
 
+/**
+ * Purpose: Handles the reaction change event or user action.
+ * @param {*} p - Input used by this function.
+ */
 function onReactionChange(p) {
   if (p.eventType === 'DELETE') {
     if (p.old?.message_id) setReaction(p.old.message_id, p.old.user_id, null);
@@ -584,6 +672,9 @@ function onReactionChange(p) {
   }
 }
 
+/**
+ * Purpose: Uploads or sends the typing and handles the result.
+ */
 function sendTyping() {
   if (!state.room || !state.activeId) return;
   const now = Date.now();
@@ -592,6 +683,10 @@ function sendTyping() {
   state.room.send({ type: 'broadcast', event: 'typing', payload: { from: state.me.id, to: state.activeId } });
 }
 
+/**
+ * Purpose: Opens or displays the typing view and prepares the data it needs.
+ * @param {*} id - Input used by this function.
+ */
 function showTyping(id) {
   clearTimeout(state.typing.get(id));
   state.typing.set(id, setTimeout(() => clearTyping(id), 3500));
@@ -600,6 +695,10 @@ function showTyping(id) {
   updateTypingRow();
 }
 
+/**
+ * Purpose: Handles the clear typing operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} id - Input used by this function.
+ */
 function clearTyping(id) {
   if (!state.typing.has(id)) return;
   clearTimeout(state.typing.get(id));
@@ -609,7 +708,13 @@ function clearTyping(id) {
   updateTypingRow();
 }
 
+/**
+ * Purpose: Starts or enables heartbeat.
+ */
 function startHeartbeat() {
+  /**
+   * Purpose: Handles the beat operation. Read the steps in the function body to see how the operation is performed.
+   */
   const beat = () => {
     if (state.me && document.visibilityState === 'visible') {
       sb.from('profiles').update({ last_seen: new Date().toISOString() }).eq('id', state.me.id).then(() => {});
@@ -620,6 +725,11 @@ function startHeartbeat() {
 }
 
 // ============================================================ MESSAGES
+/**
+ * Purpose: Handles the upsert operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} c - Input used by this function.
+ * @param {*} m - Input used by this function.
+ */
 function upsert(c, m) {
   const existing = c.byId.get(m.id);
   if (existing) {
@@ -639,23 +749,41 @@ function upsert(c, m) {
 }
 
 // Saved messages by id; messages still sending go last.
+/**
+ * Purpose: Finds or returns order using the requested ordering or key.
+ * @param {*} a - Input used by this function.
+ * @param {*} b - Input used by this function.
+ */
 function byOrder(a, b) {
   const ai = typeof a.id === 'number' ? a.id : Infinity;
   const bi = typeof b.id === 'number' ? b.id : Infinity;
   return ai - bi || (a.created_at < b.created_at ? -1 : 1);
 }
 
+/**
+ * Purpose: Deletes or removes the selected local.
+ * @param {*} c - Input used by this function.
+ * @param {*} id - Input used by this function.
+ */
 function removeLocal(c, id) {
   c.byId.delete(id);
   c.els.delete(id);
   c.list = c.list.filter((m) => m.id !== id);
 }
 
+/**
+ * Purpose: Finds, filters or sorts msg according to the supplied criteria.
+ * @param {*} id - Input used by this function.
+ */
 function findMsg(id) {
   for (const c of state.convos.values()) if (c.byId.has(id)) return c.byId.get(id);
   return state.quoteCache.get(id) || null;
 }
 
+/**
+ * Purpose: Creates and sends a message to the active conversation.
+ * @param {*} payload - Input used by this function.
+ */
 async function send(payload) {
   const to = state.activeId;
   if (!to) return;
@@ -684,6 +812,11 @@ async function send(payload) {
   await deliver(c, temp);
 }
 
+/**
+ * Purpose: Uploads any message attachment and saves the message in the database.
+ * @param {*} c - Input used by this function.
+ * @param {*} temp - Input used by this function.
+ */
 async function deliver(c, temp) {
   temp._pending = true;
   temp._failed = false;
@@ -736,12 +869,20 @@ async function deliver(c, temp) {
   }
 }
 
+/**
+ * Purpose: Handles the retry operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} id - Input used by this function.
+ */
 function retry(id) {
   const c = convo(state.activeId);
   const m = c.byId.get(id);
   if (m?._failed) deliver(c, m);
 }
 
+/**
+ * Purpose: Marks incoming messages as read.
+ * @param {*} id - Input used by this function.
+ */
 async function markRead(id) {
   if (!id || id !== state.activeId || document.visibilityState !== 'visible') return;
   const c = convo(id);
@@ -759,6 +900,10 @@ async function markRead(id) {
   if (error) console.warn('markRead', error);
 }
 
+/**
+ * Purpose: Handles the unsend operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} m - Input used by this function.
+ */
 async function unsend(m) {
   closeMenu();
   if (m.image_path) await sb.storage.from(IMAGE_BUCKET).remove([m.image_path]).catch(() => {});
@@ -769,6 +914,12 @@ async function unsend(m) {
 }
 
 // ============================================================ REACTIONS
+/**
+ * Purpose: Sets or marks reaction in the application state or database.
+ * @param {*} msgId - Input used by this function.
+ * @param {*} userId - Input used by this function.
+ * @param {*} emoji - Input used by this function.
+ */
 function setReaction(msgId, userId, emoji, pop = false) {
   if (!state.reactions.has(msgId)) state.reactions.set(msgId, new Map());
   const map = state.reactions.get(msgId);
@@ -780,6 +931,11 @@ function setReaction(msgId, userId, emoji, pop = false) {
   }
 }
 
+/**
+ * Purpose: Changes the reaction between its available states.
+ * @param {*} m - Input used by this function.
+ * @param {*} emoji - Input used by this function.
+ */
 async function toggleReaction(m, emoji) {
   if (!m || typeof m.id !== 'number' || m.deleted_at) return;
   const mine = state.reactions.get(m.id)?.get(state.me.id) || null;
@@ -794,6 +950,12 @@ async function toggleReaction(m, emoji) {
   }
 }
 
+/**
+ * Purpose: Builds or updates the reacts interface using the latest data.
+ * @param {*} node - Input used by this function.
+ * @param {*} m - Input used by this function.
+ * @param {*} pop - Input used by this function.
+ */
 function paintReacts(node, m, pop) {
   const box = node.querySelector('.reacts');
   if (!box || !m) return;
@@ -826,11 +988,21 @@ function paintReacts(node, m, pop) {
 const urlCache = new Map();   // "bucket:path" -> { url, expires }
 
 // Files are private, so we ask Supabase for a temporary link to each one.
+/**
+ * Purpose: Handles the cached url operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} bucket - Input used by this function.
+ * @param {*} path - Input used by this function.
+ */
 function cachedUrl(bucket, path) {
   const hit = urlCache.get(`${bucket}:${path}`);
   return hit && hit.expires > Date.now() ? hit.url : null;
 }
 
+/**
+ * Purpose: Handles the media url operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} bucket - Input used by this function.
+ * @param {*} path - Input used by this function.
+ */
 async function mediaUrl(bucket, path) {
   const hit = cachedUrl(bucket, path);
   if (hit) return hit;
@@ -839,15 +1011,31 @@ async function mediaUrl(bucket, path) {
   urlCache.set(`${bucket}:${path}`, { url: data.signedUrl, expires: Date.now() + (SIGNED_URL_SECONDS - 300) * 1000 });
   return data.signedUrl;
 }
+/**
+ * Purpose: Handles the photo url operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} path - Input used by this function.
+ */
 const photoUrl = (path) => mediaUrl(IMAGE_BUCKET, path);
 
+/**
+ * Purpose: Handles the base type operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} type - Input used by this function.
+ */
 const baseType = (type) => (type || '').split(';')[0].trim().toLowerCase();
+/**
+ * Purpose: Handles the audio ext operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} type - Input used by this function.
+ */
 function audioExt(type) {
   return { 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac',
     'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/flac': 'flac' }[baseType(type)] || 'webm';
 }
 
 // Shrinks big photos before upload (keeps GIFs animated).
+/**
+ * Purpose: Handles the prepare image operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} file - Input used by this function.
+ */
 async function prepareImage(file) {
   const allowed = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' };
   if (!allowed[file.type]) throw new Error('only PNG, JPG, GIF and WEBP photos can be sent');
@@ -864,6 +1052,10 @@ async function prepareImage(file) {
   return { blob, ext: 'jpg', type: 'image/jpeg' };
 }
 
+/**
+ * Purpose: Processes selected image or media files and sends them through the chat.
+ * @param {*} files - Input used by this function.
+ */
 function sendFiles(files) {
   const images = [...files].filter((f) => f.type.startsWith('image/'));
   if (!images.length) return;
@@ -874,6 +1066,10 @@ function sendFiles(files) {
   }
 }
 
+/**
+ * Purpose: Opens or displays the lightbox view and prepares the data it needs.
+ * @param {*} src - Input used by this function.
+ */
 function openLightbox(src) {
   if (!src || state.suppressClick) return;
   el.lightboxImg.src = src;
@@ -881,12 +1077,20 @@ function openLightbox(src) {
 }
 
 // ============================================================ RENDER: SIDEBAR
+/**
+ * Purpose: Builds or updates the me interface using the latest data.
+ */
 function renderMe() {
   el.meName.textContent = displayName(state.me);
   fillAvatar(el.meAvatar, state.me);
 }
 
 // Shows the profile picture if there is one, otherwise the first letter.
+/**
+ * Purpose: Handles the fill avatar operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} span - Input used by this function.
+ * @param {*} p - Input used by this function.
+ */
 function fillAvatar(span, p, { dot = false, localUrl = null } = {}) {
   span.replaceChildren(initial(p));
   const path = p?.avatar_path;
@@ -907,12 +1111,22 @@ function fillAvatar(span, p, { dot = false, localUrl = null } = {}) {
   }
 }
 
+/**
+ * Purpose: Handles the sorted contacts operation. Read the steps in the function body to see how the operation is performed.
+ */
 function sortedContacts() {
+  /**
+   * Purpose: Handles the time operation. Read the steps in the function body to see how the operation is performed.
+   * @param {*} id - Input used by this function.
+   */
   const time = (id) => state.previews.get(id)?.created_at || '';
   return [...state.contacts.values()].sort((a, b) =>
     time(b.id).localeCompare(time(a.id)) || a.username.localeCompare(b.username));
 }
 
+/**
+ * Purpose: Builds the conversation list shown in the chat sidebar.
+ */
 function renderContacts() {
   if (!state.me) return;
   const items = sortedContacts().map((p) => {
@@ -973,6 +1187,10 @@ function renderContacts() {
   el.contacts.replaceChildren(...items);
 }
 
+/**
+ * Purpose: Handles the snippet operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} m - Input used by this function.
+ */
 function snippet(m) {
   if (!m) return '';
   if (m.deleted_at) return 'Message unsent';
@@ -982,11 +1200,20 @@ function snippet(m) {
   return (m.body || '').replace(/\s+/g, ' ');
 }
 
+/**
+ * Purpose: Sets or marks preview in the application state or database.
+ * @param {*} id - Input used by this function.
+ * @param {*} m - Input used by this function.
+ */
 function setPreview(id, m) {
   const cur = state.previews.get(id);
   if (!cur || byOrder(cur, m) <= 0 || String(cur.id).startsWith('tmp-')) state.previews.set(id, m);
 }
 
+/**
+ * Purpose: Handles the avatar el operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} p - Input used by this function.
+ */
 function avatarEl(p) {
   const a = document.createElement('span');
   a.className = 'avatar';
@@ -996,6 +1223,10 @@ function avatarEl(p) {
 }
 
 // ============================================================ RENDER: CHAT
+/**
+ * Purpose: Opens or displays the chat pane view and prepares the data it needs.
+ * @param {*} open - Input used by this function.
+ */
 function showChatPane(open) {
   el.chatEmpty.hidden = open;
   el.chatHead.hidden = !open;
@@ -1005,6 +1236,10 @@ function showChatPane(open) {
   if (!open) { closeTrays(); cancelReply(); }
 }
 
+/**
+ * Purpose: Opens a conversation and loads its messages.
+ * @param {*} id - Input used by this function.
+ */
 async function openConvo(id) {
   if (!state.contacts.has(id)) return;
   if (state.activeId !== id) cancelReply();
@@ -1051,6 +1286,9 @@ async function openConvo(id) {
   if (!isTouch) el.text.focus();
 }
 
+/**
+ * Purpose: Builds or updates the header interface using the latest data.
+ */
 function renderHeader() {
   const p = state.contacts.get(state.activeId);
   if (!p) return;
@@ -1067,6 +1305,11 @@ function renderHeader() {
   if (state.profileViewId === p.id && el.profileView.open) paintStatus(el.pvStatus, p);
 }
 
+/**
+ * Purpose: Builds or updates the status interface using the latest data.
+ * @param {*} node - Input used by this function.
+ * @param {*} p - Input used by this function.
+ */
 function paintStatus(node, p) {
   node.className = 'peer-status';
   if (state.typing.has(p.id)) {
@@ -1080,6 +1323,9 @@ function paintStatus(node, p) {
   }
 }
 
+/**
+ * Purpose: Draws the current conversation messages in the message area.
+ */
 function renderMessages() {
   if (!state.activeId) return;
   const c = convo(state.activeId);
@@ -1122,6 +1368,10 @@ function renderMessages() {
   updateTypingRow(false);
 }
 
+/**
+ * Purpose: Handles the note operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} text - Input used by this function.
+ */
 function note(text) {
   const p = document.createElement('p');
   p.className = 'older-note';
@@ -1130,6 +1380,9 @@ function note(text) {
 }
 
 let typingNode = null;
+/**
+ * Purpose: Updates or synchronizes typing row with the latest state.
+ */
 function updateTypingRow(scroll = true) {
   const id = state.activeId;
   const show = Boolean(id && state.typing.has(id) && convo(id).loaded);
@@ -1148,6 +1401,11 @@ function updateTypingRow(scroll = true) {
   }
 }
 
+/**
+ * Purpose: Handles the message el operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} c - Input used by this function.
+ * @param {*} m - Input used by this function.
+ */
 function messageEl(c, m) {
   let node = c.els.get(m.id);
   if (!node) {
@@ -1158,6 +1416,10 @@ function messageEl(c, m) {
   return node;
 }
 
+/**
+ * Purpose: Builds the visible message bubble and its controls.
+ * @param {*} m - Input used by this function.
+ */
 function buildMessage(m) {
   const mine = m.sender_id === state.me.id;
   const root = document.createElement('div');
@@ -1251,6 +1513,10 @@ function buildMessage(m) {
   return root;
 }
 
+/**
+ * Purpose: Handles the msg of operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} node - Input used by this function.
+ */
 function msgOf(node) {
   const raw = node.dataset.id;
   const id = /^\d+$/.test(raw) ? Number(raw) : raw;
@@ -1258,6 +1524,11 @@ function msgOf(node) {
 }
 
 // right-click / long-press opens the menu, double-click/tap sends ❤️
+/**
+ * Purpose: Handles the add gestures operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} root - Input used by this function.
+ * @param {*} bubble - Input used by this function.
+ */
 function addGestures(root, bubble) {
   bubble.addEventListener('contextmenu', (e) => {
     e.preventDefault();
@@ -1282,6 +1553,9 @@ function addGestures(root, bubble) {
       openMenu(msgOf(root), bubble);
     }, 450);
   });
+  /**
+   * Purpose: Handles the cancel operation. Read the steps in the function body to see how the operation is performed.
+   */
   const cancel = () => { clearTimeout(timer); timer = null; };
   bubble.addEventListener('pointermove', (e) => {
     if (timer && start && Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 10) cancel();
@@ -1290,6 +1564,10 @@ function addGestures(root, bubble) {
   bubble.addEventListener('pointercancel', cancel);
 }
 
+/**
+ * Purpose: Creates the quote structure or resource used by the interface.
+ * @param {*} id - Input used by this function.
+ */
 function buildQuote(id) {
   const q = document.createElement('button');
   q.type = 'button';
@@ -1301,6 +1579,10 @@ function buildQuote(id) {
   q.append(who, text);
   q.addEventListener('click', (e) => { e.stopPropagation(); jumpTo(id); });
 
+  /**
+   * Purpose: Handles the fill operation. Read the steps in the function body to see how the operation is performed.
+   * @param {*} src - Input used by this function.
+   */
   const fill = (src) => {
     if (!src) { who.textContent = ''; text.textContent = 'Original message not available'; return; }
     who.textContent = src.sender_id === state.me.id ? 'You' : displayName(state.contacts.get(src.sender_id) || { username: 'Them' });
@@ -1318,6 +1600,10 @@ function buildQuote(id) {
   return q;
 }
 
+/**
+ * Purpose: Moves the interface to to.
+ * @param {*} id - Input used by this function.
+ */
 async function jumpTo(id) {
   const c = convo(state.activeId);
   let tries = 0;
@@ -1331,6 +1617,11 @@ async function jumpTo(id) {
 }
 
 // Updates the bits of a bubble that change: sending / failed / read ticks / reactions.
+/**
+ * Purpose: Builds or updates the state interface using the latest data.
+ * @param {*} node - Input used by this function.
+ * @param {*} m - Input used by this function.
+ */
 function paintState(node, m) {
   node.dataset.id = m.id;
   node.classList.toggle('pending', Boolean(m._pending));
@@ -1347,17 +1638,28 @@ function paintState(node, m) {
   ticks.title = m._failed ? 'Not sent' : m._pending ? 'Sending' : m.read_at ? `Seen ${clock(m.read_at)}` : 'Delivered';
 }
 
+/**
+ * Purpose: Handles the repaint operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} c - Input used by this function.
+ * @param {*} m - Input used by this function.
+ */
 function repaint(c, m) {
   const node = c.els.get(m.id);
   if (node) paintState(node, m);
 }
 
+/**
+ * Purpose: Handles the media load event or user action.
+ */
 function onMediaLoad() {
   if (state.anchor?.isConnected) state.anchor.scrollIntoView({ block: 'start' });
   else if (state.stickToBottom) scrollToBottom();
 }
 
 // ============================================================ MESSAGE MENU
+/**
+ * Purpose: Creates the quick reacts structure or resource used by the interface.
+ */
 function buildQuickReacts() {
   el.quickReacts.replaceChildren(...QUICK_REACTIONS.map((emoji) => {
     const b = document.createElement('button');
@@ -1374,6 +1676,11 @@ function buildQuickReacts() {
   }));
 }
 
+/**
+ * Purpose: Opens or displays the menu view and prepares the data it needs.
+ * @param {*} m - Input used by this function.
+ * @param {*} bubble - Input used by this function.
+ */
 function openMenu(m, bubble, trigger = null) {
   if (!m || typeof m.id !== 'number' || m.deleted_at) return;   // not saved yet / unsent
   closeTrays();
@@ -1418,6 +1725,9 @@ function openMenu(m, bubble, trigger = null) {
   el.quickReacts.querySelector('button')?.focus({ preventScroll: true });
 }
 
+/**
+ * Purpose: Handles the close menu operation. Read the steps in the function body to see how the operation is performed.
+ */
 function closeMenu() {
   if (el.menu.hidden) return;
   el.menu.hidden = true;
@@ -1426,6 +1736,10 @@ function closeMenu() {
   state.menuMsg = null;
 }
 
+/**
+ * Purpose: Validates and saves the message photo to gallery data.
+ * @param {*} m - Input used by this function.
+ */
 async function saveMessagePhotoToGallery(m) {
   if (!m?.image_path || !state.me) return;
   try {
@@ -1468,6 +1782,10 @@ async function saveMessagePhotoToGallery(m) {
   }
 }
 
+/**
+ * Purpose: Validates and saves the message voice to library data.
+ * @param {*} m - Input used by this function.
+ */
 async function saveMessageVoiceToLibrary(m) {
   if (!m?.image_path || !state.me) return;
   try {
@@ -1515,6 +1833,9 @@ async function saveMessageVoiceToLibrary(m) {
   }
 }
 
+/**
+ * Purpose: Updates or synchronizes pinned banner with the latest state.
+ */
 async function refreshPinnedBanner(peerId = state.activeId) {
   if (!state.me || !peerId || !el.pinnedBanner) {
     if (el.pinnedBanner) el.pinnedBanner.hidden = true;
@@ -1554,6 +1875,11 @@ async function refreshPinnedBanner(peerId = state.activeId) {
   el.pinnedBanner.hidden = false;
 }
 
+/**
+ * Purpose: Handles the change message bookmark operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} m - Input used by this function.
+ * @param {*} action - Input used by this function.
+ */
 async function changeMessageBookmark(m, action) {
   if (!state.me || !m || typeof m.id !== 'number') return;
   const { data: saved, error: lookupError } = await sb.from('relationship_saved_messages')
@@ -1589,6 +1915,10 @@ async function changeMessageBookmark(m, action) {
   window.dispatchEvent(new CustomEvent('lovers:saved-changed'));
 }
 
+/**
+ * Purpose: Moves the interface to to message.
+ * @param {*} detail - Input used by this function.
+ */
 async function jumpToMessage(detail) {
   const messageId = Number(detail?.messageId);
   const peerId = detail?.peerId;
@@ -1627,6 +1957,11 @@ async function jumpToMessage(detail) {
   }
 }
 
+/**
+ * Purpose: Handles the menu action event or user action.
+ * @param {*} act - Input used by this function.
+ * @param {*} button - Input used by this function.
+ */
 function onMenuAction(act, button) {
   const m = state.menuMsg;
   if (!m) return;
@@ -1653,6 +1988,10 @@ function onMenuAction(act, button) {
 }
 
 // ============================================================ REPLIES
+/**
+ * Purpose: Starts or enables reply.
+ * @param {*} m - Input used by this function.
+ */
 function startReply(m) {
   state.replyTo = m;
   const mine = m.sender_id === state.me.id;
@@ -1664,17 +2003,26 @@ function startReply(m) {
   el.text.focus();
 }
 
+/**
+ * Purpose: Stops, disables or cancels reply and cleans up temporary state.
+ */
 function cancelReply() {
   state.replyTo = null;
   el.replyBar.hidden = true;
 }
 
 // ============================================================ SCROLLING
+/**
+ * Purpose: Handles the near bottom operation. Read the steps in the function body to see how the operation is performed.
+ */
 function nearBottom() {
   const b = el.messages;
   return b.scrollHeight - b.scrollTop - b.clientHeight < 140;
 }
 
+/**
+ * Purpose: Moves the interface to to bottom.
+ */
 function scrollToBottom(smooth = false) {
   state.anchor = null;
   el.messages.scrollTo({ top: el.messages.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
@@ -1683,12 +2031,21 @@ function scrollToBottom(smooth = false) {
 }
 
 // ============================================================ STICKERS & EMOJI
+/**
+ * Purpose: Handles the sticker src operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} name - Input used by this function.
+ */
 function stickerSrc(name) {
   const safe = /^[\w-]+\.(svg|png|gif|webp)$/i.test(name || '') ? name : 'heart.svg';
   return `${STICKER_PATH}${safe}`;
 }
 
 // A sticker message's body is a built-in file name, or "up:" + a file you two added.
+/**
+ * Purpose: Sets or marks sticker img in the application state or database.
+ * @param {*} img - Input used by this function.
+ * @param {*} body - Input used by this function.
+ */
 function setStickerImg(img, body) {
   if (!body?.startsWith('up:')) { img.src = stickerSrc(body); return; }
   const path = body.slice(3);
@@ -1698,15 +2055,31 @@ function setStickerImg(img, body) {
     .catch(() => { img.src = stickerSrc('heart.svg'); });
 }
 
+/**
+ * Purpose: Creates the sticker tray structure or resource used by the interface.
+ */
 function buildStickerTray() { renderStickerTray(); }
 
+/**
+ * Purpose: Builds or updates the sticker tray interface using the latest data.
+ */
 function renderStickerTray() {
+  /**
+   * Purpose: Handles the label operation. Read the steps in the function body to see how the operation is performed.
+   * @param {*} text - Input used by this function.
+   */
   const label = (text) => {
     const l = document.createElement('p');
     l.className = 'tray-label';
     l.textContent = text;
     return l;
   };
+  /**
+   * Purpose: Handles the tile operation. Read the steps in the function body to see how the operation is performed.
+   * @param {*} body - Input used by this function.
+   * @param {*} onClick - Input used by this function.
+   * @param {*} ariaLabel - Input used by this function.
+   */
   const tile = (body, onClick, ariaLabel) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -1756,6 +2129,9 @@ function renderStickerTray() {
   el.stickerManage.textContent = state.stickerEdit ? 'Done' : 'Edit';
 }
 
+/**
+ * Purpose: Loads custom stickers from Supabase or the current application state.
+ */
 async function loadCustomStickers() {
   const { data, error } = await sb.from('custom_stickers').select('*').order('id', { ascending: false }).limit(300);
   if (error) return;   // table missing? run database.sql again
@@ -1764,6 +2140,10 @@ async function loadCustomStickers() {
 }
 
 // Turns any picture into a sticker: keeps transparency, max 512px, GIFs stay animated.
+/**
+ * Purpose: Creates the sticker file structure or resource used by the interface.
+ * @param {*} blob - Input used by this function.
+ */
 async function makeStickerFile(blob) {
   if (blob.type === 'image/gif' && blob.size <= 3 * 1024 * 1024) return { blob, ext: 'gif', type: 'image/gif' };
   const bmp = await createImageBitmap(blob);
@@ -1772,12 +2152,21 @@ async function makeStickerFile(blob) {
   canvas.width = Math.max(1, Math.round(bmp.width * scale));
   canvas.height = Math.max(1, Math.round(bmp.height * scale));
   canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  /**
+   * Purpose: Handles the to blob operation. Read the steps in the function body to see how the operation is performed.
+   * @param {*} type - Input used by this function.
+   * @param {*} q - Input used by this function.
+   */
   const toBlob = (type, q) => new Promise((resolve) => canvas.toBlob(resolve, type, q));
   let out = await toBlob('image/webp', 0.9);
   if (!out || out.type !== 'image/webp') out = await toBlob('image/png');
   return { blob: out, ext: out.type === 'image/webp' ? 'webp' : 'png', type: out.type };
 }
 
+/**
+ * Purpose: Handles the add sticker operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} source - Input used by this function.
+ */
 async function addSticker(source) {
   if (!source) { toast("Couldn't open that picture."); return; }
   if (source.size > 10 * 1024 * 1024) { toast('That picture is too big for a sticker (10 MB max).'); return; }
@@ -1797,12 +2186,20 @@ async function addSticker(source) {
   }
 }
 
+/**
+ * Purpose: Handles the add sticker files operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} files - Input used by this function.
+ */
 async function addStickerFiles(files) {
   const list = [...files].filter((f) => /^image\/(png|jpeg|gif|webp)$/.test(f.type));
   if (!list.length) { toast('Pick a PNG, JPG, GIF or WEBP picture.'); return; }
   for (const f of list) await addSticker(f);
 }
 
+/**
+ * Purpose: Deletes or removes the selected sticker.
+ * @param {*} st - Input used by this function.
+ */
 async function removeSticker(st) {
   const { error } = await sb.from('custom_stickers').delete().eq('id', st.id).eq('owner_id', state.me.id);
   if (error) { toast(`Couldn't remove it: ${error.message}`); return; }
@@ -1813,6 +2210,10 @@ async function removeSticker(st) {
 }
 
 // "Add to stickers" on a photo in the chat
+/**
+ * Purpose: Validates and saves the as sticker data.
+ * @param {*} m - Input used by this function.
+ */
 async function saveAsSticker(m) {
   const node = convo(state.activeId).els.get(m.id);
   const img = node?.querySelector('.photo');
@@ -1839,6 +2240,9 @@ const FALLBACK_EMOJI = ('😀 😃 😄 😁 😆 😅 😂 🤣 🥲 😊 😇 
   + '🌹 🌸 🌻 🍀 🎉 🎊 🎁 🎂 🎈 🎶 🎵 🎮 🎬 📸 📱 💻 ☕ 🍵 🍕 🍔 🍟 🍗 🍫 🍿 🍩 🍪 🍷 🍺 🥂 🏀 ⚽ 🏆 🚗 ✈️ 🏠 💤 ✅ ❌ ❓ ❗').split(' ');
 
 let emojiReady = null;
+/**
+ * Purpose: Handles the ensure emoji picker operation. Read the steps in the function body to see how the operation is performed.
+ */
 function ensureEmojiPicker() {
   emojiReady ||= import(EMOJI_PICKER_URL).then(() => {
     const picker = document.createElement('emoji-picker');
@@ -1861,6 +2265,10 @@ function ensureEmojiPicker() {
   return emojiReady;
 }
 
+/**
+ * Purpose: Handles the insert text operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} str - Input used by this function.
+ */
 function insertText(str) {
   const t = el.text;
   const start = t.selectionStart ?? t.value.length;
@@ -1872,6 +2280,10 @@ function insertText(str) {
   onTextInput();
 }
 
+/**
+ * Purpose: Changes the tray between its available states.
+ * @param {*} which - Input used by this function.
+ */
 function toggleTray(which) {
   const tray = which === 'emoji' ? el.emojiTray : el.stickerTray;
   const btn = which === 'emoji' ? el.emojiBtn : el.stickerBtn;
@@ -1887,6 +2299,9 @@ function toggleTray(which) {
   if (wasBottom) scrollToBottom();
 }
 
+/**
+ * Purpose: Handles the close trays operation. Read the steps in the function body to see how the operation is performed.
+ */
 function closeTrays() {
   if (state.stickerEdit) { state.stickerEdit = false; renderStickerTray(); }
   el.emojiTray.hidden = true;
@@ -1896,6 +2311,9 @@ function closeTrays() {
 }
 
 // ============================================================ SETTINGS & NOTIFICATIONS
+/**
+ * Purpose: Opens or displays the settings view and prepares the data it needs.
+ */
 function openSettings() {
   if (el.profileView.open) el.profileView.close();
   state.pending = { avatar: null, song: null };
@@ -1912,15 +2330,25 @@ function openSettings() {
   el.settings.showModal();
 }
 
+/**
+ * Purpose: Sets or marks settings msg in the application state or database.
+ * @param {*} text - Input used by this function.
+ */
 function setSettingsMsg(text, ok = false) {
   el.setMsg.textContent = text;
   el.setMsg.classList.toggle('form-ok', ok);
 }
 
+/**
+ * Purpose: Updates or synchronizes bio count with the latest state.
+ */
 function updateBioCount() {
   el.bioCount.textContent = `${[...el.setBio.value].length} / 160`;
 }
 
+/**
+ * Purpose: Builds or updates the avatar edit interface using the latest data.
+ */
 function renderAvatarEdit() {
   const pending = state.pending.avatar;
   if (pending === 'remove') fillAvatar(el.setAvatar, { ...state.me, avatar_path: null });
@@ -1930,6 +2358,9 @@ function renderAvatarEdit() {
   el.avatarChange.textContent = pending === 'remove' || (!pending && !state.me.avatar_path) ? 'Add a picture' : 'Change picture';
 }
 
+/**
+ * Purpose: Builds or updates the song edit interface using the latest data.
+ */
 function renderSongEdit() {
   const pending = state.pending.song;
   const title = el.setSongTitle.value.trim() || 'Untitled';
@@ -1942,6 +2373,10 @@ function renderSongEdit() {
   el.songChange.textContent = card ? 'Choose a different song' : 'Choose a song file';
 }
 
+/**
+ * Purpose: Handles the pick avatar operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} file - Input used by this function.
+ */
 async function pickAvatar(file) {
   if (!file) return;
   if (!/^image\/(png|jpeg|gif|webp)$/.test(file.type)) { setSettingsMsg('Pick a PNG, JPG, GIF or WEBP picture.'); return; }
@@ -1956,6 +2391,11 @@ async function pickAvatar(file) {
 }
 
 // Centre-crops a picture to a square and shrinks it, so profile pictures load fast.
+/**
+ * Purpose: Handles the crop square operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} file - Input used by this function.
+ * @param {*} size - Input used by this function.
+ */
 async function cropSquare(file, size) {
   const bmp = await createImageBitmap(file);
   const side = Math.min(bmp.width, bmp.height);
@@ -1970,6 +2410,10 @@ const SONG_TYPES = {
   mp3: 'audio/mpeg', m4a: 'audio/mp4', mp4: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', oga: 'audio/ogg',
   wav: 'audio/wav', flac: 'audio/flac', webm: 'audio/webm',
 };
+/**
+ * Purpose: Handles the song type operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} file - Input used by this function.
+ */
 function songType(file) {
   const ext = (file.name.split('.').pop() || '').toLowerCase();
   const fixed = { 'audio/mp3': 'audio/mpeg', 'audio/x-flac': 'audio/flac', 'audio/vnd.wave': 'audio/wav', 'audio/wave': 'audio/wav' };
@@ -1977,6 +2421,10 @@ function songType(file) {
   return Object.values(SONG_TYPES).includes(t) || t === 'audio/x-m4a' || t === 'audio/x-wav' ? t : SONG_TYPES[ext] || null;
 }
 
+/**
+ * Purpose: Handles the pick song operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} file - Input used by this function.
+ */
 function pickSong(file) {
   if (!file) return;
   if (!songType(file)) { setSettingsMsg('Pick an MP3, M4A, AAC, OGG, WAV or FLAC file.'); return; }
@@ -1988,12 +2436,22 @@ function pickSong(file) {
   renderSongEdit();
 }
 
+/**
+ * Purpose: Uploads or sends the profile file and handles the result.
+ * @param {*} path - Input used by this function.
+ * @param {*} blob - Input used by this function.
+ * @param {*} contentType - Input used by this function.
+ */
 async function uploadProfileFile(path, blob, contentType) {
   const { error } = await sb.storage.from(PROFILE_BUCKET)
     .upload(path, blob, { contentType, cacheControl: '31536000', upsert: false });
   if (error) throw error;
 }
 
+/**
+ * Purpose: Validates and saves the settings data.
+ * @param {*} e - Input used by this function.
+ */
 async function saveSettings(e) {
   e.preventDefault();
   const name = el.setName.value.trim();
@@ -2077,6 +2535,10 @@ async function saveSettings(e) {
 }
 
 // ============================================================ PROFILES
+/**
+ * Purpose: Opens or displays the profile view and prepares the data it needs.
+ * @param {*} id - Input used by this function.
+ */
 function openProfile(id) {
   const isMe = id === state.me.id;
   const p = isMe ? state.me : state.contacts.get(id);
@@ -2100,6 +2562,10 @@ function openProfile(id) {
 }
 
 // A small music player for someone's profile song.
+/**
+ * Purpose: Handles the song card operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} p - Input used by this function.
+ */
 function songCard(p, { localUrl = null } = {}) {
   const key = localUrl ? `song-local:${localUrl}` : `song:${p.song_path}`;
   const card = document.createElement('div');
@@ -2206,10 +2672,20 @@ const player = {
   },
 };
 player.init();
+/**
+ * Purpose: Stops, disables or cancels audio and cleans up temporary state.
+ */
 function stopAudio() { player.stop(); }
+/**
+ * Purpose: Stops, disables or cancels songs and cleans up temporary state.
+ */
 function stopSongs() { if (player.cur?.key.startsWith('song')) player.stop(); }
 
 // ============================================================ VOICE MESSAGES
+/**
+ * Purpose: Handles the voice info operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} m - Input used by this function.
+ */
 function voiceInfo(m) {
   try {
     const v = JSON.parse(m.body || '{}');
@@ -2219,6 +2695,10 @@ function voiceInfo(m) {
   }
 }
 
+/**
+ * Purpose: Creates the voice structure or resource used by the interface.
+ * @param {*} m - Input used by this function.
+ */
 function buildVoice(m) {
   const info = voiceInfo(m);
   const bars = info.w.length ? resample(info.w, 32) : fakeWave(String(m.image_path || m.id), 32);
@@ -2255,6 +2735,9 @@ function buildVoice(m) {
     },
   };
   ui.setPlaying(false);
+  /**
+   * Purpose: Handles the src operation. Read the steps in the function body to see how the operation is performed.
+   */
   const src = () => (m._localUrl ? Promise.resolve(m._localUrl) : photoUrl(m.image_path));
   btn.addEventListener('click', (e) => { e.stopPropagation(); player.toggle(key, src, ui, info.d); });
   wave.addEventListener('click', (e) => {
@@ -2266,6 +2749,11 @@ function buildVoice(m) {
   return wrap;
 }
 
+/**
+ * Purpose: Handles the resample operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} values - Input used by this function.
+ * @param {*} n - Input used by this function.
+ */
 function resample(values, n) {
   if (!values.length) return [];
   const out = [];
@@ -2278,6 +2766,11 @@ function resample(values, n) {
   return out.map((v) => Math.round((v / top) * 100) / 100);
 }
 
+/**
+ * Purpose: Handles the fake wave operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} seed - Input used by this function.
+ * @param {*} n - Input used by this function.
+ */
 function fakeWave(seed, n) {
   let h = 0;
   for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -2286,6 +2779,9 @@ function fakeWave(seed, n) {
 
 const rec = { mr: null, stream: null, chunks: [], start: 0, timer: null, ctx: null, analyser: null, levels: [] };
 
+/**
+ * Purpose: Starts or enables recording.
+ */
 async function startRecording() {
   if (rec.mr || !state.activeId) return;
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
@@ -2344,6 +2840,10 @@ async function startRecording() {
   }, 100);
 }
 
+/**
+ * Purpose: Handles the finish recording operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} sendIt - Input used by this function.
+ */
 function finishRecording(sendIt) {
   const { mr } = rec;
   if (!mr) return;
@@ -2369,12 +2869,21 @@ function finishRecording(sendIt) {
   onTextInput();
 }
 
+/**
+ * Purpose: Stops, disables or cancels recording and cleans up temporary state.
+ */
 function cancelRecording() { finishRecording(false); }
 
+/**
+ * Purpose: Handles the notifications allowed operation. Read the steps in the function body to see how the operation is performed.
+ */
 function notificationsAllowed() {
   try { return 'Notification' in window && Notification.permission === 'granted'; } catch { return false; }
 }
 
+/**
+ * Purpose: Starts or enables notifications.
+ */
 async function enableNotifications() {
   try {
     if (!('Notification' in window)) return false;
@@ -2388,6 +2897,12 @@ async function enableNotifications() {
   }
 }
 
+/**
+ * Purpose: Handles the notify operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} title - Input used by this function.
+ * @param {*} body - Input used by this function.
+ * @param {*} fromId - Input used by this function.
+ */
 function notify(title, body, fromId) {
   if (document.visibilityState === 'visible' || store.get('chat:notify') !== 'on' || !notificationsAllowed()) return;
   try {
@@ -2397,6 +2912,9 @@ function notify(title, body, fromId) {
 }
 
 // ============================================================ EVENTS
+/**
+ * Purpose: Connects buttons, forms and browser events to the functions that handle them.
+ */
 function wireEvents() {
   window.addEventListener('lovers:open-message', (event) => jumpToMessage(event.detail));
   window.addEventListener('lovers:open-conversation', (event) => {
@@ -2555,6 +3073,9 @@ function wireEvents() {
   });
 }
 
+/**
+ * Purpose: Handles the text input event or user action.
+ */
 function onTextInput() {
   const t = el.text;
   t.style.height = 'auto';
@@ -2567,14 +3088,31 @@ function onTextInput() {
 }
 
 // ============================================================ HELPERS
+/**
+ * Purpose: Converts duration into a format suitable for display or storage.
+ * @param {*} sec - Input used by this function.
+ */
 function fmtDuration(sec) {
   const s = Math.max(0, Math.floor(Number(sec) || 0));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
+/**
+ * Purpose: Handles the display name operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} p - Input used by this function.
+ */
 function displayName(p) { return p?.display_name || p?.username || ''; }
+/**
+ * Purpose: Handles the initial operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} p - Input used by this function.
+ */
 function initial(p) { return [...displayName(p)][0] || '?'; }
 
+/**
+ * Purpose: Handles the append linkified operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} parent - Input used by this function.
+ * @param {*} text - Input used by this function.
+ */
 function appendLinkified(parent, text) {
   const re = /https?:\/\/[^\s<]+[^\s<.,:;"')\]!?]/gi;
   let last = 0;
@@ -2593,6 +3131,10 @@ function appendLinkified(parent, text) {
 
 const EMOJI_ONLY = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}|‍|️|\s)+$/u;
 const segmenter = 'Segmenter' in Intl ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+/**
+ * Purpose: Checks whether emoji only meets the required condition.
+ * @param {*} s - Input used by this function.
+ */
 function isEmojiOnly(s) {
   if (!s || s.length > 30 || !EMOJI_ONLY.test(s)) return false;
   const compact = s.replace(/\s/g, '');
@@ -2601,11 +3143,31 @@ function isEmojiOnly(s) {
 }
 
 const clockFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+/**
+ * Purpose: Handles the clock operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} iso - Input used by this function.
+ */
 const clock = (iso) => clockFmt.format(new Date(iso));
+/**
+ * Purpose: Starts or enables of day.
+ * @param {*} d - Input used by this function.
+ */
 const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+/**
+ * Purpose: Handles the day key operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} iso - Input used by this function.
+ */
 const dayKey = (iso) => startOfDay(new Date(iso)).getTime();
+/**
+ * Purpose: Handles the days ago operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} iso - Input used by this function.
+ */
 const daysAgo = (iso) => Math.round((startOfDay(new Date()) - startOfDay(new Date(iso))) / 86_400_000);
 
+/**
+ * Purpose: Handles the day label operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} iso - Input used by this function.
+ */
 function dayLabel(iso) {
   const d = new Date(iso);
   const n = daysAgo(iso);
@@ -2616,6 +3178,10 @@ function dayLabel(iso) {
   return d.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: sameYear ? undefined : 'numeric' });
 }
 
+/**
+ * Purpose: Handles the short when operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} iso - Input used by this function.
+ */
 function shortWhen(iso) {
   const n = daysAgo(iso);
   if (n === 0) return clock(iso);
@@ -2624,6 +3190,10 @@ function shortWhen(iso) {
   return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 }
 
+/**
+ * Purpose: Handles the last seen text operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} iso - Input used by this function.
+ */
 function lastSeenText(iso) {
   const mins = (Date.now() - new Date(iso)) / 60_000;
   if (mins < 2) return 'just now';
@@ -2634,6 +3204,9 @@ function lastSeenText(iso) {
   return `${shortWhen(iso)} at ${clock(iso)}`;
 }
 
+/**
+ * Purpose: Updates or synchronizes title with the latest state.
+ */
 function updateTitle() {
   let total = 0;
   state.unread.forEach((n) => { total += n; });
@@ -2641,6 +3214,10 @@ function updateTitle() {
 }
 
 let toastTimer;
+/**
+ * Purpose: Handles the toast operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} message - Input used by this function.
+ */
 function toast(message) {
   el.toast.textContent = message;
   el.toast.classList.add('show');
@@ -2650,6 +3227,9 @@ function toast(message) {
 
 // A short, quiet "blip" for new messages.
 let audioCtx;
+/**
+ * Purpose: Handles the blip operation. Read the steps in the function body to see how the operation is performed.
+ */
 function blip() {
   try {
     audioCtx ||= new AudioContext();
