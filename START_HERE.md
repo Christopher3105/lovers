@@ -110,7 +110,26 @@ Do not recreate them. The older `relationship-space.sql` file is kept as a histo
 
 These are setup/history scripts, not a single script to run on an already working database. They overlap in places. Do not paste all of them into the SQL Editor in random order. Back up the project first and check which objects already exist.
 
-## 8. Security rules to remember
+## 8. Install Lovers on Android
+
+Lovers is prepared as an installable **Progressive Web App (PWA)**. It opens in its own app window and uses the icon declared in `manifest.webmanifest`.
+
+1. Open `https://christopher3105.github.io/lovers/` in Chrome on Android.
+2. Sign in.
+3. Open Chrome's three-dot menu and choose **Install app** (the wording can vary; some phones show **Add to Home screen**).
+4. Confirm the installation and open Lovers from the new home-screen icon.
+
+This installs the website as an app-like experience. It is not yet a separately signed APK or a Play Store release.
+
+### Notification status
+
+The site now registers `service-worker.js` and uses persistent service-worker notifications when the page is running in the background. The service worker also has a handler for incoming Web Push messages.
+
+**Notifications while Lovers is fully closed are not finished yet.** That requires the app to create and save a Push subscription for each device, plus a secure server-side sender (for example, a Supabase Edge Function connected to a push service). The service worker alone cannot invent or send new messages to a closed app.
+
+On Android, allow notifications for the site in Chrome and enable the notification option in Lovers settings. If you reinstall the app later, check the permission again.
+
+## 9. Security rules to remember
 
 - `config.js` may contain the Supabase project URL and the **publishable** browser key.
 - Never place a Supabase `service_role` key or secret key in browser JavaScript, HTML or CSS.
@@ -119,7 +138,7 @@ These are setup/history scripts, not a single script to run on an already workin
 - Storage access is controlled by policies on `storage.objects`; use the Storage API for file operations.
 - Keep real personal content out of test data and public code examples.
 
-## 9. How to learn safely
+## 10. How to learn safely
 
 Start with small changes. Read one function, identify its input, its Supabase call (if any), and the part of the page it updates. Change one thing at a time and test on both PC and phone. Avoid renaming table columns, element IDs or CSS classes without searching all files for their existing uses.
 
