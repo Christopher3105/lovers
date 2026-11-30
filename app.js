@@ -302,7 +302,7 @@ async function registerNativePushNotifications(requestPermission = false) {
       name: 'Messages',
       description: 'New messages in Lovers',
       importance: 4,
-      visibility: 1,
+      visibility: 0,
       sound: 'default',
       vibration: true,
     }).catch(() => {});
