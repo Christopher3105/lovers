@@ -11,6 +11,12 @@
       "initialViewportFitValueHint": "cover",
       "style": "DARK",
       "hidden": false
+    },
+    "PushNotifications": {
+      "presentationOptions": [
+        "alert",
+        "sound"
+      ]
     }
   }
 }
