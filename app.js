@@ -2938,8 +2938,8 @@ async function notify(title, body, fromId) {
   const options = {
     body,
     tag: `chat-${fromId}`,
-    icon: new URL('./icons/icon-192.jpg', import.meta.url).href,
-    badge: new URL('./icons/icon-192.jpg', import.meta.url).href,
+    icon: new URL('./icons/icon-192.svg', import.meta.url).href,
+    badge: new URL('./icons/icon-192.svg', import.meta.url).href,
     data: { peerId: fromId },
   };
 
