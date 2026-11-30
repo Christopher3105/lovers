@@ -53,6 +53,9 @@ jobs:
       - name: Create the Android project
         run: npx cap add android
 
+      - name: Declare microphone and notification permissions
+        run: node scripts/patch-android-manifest.mjs
+
       - name: Sync website files into Android
         run: npx cap sync android
 
