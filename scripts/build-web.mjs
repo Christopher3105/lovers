@@ -9,6 +9,7 @@
 import { cp, copyFile, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
 
 const projectRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -24,6 +25,7 @@ const requiredFiles = [
   "style.css",
   "features.css",
   "android-layout.css",
+  "native-permissions-entry.js",
   "logo.svg",
   "favicon.svg",
   "manifest.webmanifest",
@@ -84,8 +86,20 @@ async function main() {
     await writeFile(bundledIndex, html, "utf8");
   }
 
+  // Bundle the native permission helper and its Capacitor bridge dependencies.
+  // This generated module is included only in the APK's local web bundle.
+  await build({
+    entryPoints: [path.join(projectRoot, "native-permissions-entry.js")],
+    bundle: true,
+    format: "esm",
+    platform: "browser",
+    target: ["es2022"],
+    outfile: path.join(webDirectory, "native-permissions.js"),
+  });
+
   console.log("Lovers web files copied to ./www");
   console.log("Android safe-area styles added to the APK bundle");
+  console.log("Native microphone and notification permission helper bundled");
 }
 
 main().catch((error) => {
