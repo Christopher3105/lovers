@@ -1,0 +1,8 @@
+{
+  "appId": "com.christopher3105.lovers",
+  "appName": "Lovers",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
