@@ -1878,9 +1878,19 @@ function repaint(c, m) {
 /**
  * Purpose: Handles the media load event or user action.
  */
+let mediaLoadScrollFrame = 0;
 function onMediaLoad() {
-  if (state.anchor?.isConnected) state.anchor.scrollIntoView({ block: 'start' });
-  else if (state.stickToBottom) scrollToBottom();
+  if (state.anchor?.isConnected) {
+    state.anchor.scrollIntoView({ block: 'start' });
+    return;
+  }
+  if (!state.stickToBottom || mediaLoadScrollFrame) return;
+
+  // Coalesce several image/sticker load events into one scroll/layout pass.
+  mediaLoadScrollFrame = requestAnimationFrame(() => {
+    mediaLoadScrollFrame = 0;
+    if (state.stickToBottom && state.activeId) scrollToBottom();
+  });
 }
 
 // ============================================================ MESSAGE MENU
