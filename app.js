@@ -354,16 +354,30 @@ async function disableNativePushNotifications() {
  * Purpose: Starts the application after checking Supabase configuration and the current login session.
  */
 async function start() {
-  if (!sb) {
-    showLogin('Add your Supabase URL and key in config.js first.');
-    return;
+  try {
+    if (!sb) {
+      showLogin('Add your Supabase URL and key in config.js first.');
+      return;
+    }
+
+    sb.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') { teardown(); showLogin(); }
+    });
+
+    const { data, error } = await sb.auth.getSession();
+    if (error) throw error;
+
+    if (data.session) {
+      // Await boot so a failed profile or initial-data request is caught below.
+      await boot(data.session.user);
+    } else {
+      showLogin();
+    }
+  } catch (error) {
+    console.error('Lovers startup failed:', error);
+    const detail = error?.message || 'Unknown connection error.';
+    showLogin(`Lovers could not finish loading: ${detail}. Check your connection and refresh the page.`);
   }
-  sb.auth.onAuthStateChange((event) => {
-    if (event === 'SIGNED_OUT') { teardown(); showLogin(); }
-  });
-  const { data: { session } } = await sb.auth.getSession();
-  if (session) boot(session.user);
-  else showLogin();
 }
 
 /**
