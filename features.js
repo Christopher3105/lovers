@@ -2642,8 +2642,6 @@ const EXPORT_CATEGORIES = [
     label: 'Calendar & Bucket List',
     tables: [
       { name: 'relationship_events', keys: ['id'], dateColumn: 'event_date', dateType: 'date' },
-      { name: 'relationship_timeline_entries', keys: ['id'], dateColumn: 'milestone_date', dateType: 'date' },
-      { name: 'relationship_date_ideas', keys: ['id'], dateColumn: 'created_at', dateType: 'timestamp' },
       { name: 'relationship_tasks', keys: ['id'], dateColumn: 'created_at', dateType: 'timestamp' },
     ],
     files: [],
@@ -2664,14 +2662,6 @@ const EXPORT_CATEGORIES = [
       { name: 'relationship_voice_records', keys: ['id'], dateColumn: 'voice_date', dateType: 'date' },
     ],
     files: [{ table: 'relationship_voice_records', bucket: 'relationship-voice', columns: ['storage_path'] }],
-  },
-  {
-    id: 'checkins',
-    label: 'Archived check-in data',
-    tables: [
-      { name: 'relationship_daily_checkins', keys: ['id'], dateColumn: 'checkin_date', dateType: 'date' },
-    ],
-    files: [],
   },
   {
     id: 'notes',
