@@ -8,7 +8,11 @@ on:
     paths:
       - "capacitor.config.json"
       - "android-layout.css"
+      - "app.js"
+      - "package.json"
+      - "native-permissions-entry.js"
       - "scripts/build-web.mjs"
+      - "scripts/patch-android-manifest.mjs"
       - ".github/workflows/build-android-apk.yml"
 
 permissions:
