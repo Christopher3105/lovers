@@ -6,7 +6,7 @@ This file describes the live application tables reported by the connected Supaba
 
 | Table | What it stores | Main relationship |
 |---|---|---|
-| `profiles` | Username, display name, bio, avatar/song paths and presence timestamp. | One profile is linked to one `auth.users` account. |
+| `profiles` | Username, display name, bio, avatar/song paths, presence timestamp and each account's saved quick-reaction emojis. | One profile is linked to one `auth.users` account. |
 | `relationship_members` | Which accounts belong to the shared private space. | Each row points to a profile. |
 | `messages` | Text, image, sticker and audio messages, sender, receiver, reply and read state. | Sender and receiver point to profiles; replies point to another message. |
 | `reactions` | Emoji reactions to messages. | Connects a message and a profile. |
@@ -42,6 +42,7 @@ Do not delete the thumbnail table just because it is not visible as a separate p
 |---|---|---|
 | `relationship-space.sql` | Historical setup for the shared space. | Legacy only. It includes retired table definitions; do not run it on the current database. |
 | `relationship-tools.sql` | Shared notes and saved messages. | The current database already contains both tables. |
+| `20261130193000_add_saved_reaction_preferences.sql` | Adds the per-profile `reaction_emojis` preference (1–8 emoji choices). | Applied to the current database; it reuses the existing profile self-update policy. |
 | `gallery-albums.sql` | Albums and the photo-to-album link. | Already applied to the current project. |
 | `gallery-thumbnails-and-storage.sql` | Thumbnail records and storage usage function. | Already applied to the current project. |
 | `gallery-videos.sql` | Video fields and related index for gallery media. | Already applied to the current project. |
