@@ -7,6 +7,9 @@ on:
       - main
     paths:
       - "index.html"
+      - "icons/**"
+      - "favicon.svg"
+      - "logo.svg"
       - "app.js"
       - "features.js"
       - "style.css"
