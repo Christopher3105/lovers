@@ -989,7 +989,8 @@ function renderVoices() {
     player.controls = true;
     player.preload = 'none';
     player.dataset.storagePath = voice.storage_path;
-    player.src = state.voiceUrls.get(voice.storage_path) || '';
+    const cachedVoiceUrl = state.voiceUrls.get(voice.storage_path);
+    if (cachedVoiceUrl) player.src = cachedVoiceUrl;
     player.setAttribute('aria-label', `Play ${voice.title}`);
 
     card.append(top, player);
