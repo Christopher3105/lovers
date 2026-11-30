@@ -156,6 +156,7 @@ document.querySelectorAll('.app-tagline').forEach((n) => { n.textContent = APP_T
 buildStickerTray();
 buildQuickReacts();
 wireEvents();
+installViewportKeyboardFix();
 start();
 
 /**
@@ -172,6 +173,178 @@ async function requestAndroidPermission(name) {
     console.warn('Lovers could not request ' + name + ' permission:', error);
     return false;
   }
+}
+
+/**
+ * Keep the app sized to the visible WebView when Android or a mobile browser
+ * opens the software keyboard. Preserve bottom-following only when the user
+ * was already reading the newest messages.
+ */
+function installViewportKeyboardFix() {
+  const viewport = window.visualViewport;
+  let fullHeight = viewport?.height || window.innerHeight;
+  let previousHeight = fullHeight;
+  let keyboardVisible = false;
+  let followBottom = false;
+
+  const syncVisibleViewport = () => {
+    const visibleHeight = Math.max(240, Math.round(viewport?.height || window.innerHeight));
+    const inputFocused = document.activeElement === el.text;
+    const shrunk = visibleHeight < fullHeight - 110;
+
+    if (!inputFocused && !shrunk && visibleHeight > fullHeight - 70) {
+      fullHeight = visibleHeight;
+    }
+
+    if (inputFocused && !keyboardVisible && visibleHeight < previousHeight - 55) {
+      followBottom = nearBottom();
+    }
+
+    keyboardVisible = inputFocused && shrunk;
+    document.documentElement.style.setProperty('--lovers-viewport-height', visibleHeight + 'px');
+
+    if (keyboardVisible && followBottom && state.activeId) {
+      requestAnimationFrame(() => requestAnimationFrame(() => scrollToBottom()));
+    } else if (!keyboardVisible) {
+      followBottom = false;
+    }
+
+    previousHeight = visibleHeight;
+  };
+
+  document.addEventListener('focusin', (event) => {
+    if (event.target !== el.text) return;
+    followBottom = nearBottom();
+    requestAnimationFrame(syncVisibleViewport);
+    setTimeout(syncVisibleViewport, 140);
+  });
+
+  document.addEventListener('focusout', (event) => {
+    if (event.target !== el.text) return;
+    keyboardVisible = false;
+    followBottom = false;
+    setTimeout(syncVisibleViewport, 180);
+  });
+
+  viewport?.addEventListener('resize', syncVisibleViewport);
+  viewport?.addEventListener('scroll', syncVisibleViewport);
+  window.addEventListener('resize', syncVisibleViewport);
+  window.addEventListener('orientationchange', () => {
+    setTimeout(() => {
+      fullHeight = viewport?.height || window.innerHeight;
+      syncVisibleViewport();
+    }, 220);
+  });
+
+  syncVisibleViewport();
+}
+
+let nativePushListenersReady = false;
+let pushRegistrationResolver = null;
+
+/**
+ * Register this Android installation with Firebase and save its FCM token
+ * under the currently signed-in user. Firebase's google-services.json is
+ * required in the native project before registration can succeed.
+ */
+async function registerNativePushNotifications(requestPermission = false) {
+  if (!window.Capacitor?.isNativePlatform?.() || !state.me?.id) return false;
+
+  try {
+    const { PushNotifications } = await import('./native-permissions.js');
+    let permission = await PushNotifications.checkPermissions();
+
+    if (permission.receive !== 'granted' && requestPermission) {
+      permission = await PushNotifications.requestPermissions();
+    }
+    if (permission.receive !== 'granted') return false;
+
+    if (!nativePushListenersReady) {
+      await PushNotifications.addListener('registration', async ({ value }) => {
+        try {
+          const { error } = await sb.from('relationship_push_tokens').upsert({
+            user_id: state.me.id,
+            token: value,
+            platform: 'android',
+            updated_at: new Date().toISOString(),
+          }, { onConflict: 'user_id,token' });
+
+          if (error) throw error;
+          store.set('chat:push-token', value);
+          pushRegistrationResolver?.(true);
+        } catch (error) {
+          console.warn('Lovers could not save the device push token:', error);
+          pushRegistrationResolver?.(false);
+        }
+      });
+
+      await PushNotifications.addListener('registrationError', (event) => {
+        console.warn('Lovers Firebase registration failed:', event?.error || event);
+        pushRegistrationResolver?.(false);
+      });
+
+      await PushNotifications.addListener('pushNotificationActionPerformed', (event) => {
+        const peerId = String(event.notification?.data?.peerId || '');
+        if (!peerId) return;
+
+        store.set('chat:open-after-push', peerId);
+        if (state.contacts.has(peerId)) {
+          store.set('chat:open-after-push', '');
+          openConvo(peerId);
+        }
+      });
+
+      nativePushListenersReady = true;
+    }
+
+    await PushNotifications.createChannel({
+      id: 'lovers-messages',
+      name: 'Messages',
+      description: 'New messages in Lovers',
+      importance: 4,
+      visibility: 1,
+      sound: 'default',
+      vibration: true,
+    }).catch(() => {});
+
+    const registrationResult = new Promise((resolve) => {
+      pushRegistrationResolver = resolve;
+    });
+    const registrationTimeout = new Promise((resolve) => {
+      setTimeout(() => resolve(false), 15000);
+    });
+
+    await PushNotifications.register();
+    const registered = await Promise.race([registrationResult, registrationTimeout]);
+    pushRegistrationResolver = null;
+    return registered === true;
+  } catch (error) {
+    pushRegistrationResolver = null;
+    console.warn('Lovers push notifications are not configured yet:', error);
+    return false;
+  }
+}
+
+/** Remove this account's token when notifications are disabled or the user logs out. */
+async function disableNativePushNotifications() {
+  if (!window.Capacitor?.isNativePlatform?.()) return;
+
+  const token = store.get('chat:push-token');
+  if (token && state.me?.id) {
+    await sb.from('relationship_push_tokens')
+      .delete()
+      .eq('user_id', state.me.id)
+      .eq('token', token);
+  }
+
+  try {
+    const { PushNotifications } = await import('./native-permissions.js');
+    await PushNotifications.unregister();
+  } catch {
+    // A device without a registered Firebase token has nothing to unregister.
+  }
+
+  store.set('chat:push-token', '');
 }
 
 /**
@@ -279,21 +452,22 @@ async function boot(user) {
   startMessagePolling();
   startHeartbeat();
 
-  // Ask once the signed-in app is visible; Android shows this on Android 13+.
-  requestAndroidPermission('notifications').then((granted) => {
-    if (!granted) {
-      console.info('Lovers notifications are disabled. Enable them in Android app settings.');
-    }
-  });
+  // Refresh native push registration only when this account previously enabled it.
+  if (window.Capacitor?.isNativePlatform?.() && store.get('chat:notify') === 'on') {
+    registerNativePushNotifications(false);
+  }
 
   // A notification can request that the app opens a specific conversation.
-  const requestedChat = new URLSearchParams(location.search).get('openChat');
+  const queryChat = new URLSearchParams(location.search).get('openChat');
+  const pushedChat = store.get('chat:open-after-push');
+  const requestedChat = state.contacts.has(queryChat)
+    ? queryChat
+    : (state.contacts.has(pushedChat) ? pushedChat : null);
   const saved = store.get('chat:last-chat');
-  const first = state.contacts.has(requestedChat)
-    ? requestedChat
-    : (state.contacts.has(saved) ? saved : sortedContacts()[0]?.id);
+  const first = requestedChat || (state.contacts.has(saved) ? saved : sortedContacts()[0]?.id);
 
-  if (requestedChat) history.replaceState(null, '', location.pathname);
+  if (queryChat) history.replaceState(null, '', location.pathname);
+  if (pushedChat && state.contacts.has(pushedChat)) store.set('chat:open-after-push', '');
   if (first && (requestedChat || state.contacts.size === 1 || !isNarrow())) openConvo(first);
 }
 
@@ -905,6 +1079,13 @@ async function deliver(c, temp) {
     setPreview(data.receiver_id, data);
     if (state.activeId === data.receiver_id) renderMessages();
     renderContacts();
+
+    // This is intentionally best-effort: push failures must never undo a sent message.
+    sb.functions.invoke('send-chat-push', { body: { message_id: data.id } })
+      .then(({ error: pushError }) => {
+        if (pushError) console.warn('Lovers push could not be delivered:', pushError.message);
+      })
+      .catch((pushError) => console.warn('Lovers push request failed:', pushError));
   } catch (err) {
     console.error(err);
     temp._pending = false;
@@ -2569,6 +2750,7 @@ async function saveSettings(e) {
       }
     } else {
       store.set('chat:notify', 'off');
+      await disableNativePushNotifications();
     }
     el.settings.close();
     toast(p1 ? 'Saved. Use your new password next time you log in.' : 'Profile saved.');
@@ -2931,6 +3113,7 @@ function cancelRecording() { finishRecording(false); }
  * Purpose: Handles the notifications allowed operation. Read the steps in the function body to see how the operation is performed.
  */
 function notificationsAllowed() {
+  if (window.Capacitor?.isNativePlatform?.()) return store.get('chat:notify') === 'on';
   try { return 'Notification' in window && Notification.permission === 'granted'; } catch { return false; }
 }
 
@@ -2939,6 +3122,14 @@ function notificationsAllowed() {
  */
 async function enableNotifications() {
   try {
+    // Native Android uses Firebase Cloud Messaging, not browser Notification APIs.
+    if (window.Capacitor?.isNativePlatform?.()) {
+      const registered = await registerNativePushNotifications(true);
+      if (!registered) return false;
+      store.set('chat:notify', 'on');
+      return true;
+    }
+
     if (!('Notification' in window)) return false;
 
     // Ask only after the user enables the notification setting.
@@ -2964,6 +3155,7 @@ async function enableNotifications() {
  * @param {*} fromId - Profile ID used to open the conversation when tapped.
  */
 async function notify(title, body, fromId) {
+  if (window.Capacitor?.isNativePlatform?.()) return;
   if (document.visibilityState === 'visible' || store.get('chat:notify') !== 'on' || !notificationsAllowed()) return;
 
   const options = {
@@ -3060,7 +3252,11 @@ function wireEvents() {
   el.settingsBtn.addEventListener('click', openSettings);
   el.settingsForm.addEventListener('submit', saveSettings);
   el.setCancel.addEventListener('click', () => el.settings.close());
-  el.logout.addEventListener('click', () => { el.settings.close(); sb?.auth.signOut(); });
+  el.logout.addEventListener('click', async () => {
+    el.settings.close();
+    await disableNativePushNotifications();
+    sb?.auth.signOut();
+  });
 
   // composer
   el.composer.addEventListener('submit', (e) => {
