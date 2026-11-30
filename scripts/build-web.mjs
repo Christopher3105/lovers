@@ -6,7 +6,7 @@
  * Git metadata, SQL files, documentation, or development dependencies.
  */
 
-import { cp, copyFile, mkdir, rm, stat } from "node:fs/promises";
+import { cp, copyFile, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -23,6 +23,7 @@ const requiredFiles = [
   "config.js",
   "style.css",
   "features.css",
+  "android-layout.css",
   "logo.svg",
   "favicon.svg",
   "manifest.webmanifest",
@@ -68,7 +69,23 @@ async function main() {
     );
   }
 
+  // Load the Android-only CSS after the website's regular stylesheets.
+  // Keeping this link in the generated bundle avoids changing the web version.
+  const bundledIndex = path.join(webDirectory, "index.html");
+  let html = await readFile(bundledIndex, "utf8");
+  if (!html.includes('href="android-layout.css"')) {
+    if (!html.includes("</head>")) {
+      throw new Error("index.html is missing its closing </head> tag");
+    }
+    html = html.replace(
+      "</head>",
+      '  <link rel="stylesheet" href="android-layout.css">\n</head>'
+    );
+    await writeFile(bundledIndex, html, "utf8");
+  }
+
   console.log("Lovers web files copied to ./www");
+  console.log("Android safe-area styles added to the APK bundle");
 }
 
 main().catch((error) => {
