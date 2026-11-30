@@ -49,8 +49,10 @@ body::after {
   content: "";
   position: fixed; inset: 0; z-index: 60;
   pointer-events: none;
-  opacity: .06;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .6 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  opacity: .045;
+  /* A simple tiled grain keeps the retro texture without a live SVG turbulence filter. */
+  background-image: radial-gradient(rgb(255 255 255 / .28) .55px, transparent .7px);
+  background-size: 4px 4px;
 }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--blue-hi); outline-offset: 2px; }
@@ -696,8 +698,8 @@ emoji-picker {
 .rec-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--pink-hi); flex: none; animation: rec 1s ease-in-out infinite; }
 @keyframes rec { 50% { opacity: .25; } }
 .rec-time { font-variant-numeric: tabular-nums; font-weight: 650; min-width: 3.2em; }
-.rec-wave { flex: 1; min-width: 0; height: 28px; display: flex; align-items: center; justify-content: flex-start; gap: 3px; overflow: hidden; }
-.rec-wave i { flex: none; width: 3px; min-height: 3px; border-radius: 2px; background: var(--pink-hi); }
+.rec-wave { flex: 1; min-width: 0; height: 28px; display: flex; align-items: center; justify-content: flex-start; gap: 2px; overflow: hidden; }
+.rec-wave i { flex: 1 1 0; width: 3px; max-width: 4px; min-width: 1px; min-height: 3px; border-radius: 2px; background: var(--pink-hi); }
 .composer.recording .send-btn { background: var(--pink); }
 
 /* ---------- voice message bubble ---------- */
