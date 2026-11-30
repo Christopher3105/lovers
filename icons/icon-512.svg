@@ -1,28 +1,35 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="heart" x1="90" y1="56" x2="420" y2="440" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#ff79c9"/>
-      <stop offset=".48" stop-color="#ff168f"/>
-      <stop offset="1" stop-color="#b90068"/>
+    <linearGradient id="back" x1="30" y1="20" x2="480" y2="500" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#210817"/><stop offset=".55" stop-color="#0b0711"/><stop offset="1" stop-color="#160813"/>
     </linearGradient>
-    <linearGradient id="ribbon" x1="170" y1="130" x2="345" y2="340" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#ffb2df"/>
-      <stop offset=".48" stop-color="#ff3fa9"/>
-      <stop offset="1" stop-color="#e9007b"/>
+    <linearGradient id="pink" x1="108" y1="92" x2="406" y2="422" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffd2ee"/><stop offset=".18" stop-color="#ff75c7"/><stop offset=".48" stop-color="#ff168f"/><stop offset=".78" stop-color="#e60072"/><stop offset="1" stop-color="#9d004f"/>
     </linearGradient>
-    <radialGradient id="halo">
-      <stop stop-color="#ff168f" stop-opacity=".28"/>
-      <stop offset="1" stop-color="#ff168f" stop-opacity="0"/>
-    </radialGradient>
-    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="13"/>
-    </filter>
+    <linearGradient id="shine" x1="168" y1="180" x2="338" y2="348" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fff0fa"/><stop offset=".28" stop-color="#ff8ed2"/><stop offset=".7" stop-color="#ff238f"/><stop offset="1" stop-color="#bd005a"/>
+    </linearGradient>
+    <radialGradient id="glow"><stop stop-color="#ff168f" stop-opacity=".38"/><stop offset="1" stop-color="#ff168f" stop-opacity="0"/></radialGradient>
+    <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="18"/></filter>
+    <filter id="smallGlow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+    <clipPath id="round"><rect width="512" height="512" rx="112"/></clipPath>
   </defs>
-  <rect width="512" height="512" rx="112" fill="#0b0711"/>
-  <circle cx="256" cy="245" r="205" fill="url(#halo)"/>
-  <path d="M256 426C196 374 72 288 72 164 72 95 118 51 185 65c34 7 59 30 71 58 12-28 37-51 71-58 67-14 113 30 113 99 0 124-124 210-184 262Z" fill="url(#heart)" filter="url(#glow)" opacity=".76"/>
-  <path d="M256 426C196 374 72 288 72 164 72 95 118 51 185 65c34 7 59 30 71 58 12-28 37-51 71-58 67-14 113 30 113 99 0 124-124 210-184 262Z" fill="url(#heart)"/>
-  <path d="M256 362c-39-36-113-96-113-165 0-37 24-62 58-62 23 0 43 16 55 38 12-22 32-38 55-38 34 0 58 25 58 62 0 69-74 129-113 165Z" fill="#100914" opacity=".96"/>
-  <path d="M177 183c4-39 45-48 79-5 34-43 75-34 79 5 4 41-43 84-79 117-36-33-83-76-79-117Z" fill="none" stroke="url(#ribbon)" stroke-width="25" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M115 159c16-46 65-66 105-46" fill="none" stroke="#ffd6ef" stroke-width="10" stroke-linecap="round" opacity=".42"/>
+  <g clip-path="url(#round)">
+    <rect width="512" height="512" fill="url(#back)"/>
+    <ellipse cx="256" cy="250" rx="220" ry="220" fill="url(#glow)"/>
+    <rect x="20" y="20" width="472" height="472" rx="100" fill="none" stroke="#ff168f" stroke-width="10" opacity=".26" filter="url(#smallGlow)"/>
+    <rect x="24" y="24" width="464" height="464" rx="96" fill="none" stroke="#ff5ab9" stroke-width="3" opacity=".7"/>
+    <path d="M255 414C194 360 88 282 88 177c0-59 39-98 94-88 33 6 57 29 73 57 16-28 40-51 73-57 55-10 94 29 94 88 0 105-106 183-167 237Z" fill="none" stroke="#ff168f" stroke-width="42" stroke-linecap="round" stroke-linejoin="round" opacity=".75" filter="url(#softGlow)"/>
+    <path d="M255 414C194 360 88 282 88 177c0-59 39-98 94-88 33 6 57 29 73 57 16-28 40-51 73-57 55-10 94 29 94 88 0 105-106 183-167 237Z" fill="url(#pink)"/>
+    <path d="M256 354c-43-37-111-92-111-158 0-36 23-61 56-61 23 0 43 15 55 38 12-23 32-38 55-38 33 0 56 25 56 61 0 66-68 121-111 158Z" fill="#140812"/>
+    <path d="M170 192c0-32 31-48 64-16 8 8 15 17 22 26 7-9 14-18 22-26 33-32 64-16 64 16 0 38-52 77-86 108-34-31-86-70-86-108Z" fill="none" stroke="url(#shine)" stroke-width="25" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M171 189c8-32 40-35 62-12" fill="none" stroke="#fff1fb" stroke-width="8" stroke-linecap="round" opacity=".75"/>
+    <path d="M278 330c32-22 55-46 66-69" fill="none" stroke="#ffb5df" stroke-width="7" stroke-linecap="round" opacity=".55"/>
+    <path d="M103 154c17-46 65-73 110-64" fill="none" stroke="#ffd9f0" stroke-width="7" stroke-linecap="round" opacity=".42"/>
+    <path d="M390 359c14-10 24-24 29-42" fill="none" stroke="#ff54b1" stroke-width="5" stroke-linecap="round" opacity=".52"/>
+    <path d="M256 78c11-16 31-16 42-3 12 15 0 33-42 62-42-29-54-47-42-62 11-13 31-13 42 3Z" fill="#ff399f" opacity=".88"/>
+    <circle cx="122" cy="306" r="5" fill="#ffd2ed"/><circle cx="122" cy="306" r="13" fill="#ff168f" opacity=".7" filter="url(#smallGlow)"/>
+    <circle cx="398" cy="214" r="5" fill="#ffd2ed"/><circle cx="398" cy="214" r="13" fill="#ff168f" opacity=".7" filter="url(#smallGlow)"/>
+    <circle cx="368" cy="405" r="4" fill="#ffd2ed"/><circle cx="368" cy="405" r="12" fill="#ff168f" opacity=".65" filter="url(#smallGlow)"/>
+  </g>
 </svg>
