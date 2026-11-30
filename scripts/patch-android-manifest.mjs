@@ -2,7 +2,7 @@
  * Add only the Android permissions and notification defaults that Lovers uses.
  * Run after "npx cap add android" has generated the native project.
  */
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 const androidRoot = path.resolve(process.cwd(), "android", "app", "src", "main");
@@ -116,83 +116,56 @@ const iconXml = `<?xml version="1.0" encoding="utf-8"?>
 `;
 await writeFile(notificationIconPath, iconXml, "utf8");
 
-// Generate a safe, compact Lovers icon for both legacy and adaptive Android launchers.
+// Use the transparent maskable PNG as the foreground for both launcher systems.
 const mipmapAnyDpi = path.join(androidRoot, "res", "mipmap-anydpi");
 const mipmapV26 = path.join(androidRoot, "res", "mipmap-anydpi-v26");
+const drawableNodpi = path.join(androidRoot, "res", "drawable-nodpi");
+const valuesDirectory = path.join(androidRoot, "res", "values");
 
 await Promise.all([
   mkdir(mipmapAnyDpi, { recursive: true }),
   mkdir(mipmapV26, { recursive: true }),
+  mkdir(drawableNodpi, { recursive: true }),
+  mkdir(valuesDirectory, { recursive: true }),
 ]);
 
-// Draw the blue bubble first, then pink, with a white sparkle at their overlap.
-const blueBubblePath = "M236,204h123c52,0 93,41 93,93v60c0,52 -41,93 -93,93h-32l44,36 -98,-36h-37c-52,0 -93,-41 -93,-93v-60c0,-52 41,-93 93,-93z";
-const pinkBubblePath = "M137,64h149c54,0 96,42 96,96v69c0,54 -42,96 -96,96H184l-82,43 22,-49c-36,-14 -60,-49 -60,-90v-69c0,-54 42,-96 96,-96z";
-const sparklePath = "M256,210c11,34 22,45 56,57 -34,12 -45,23 -56,57 -11,-34 -22,-45 -56,-57 34,-12 45,-23 56,-57z";
+await copyFile(
+  path.resolve(process.cwd(), "icons", "icon-maskable-512.png"),
+  path.join(drawableNodpi, "lovers_launcher_foreground.png")
+);
 
-const pathElements = [
-  { color: "#FF1768FF", path: blueBubblePath },
-  { color: "#FFFF1F8A", path: pinkBubblePath },
-  { color: "#FFFFFFFF", path: sparklePath },
-]
-  .map(({ color, path: pathData }) =>
-    '        <path android:fillColor="' + color + '" android:pathData="' + pathData + '" />'
-  )
-  .join("\n");
-
-const launcherForeground = `<?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="512"
-    android:viewportHeight="512">
-    <group
-        android:pivotX="256"
-        android:pivotY="256"
-        android:scaleX="0.78"
-        android:scaleY="0.78">
-${pathElements}
-    </group>
-</vector>
-`;
-
-const iconBackground = `<?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <gradient
-        android:type="linear"
-        android:angle="315"
-        android:startColor="#FF371D3B"
-        android:endColor="#FF1A315D" />
-</shape>
+const iconColors = `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="lovers_icon_background">#00000000</color>
+</resources>
 `;
 
 const legacyLauncherIcon = `<?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@drawable/lovers_icon_background" />
+    <item android:drawable="@color/lovers_icon_background" />
     <item android:drawable="@drawable/lovers_launcher_foreground" />
 </layer-list>
 `;
 
 const adaptiveLauncherIcon = `<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@drawable/lovers_icon_background" />
+    <background android:drawable="@color/lovers_icon_background" />
     <foreground android:drawable="@drawable/lovers_launcher_foreground" />
 </adaptive-icon>
 `;
 
 await Promise.all([
-  writeFile(path.join(drawableDirectory, "lovers_icon_background.xml"), iconBackground, "utf8"),
-  writeFile(path.join(drawableDirectory, "lovers_launcher_foreground.xml"), launcherForeground, "utf8"),
+  writeFile(path.join(valuesDirectory, "lovers_icon_colors.xml"), iconColors, "utf8"),
   writeFile(path.join(mipmapAnyDpi, "ic_launcher.xml"), legacyLauncherIcon, "utf8"),
   writeFile(path.join(mipmapAnyDpi, "ic_launcher_round.xml"), legacyLauncherIcon, "utf8"),
   writeFile(path.join(mipmapV26, "ic_launcher.xml"), adaptiveLauncherIcon, "utf8"),
   writeFile(path.join(mipmapV26, "ic_launcher_round.xml"), adaptiveLauncherIcon, "utf8"),
 ]);
 
-console.log("Lovers launcher icon generated with a smaller safe-area mark and plum/blue background.");
+console.log("Lovers launcher icon generated with transparent padding and a black outline.");
 console.log("Android permission, keyboard resize and notification defaults configured.");
 for (const permission of permissions) console.log(" - " + permission);
-console.log(" - launcher icon: @mipmap/ic_launcher (adaptive and legacy)");
+console.log(" - launcher icon: transparent PNG foreground, no square background");
 console.log(" - keyboard: adjustResize");
 console.log(" - notification channel: lovers-messages");
 console.log(" - notification icon: @drawable/lovers_notification_icon");
