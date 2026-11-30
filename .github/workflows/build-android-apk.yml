@@ -6,9 +6,12 @@ on:
     branches:
       - main
     paths:
+      - "index.html"
+      - "app.js"
+      - "style.css"
+      - "features.css"
       - "capacitor.config.json"
       - "android-layout.css"
-      - "app.js"
       - "package.json"
       - "native-permissions-entry.js"
       - "scripts/build-web.mjs"
@@ -17,6 +20,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: lovers-android-\${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -57,10 +64,21 @@ jobs:
       - name: Create the Android project
         run: npx cap add android
 
-      - name: Declare microphone and notification permissions
+      - name: Add Firebase Android configuration when supplied
+        env:
+          GOOGLE_SERVICES_JSON: \${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+            echo "Firebase Android configuration added."
+          else
+            echo "::warning::GOOGLE_SERVICES_JSON is not configured. The APK will build, but Firebase push registration will not work yet."
+          fi
+
+      - name: Configure Android permissions, keyboard and notification defaults
         run: node scripts/patch-android-manifest.mjs
 
-      - name: Sync website files into Android
+      - name: Sync website files and native plugins into Android
         run: npx cap sync android
 
       - name: Build debug APK
