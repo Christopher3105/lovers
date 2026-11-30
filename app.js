@@ -18,7 +18,8 @@ const PAGE_SIZE = 40;                    // messages loaded at a time
 const GROUP_GAP_MS = 5 * 60 * 1000;      // messages closer than this are grouped
 const SIGNED_URL_SECONDS = 6 * 60 * 60;  // photo links stay valid for 6 hours
 const STICKER_PATH = 'stickers/';
-const QUICK_REACTIONS = ['❤️', '😂', '😮', '😢', '🔥', '👍'];
+const DEFAULT_QUICK_REACTIONS = ['❤️', '😂', '😮', '🔥', '👍'];
+const MAX_QUICK_REACTIONS = 8;
 const MAX_VOICE_SECONDS = 120;
 const MAX_SONG_MB = 20;
 const EMOJI_PICKER_URL = 'https://cdn.jsdelivr.net/npm/emoji-picker-element@1/index.js';
@@ -89,6 +90,7 @@ const el = {
   stickerManage: $('#sticker-manage'), stickerInput: $('#sticker-input'),
   menu: $('#msg-menu'), quickReacts: $('#quick-reacts'),
   settings: $('#settings'), settingsForm: $('#settings-form'), setName: $('#set-name'),
+  setReactionEmojis: $('#set-reaction-emojis'), reactionEmojiPreview: $('#reaction-emoji-preview'),
   setPass: $('#set-pass'), setPass2: $('#set-pass2'), setNotify: $('#set-notify'), setMsg: $('#set-msg'),
   setSave: $('#settings-save'), setCancel: $('#settings-cancel'), logout: $('#logout-btn'),
   lightbox: $('#lightbox'), lightboxImg: $('#lightbox-img'), toast: $('#toast'),
@@ -114,6 +116,7 @@ const state = {
   online: new Set(),        // ids currently online
   typing: new Map(),        // id -> timeout handle
   reactions: new Map(),     // message id -> Map(user id -> emoji)
+  reactionEmojis: [...DEFAULT_QUICK_REACTIONS], // this account's saved quick-reaction choices
   quoteCache: new Map(),    // message id -> message (replied-to messages not loaded yet)
   replyTo: null,            // message being replied to
   menuMsg: null,            // message whose menu is open
@@ -439,6 +442,8 @@ async function boot(user) {
     return;
   }
   state.me = me;
+  state.reactionEmojis = cleanReactionEmojiList(me.reaction_emojis);
+  buildQuickReacts();
   await loadContacts();
   await Promise.all([loadUnread(), loadPreviews(), loadCustomStickers()]);
 
@@ -1188,27 +1193,51 @@ function paintReacts(node, m, pop) {
   if (!box || !m) return;
   const groups = new Map();
   state.reactions.get(m.id)?.forEach((emoji, uid) => {
-    const g = groups.get(emoji) || { count: 0, mine: false };
-    g.count++;
-    if (uid === state.me.id) g.mine = true;
-    groups.set(emoji, g);
+    const group = groups.get(emoji) || { count: 0, mine: false };
+    group.count += 1;
+    if (uid === state.me.id) group.mine = true;
+    groups.set(emoji, group);
   });
-  box.replaceChildren(...[...groups].map(([emoji, g]) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'react-pill';
-    b.classList.toggle('mine-react', g.mine);
-    if (pop === emoji) b.classList.add('react-pop');
-    b.append(emoji);
-    if (g.count > 1) {
-      const n = document.createElement('b');
-      n.textContent = g.count;
-      b.append(n);
+
+  // Keep the message row tidy. Extra emoji groups remain available behind +N.
+  const ordered = [...groups].sort((a, b) => b[1].count - a[1].count);
+  const expanded = node.dataset.reactionsExpanded === 'true';
+  const visible = expanded ? ordered : ordered.slice(0, 3);
+  const buttons = visible.map(([emoji, group]) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'react-pill';
+    button.classList.toggle('mine-react', group.mine);
+    if (pop === emoji) button.classList.add('react-pop');
+    button.append(emoji);
+    if (group.count > 1) {
+      const count = document.createElement('b');
+      count.textContent = group.count;
+      button.append(count);
     }
-    b.setAttribute('aria-label', g.mine ? `${emoji}, you reacted. Remove` : `${emoji} reaction. React the same`);
-    b.addEventListener('click', () => toggleReaction(m, emoji));
-    return b;
-  }));
+    button.setAttribute('aria-label', group.mine
+      ? `${emoji}, you reacted. Remove`
+      : `${emoji} reaction. React the same`);
+    button.addEventListener('click', () => toggleReaction(m, emoji));
+    return button;
+  });
+
+  const hiddenCount = ordered.length - visible.length;
+  if (hiddenCount > 0 || (expanded && ordered.length > 3)) {
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'react-pill reacts-more';
+    more.textContent = expanded ? '−' : `+${hiddenCount}`;
+    more.setAttribute('aria-label', expanded
+      ? 'Show fewer reactions'
+      : `Show ${hiddenCount} more reaction types`);
+    more.addEventListener('click', () => {
+      node.dataset.reactionsExpanded = expanded ? 'false' : 'true';
+      paintReacts(node, m, null);
+    });
+    buttons.push(more);
+  }
+  box.replaceChildren(...buttons);
 }
 
 // ============================================================ PHOTOS
@@ -1898,7 +1927,8 @@ function onMediaLoad() {
  * Purpose: Creates the quick reacts structure or resource used by the interface.
  */
 function buildQuickReacts() {
-  el.quickReacts.replaceChildren(...QUICK_REACTIONS.map((emoji) => {
+  const emojis = cleanReactionEmojiList(state.reactionEmojis);
+  el.quickReacts.replaceChildren(...emojis.map((emoji) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = emoji;
@@ -2557,6 +2587,8 @@ function openSettings() {
   el.setName.value = displayName(state.me);
   el.setBio.value = state.me.bio || '';
   el.setSongTitle.value = state.me.song_title || '';
+  el.setReactionEmojis.value = cleanReactionEmojiList(state.reactionEmojis).join(' ');
+  renderReactionEmojiPreview();
   el.setPass.value = '';
   el.setPass2.value = '';
   el.setNotify.checked = store.get('chat:notify') === 'on' && notificationsAllowed();
@@ -2698,6 +2730,8 @@ async function saveSettings(e) {
   const p2 = el.setPass2.value;
   if (!name) { setSettingsMsg('Enter a display name.'); return; }
   if ([...bio].length > 160) { setSettingsMsg('Keep "About you" to 160 characters.'); return; }
+  const reactionChoice = parseReactionEmojiInput(el.setReactionEmojis.value);
+  if (reactionChoice.error) { setSettingsMsg(reactionChoice.error); return; }
   if (p1 || p2) {
     if (p1.length < 6) { setSettingsMsg('Use at least 6 characters for the new password.'); return; }
     if (p1 !== p2) { setSettingsMsg("The two passwords don't match."); return; }
@@ -2710,6 +2744,9 @@ async function saveSettings(e) {
   try {
     if (name !== displayName(me)) patch.display_name = name;
     if (bio !== (me.bio || '')) patch.bio = bio || null;
+    if (JSON.stringify(reactionChoice.emojis) !== JSON.stringify(cleanReactionEmojiList(state.reactionEmojis))) {
+      patch.reaction_emojis = reactionChoice.emojis;
+    }
 
     const avatar = state.pending.avatar;
     if (avatar === 'remove') {
@@ -2745,6 +2782,8 @@ async function saveSettings(e) {
       const { error } = await sb.from('profiles').update(patch).eq('id', me.id);
       if (error) throw error;
       Object.assign(me, patch);
+      state.reactionEmojis = cleanReactionEmojiList(me.reaction_emojis);
+      buildQuickReacts();
       renderMe();
       if (oldFiles.length) sb.storage.from(PROFILE_BUCKET).remove(oldFiles).catch(() => {});
     }
@@ -3278,6 +3317,7 @@ function wireEvents() {
   el.songInput.addEventListener('change', () => { pickSong(el.songInput.files[0]); el.songInput.value = ''; });
   el.songRemove.addEventListener('click', () => { stopSongs(); state.pending.song = 'remove'; renderSongEdit(); });
   el.setBio.addEventListener('input', updateBioCount);
+  el.setReactionEmojis.addEventListener('input', renderReactionEmojiPreview);
   el.setSongTitle.addEventListener('input', () => {
     const t = el.songCurrent.querySelector('.song-title');
     if (t) t.textContent = el.setSongTitle.value.trim() || 'Untitled';
@@ -3463,6 +3503,51 @@ function isEmojiOnly(s) {
   const compact = s.replace(/\s/g, '');
   const count = segmenter ? [...segmenter.segment(compact)].length : Math.ceil(compact.length / 2);
   return count > 0 && count <= 3;
+}
+
+/** Keep stored reaction choices valid, unique and small. */
+function cleanReactionEmojiList(value) {
+  const source = Array.isArray(value) ? value : DEFAULT_QUICK_REACTIONS;
+  const valid = [];
+  for (const item of source) {
+    const emoji = typeof item === 'string' ? item.trim() : '';
+    if (!emoji || !isEmojiOnly(emoji) || /[,\s]/u.test(emoji) || valid.includes(emoji)) continue;
+    valid.push(emoji);
+    if (valid.length >= MAX_QUICK_REACTIONS) break;
+  }
+  return valid.length ? valid : [...DEFAULT_QUICK_REACTIONS];
+}
+
+/** Parse individual emoji graphemes from the settings input. */
+function parseReactionEmojiInput(value) {
+  const raw = String(value || '');
+  const parts = segmenter
+    ? [...segmenter.segment(raw)].map((part) => part.segment)
+    : raw.trim().split(/[\s,]+/u);
+  const tokens = parts.filter((part) => part && !/^[\s,]+$/u.test(part));
+  if (!tokens.length) return { emojis: [], error: 'Add at least one emoji for quick reactions.' };
+  if (tokens.some((emoji) => !isEmojiOnly(emoji))) {
+    return { emojis: [], error: 'Use emojis only, separated by spaces.' };
+  }
+  const emojis = [...new Set(tokens)];
+  if (emojis.length > MAX_QUICK_REACTIONS) {
+    return { emojis: [], error: `Choose up to ${MAX_QUICK_REACTIONS} quick reactions.` };
+  }
+  return { emojis, error: '' };
+}
+
+/** Show a small preview of the quick reactions that will be saved. */
+function renderReactionEmojiPreview() {
+  if (!el.reactionEmojiPreview || !el.setReactionEmojis) return;
+  const parsed = parseReactionEmojiInput(el.setReactionEmojis.value);
+  const items = parsed.emojis.length ? parsed.emojis : DEFAULT_QUICK_REACTIONS;
+  el.reactionEmojiPreview.replaceChildren(...items.map((emoji) => {
+    const chip = document.createElement('span');
+    chip.className = 'reaction-preview-chip';
+    chip.textContent = emoji;
+    return chip;
+  }));
+  el.reactionEmojiPreview.classList.toggle('invalid', Boolean(parsed.error));
 }
 
 const clockFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
