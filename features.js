@@ -1,3 +1,10 @@
+/*
+ * BEGINNER GUIDE — PRIVATE SPACE MODULE
+ * This file powers the private-space pages: home, calendar, tasks, gallery, storage, voice library, notes, saved messages, search and data export.
+ * Start at initialise(). The module shares the authenticated Supabase client created by app.js. Each page follows a read → prepare data → render → handle actions pattern.
+ * Gallery image/video objects live in Supabase Storage; the database keeps their paths and descriptive information. Do not edit Supabase's internal storage tables directly.
+ */
+
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_KEY, IMAGE_BUCKET, PROFILE_BUCKET } from './config.js';
 
@@ -10,6 +17,10 @@ const STORAGE_LIMITS = {
   database: 500 * 1024 * 1024,
 };
 const SIGNED_URL_BATCH_SIZE = 4;
+/**
+ * Purpose: Finds one page element using its CSS selector.
+ * @param {*} id - Input used by this function.
+ */
 const $ = (id) => document.getElementById(id);
 const sb = window.__loversSupabase || createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -65,6 +76,10 @@ const icons = {
   right: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>',
 };
 
+/**
+ * Purpose: Handles the date iso operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} date - Input used by this function.
+ */
 function dateISO(date) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -72,19 +87,35 @@ function dateISO(date) {
   return `${y}-${m}-${d}`;
 }
 
+/**
+ * Purpose: Converts a date value into a consistent JavaScript date representation.
+ * @param {*} value - Input used by this function.
+ */
 function parseDate(value) {
   const [year, month, day] = String(value).slice(0, 10).split('-').map(Number);
   return new Date(year, month - 1, day);
 }
 
+/**
+ * Purpose: Formats a date for display in the interface.
+ * @param {*} value - Input used by this function.
+ */
 function formatDate(value, options = { day: 'numeric', month: 'long', year: 'numeric' }) {
   return new Intl.DateTimeFormat('en-GB', options).format(parseDate(value));
 }
 
+/**
+ * Purpose: Handles the escape text operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} value - Input used by this function.
+ */
 function escapeText(value) {
   return String(value ?? '');
 }
 
+/**
+ * Purpose: Handles the toast operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} message - Input used by this function.
+ */
 function toast(message) {
   const node = $('toast');
   if (!node) return;
@@ -95,14 +126,27 @@ function toast(message) {
 }
 
 
+/**
+ * Purpose: Handles the wait for storage operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} ms - Input used by this function.
+ */
 function waitForStorage(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
+/**
+ * Purpose: Checks whether temporary storage error meets the required condition.
+ * @param {*} error - Input used by this function.
+ */
 function isTemporaryStorageError(error) {
   const status = Number(error?.statusCode || error?.status || 0);
   return status === 429 || status >= 500 ||
     /\\b429\\b|rate.?limit|too many requests|temporar|internal server/i.test(error?.message || '');
 }
+/**
+ * Purpose: Handles the get signed url map operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} bucketName - Input used by this function.
+ * @param {*} paths - Input used by this function.
+ */
 async function getSignedUrlMap(bucketName, paths, expiresIn = 3600) {
   const uniquePaths = [...new Set((paths || []).filter(Boolean))];
   const urlMap = new Map();
@@ -148,6 +192,10 @@ async function getSignedUrlMap(bucketName, paths, expiresIn = 3600) {
   return { urlMap, error: lastError };
 }
 
+/**
+ * Purpose: Sets or marks active navigation in the application state or database.
+ * @param {*} page - Input used by this function.
+ */
 function setActiveNavigation(page) {
   document.querySelectorAll('[data-space]').forEach((button) => {
     const active = button.dataset.space === page;
@@ -171,12 +219,19 @@ const pageCopy = {
   storage: ['Storage overview', 'See how much space your shared memories use and keep the gallery running smoothly.'],
 };
 
+/**
+ * Purpose: Opens or displays the global search view and prepares the data it needs.
+ */
 function openGlobalSearch() {
   if (state.page !== 'search') state.searchReturnPage = state.page;
   showPage('search');
   $('global-search-input')?.focus();
 }
 
+/**
+ * Purpose: Opens or displays the page view and prepares the data it needs.
+ * @param {*} page - Input used by this function.
+ */
 function showPage(page) {
   const menu = $('mobile-more-menu');
   if (menu) menu.hidden = true;
@@ -216,6 +271,9 @@ function showPage(page) {
   if (page === 'storage') loadStorageDashboard();
 }
 
+/**
+ * Purpose: Connects the navigation controls or events to their handlers.
+ */
 function wireNavigation() {
   document.querySelectorAll('[data-space]').forEach((button) => {
     button.addEventListener('click', () => showPage(button.dataset.space));
@@ -238,6 +296,9 @@ function wireNavigation() {
   });
 }
 
+/**
+ * Purpose: Loads the shared data needed before the private-space pages can render.
+ */
 async function loadBaseData() {
   const [eventsResult, profilesResult] = await Promise.all([
     sb.from('relationship_events').select('*').order('event_date', { ascending: true }),
@@ -251,6 +312,9 @@ async function loadBaseData() {
   renderCalendar();
 }
 
+/**
+ * Purpose: Subscribes to database changes so other devices can see updates.
+ */
 function setupRealtime() {
   if (state.channel) sb.removeChannel(state.channel);
   const channel = sb.channel(`relationship-space-${state.user.id}`);
@@ -285,6 +349,10 @@ function setupRealtime() {
   state.channel = channel;
 }
 
+/**
+ * Purpose: Initializes the private-space module and its starting page.
+ * @param {*} user - Input used by this function.
+ */
 async function initialise(user) {
   if (!user || state.user?.id === user.id) return;
   state.user = user;
@@ -296,6 +364,9 @@ async function initialise(user) {
   $('event-date').value = state.selectedDate;
 }
 
+/**
+ * Purpose: Handles the reset space operation. Read the steps in the function body to see how the operation is performed.
+ */
 function resetSpace() {
   if (state.channel) sb.removeChannel(state.channel);
   state.channel = null;
@@ -327,6 +398,9 @@ function resetSpace() {
   showPage('chat');
 }
 
+/**
+ * Purpose: Starts or enables auth.
+ */
 function startAuth() {
   sb.auth.onAuthStateChange((event, session) => {
     if (event === 'SIGNED_OUT') {
@@ -345,6 +419,9 @@ function startAuth() {
 function startAnniversaryClock() {
   clearInterval(state.timer);
   const start = new Date(2026, 10, 22, 0, 0, 0);
+  /**
+   * Purpose: Handles the update operation. Read the steps in the function body to see how the operation is performed.
+   */
   const update = () => {
     const now = new Date();
     if (now < start) {
@@ -392,6 +469,9 @@ function nextOccurrence(event, today) {
   return date;
 }
 
+/**
+ * Purpose: Builds or updates the home interface using the latest data.
+ */
 function renderHome() {
   if (!$('upcoming-events')) return;
   const today = new Date();
@@ -432,6 +512,9 @@ function renderHome() {
 }
 
 
+/**
+ * Purpose: Loads home stats from Supabase or the current application state.
+ */
 async function loadHomeStats() {
   if (!state.user || state.loadingHomeStats) return;
   state.loadingHomeStats = true;
@@ -468,6 +551,10 @@ async function loadHomeStats() {
   }
 }
 
+/**
+ * Purpose: Creates the empty structure or resource used by the interface.
+ * @param {*} message - Input used by this function.
+ */
 function makeEmpty(message) {
   const node = document.createElement('div');
   node.className = 'space-empty';
@@ -482,10 +569,17 @@ function eventOccursOn(event, date) {
   return dateISO(date) === event.event_date.slice(0, 10);
 }
 
+/**
+ * Purpose: Handles the events on operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} date - Input used by this function.
+ */
 function eventsOn(date) {
   return state.events.filter((event) => eventOccursOn(event, date));
 }
 
+/**
+ * Purpose: Builds or updates the calendar interface using the latest data.
+ */
 function renderCalendar() {
   if (!$('calendar-days')) return;
   const year = state.month.getFullYear();
@@ -550,6 +644,9 @@ function renderCalendar() {
   renderSelectedDate();
 }
 
+/**
+ * Purpose: Builds or updates the selected date interface using the latest data.
+ */
 function renderSelectedDate() {
   const date = parseDate(state.selectedDate);
   $('calendar-selected-date').textContent = formatDate(state.selectedDate, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -586,6 +683,10 @@ function renderSelectedDate() {
   }
 }
 
+/**
+ * Purpose: Deletes or removes the selected event.
+ * @param {*} event - Input used by this function.
+ */
 async function deleteEvent(event) {
   if (!confirm(`Remove “${event.title}” from the calendar?`)) return;
   const { error } = await sb.from('relationship_events').delete().eq('id', event.id);
@@ -596,6 +697,9 @@ async function deleteEvent(event) {
   toast('Calendar event removed.');
 }
 
+/**
+ * Purpose: Opens or displays the event dialog view and prepares the data it needs.
+ */
 function openEventDialog() {
   $('event-form').reset();
   $('event-date').value = state.selectedDate;
@@ -603,6 +707,10 @@ function openEventDialog() {
   $('event-dialog').showModal();
 }
 
+/**
+ * Purpose: Validates and saves the event data.
+ * @param {*} event - Input used by this function.
+ */
 async function saveEvent(event) {
   event.preventDefault();
   const title = $('event-title').value.trim();
@@ -630,6 +738,9 @@ async function saveEvent(event) {
   toast('Saved to your calendar.');
 }
 
+/**
+ * Purpose: Connects the calendar controls or events to their handlers.
+ */
 function wireCalendar() {
   $('calendar-prev').addEventListener('click', () => {
     state.month = new Date(state.month.getFullYear(), state.month.getMonth() - 1, 1);
@@ -671,6 +782,10 @@ const VOICE_MIMES = {
   'audio/flac': 'flac',
 };
 
+/**
+ * Purpose: Handles the voice file type operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} file - Input used by this function.
+ */
 function voiceFileType(file) {
   const type = (file.type || '').split(';')[0].trim().toLowerCase();
   if (VOICE_MIMES[type]) return { type, ext: VOICE_MIMES[type] };
@@ -684,11 +799,19 @@ function voiceFileType(file) {
   return result ? { type: result[0], ext: result[1] } : null;
 }
 
+/**
+ * Purpose: Handles the get audio duration operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} file - Input used by this function.
+ */
 function getAudioDuration(file) {
   return new Promise((resolve) => {
     const url = URL.createObjectURL(file);
     const audio = new Audio();
     let settled = false;
+    /**
+     * Purpose: Handles the finish operation. Read the steps in the function body to see how the operation is performed.
+     * @param {*} duration - Input used by this function.
+     */
     const finish = (duration) => {
       if (settled) return;
       settled = true;
@@ -702,6 +825,10 @@ function getAudioDuration(file) {
   });
 }
 
+/**
+ * Purpose: Converts voice duration into a format suitable for display or storage.
+ * @param {*} seconds - Input used by this function.
+ */
 function formatVoiceDuration(seconds) {
   const total = Math.max(0, Number(seconds) || 0);
   const minutes = Math.floor(total / 60);
@@ -709,6 +836,9 @@ function formatVoiceDuration(seconds) {
   return `${minutes}:${String(remaining).padStart(2, '0')}`;
 }
 
+/**
+ * Purpose: Loads voices from Supabase or the current application state.
+ */
 async function loadVoices() {
   if (!state.user) return;
   const { data, error } = await sb.from('relationship_voice_records').select('*')
@@ -733,6 +863,9 @@ async function loadVoices() {
   renderVoices();
 }
 
+/**
+ * Purpose: Handles the populate voice years operation. Read the steps in the function body to see how the operation is performed.
+ */
 function populateVoiceYears() {
   const select = $('voice-year');
   const selected = select.value;
@@ -743,6 +876,9 @@ function populateVoiceYears() {
   if (years.includes(Number(selected))) select.value = selected;
 }
 
+/**
+ * Purpose: Handles the filtered voices operation. Read the steps in the function body to see how the operation is performed.
+ */
 function filteredVoices() {
   const query = $('voice-search').value.trim().toLowerCase();
   const year = $('voice-year').value;
@@ -754,6 +890,9 @@ function filteredVoices() {
   );
 }
 
+/**
+ * Purpose: Builds or updates the voices interface using the latest data.
+ */
 function renderVoices() {
   const grid = $('voice-grid');
   if (!grid) return;
@@ -805,6 +944,10 @@ function renderVoices() {
   }
 }
 
+/**
+ * Purpose: Deletes or removes the selected voice record.
+ * @param {*} voice - Input used by this function.
+ */
 async function deleteVoiceRecord(voice) {
   if (!confirm('Delete this recording from your shared voice library?')) return;
   const { error: rowError } = await sb.from('relationship_voice_records').delete().eq('id', voice.id);
@@ -818,6 +961,9 @@ async function deleteVoiceRecord(voice) {
   else toast('Recording removed from your shared library.');
 }
 
+/**
+ * Purpose: Uploads or sends the voice files and handles the result.
+ */
 async function uploadVoiceFiles() {
   const input = $('voice-file');
   const files = [...(input.files || [])];
@@ -884,6 +1030,9 @@ async function uploadVoiceFiles() {
   }
 }
 
+/**
+ * Purpose: Connects the voices controls or events to their handlers.
+ */
 function wireVoices() {
   $('voice-select').addEventListener('click', () => $('voice-file').click());
   $('voice-file').addEventListener('change', () => {
@@ -914,6 +1063,10 @@ async function loadTasks() {
   renderTasks();
 }
 
+/**
+ * Purpose: Handles the task node operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} task - Input used by this function.
+ */
 function taskNode(task) {
   const row = document.createElement('div');
   row.className = `task-row${task.done ? ' done' : ''}`;
@@ -950,6 +1103,9 @@ function taskNode(task) {
   return row;
 }
 
+/**
+ * Purpose: Builds or updates the tasks interface using the latest data.
+ */
 function renderTasks() {
   const activeList = $('bucket-active-list');
   const completedList = $('bucket-completed-list');
@@ -979,6 +1135,10 @@ function renderTasks() {
   else completed.forEach((task) => completedList.append(taskNode(task)));
 }
 
+/**
+ * Purpose: Handles the add task operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} event - Input used by this function.
+ */
 async function addTask(event) {
   event.preventDefault();
   const input = $('bucket-title');
@@ -998,6 +1158,10 @@ async function addTask(event) {
   toast('Added to your shared list.');
 }
 
+/**
+ * Purpose: Changes the task between its available states.
+ * @param {*} task - Input used by this function.
+ */
 async function toggleTask(task) {
   const done = !task.done;
   const { data, error } = await sb.from('relationship_tasks')
@@ -1012,6 +1176,10 @@ async function toggleTask(task) {
   renderTasks();
 }
 
+/**
+ * Purpose: Deletes or removes the selected task.
+ * @param {*} task - Input used by this function.
+ */
 async function deleteTask(task) {
   if (!confirm('Remove "' + task.title + '" from the shared list?')) return;
   const { error } = await sb.from('relationship_tasks').delete().eq('id', task.id);
@@ -1021,6 +1189,9 @@ async function deleteTask(task) {
   toast('Item removed from the shared list.');
 }
 
+/**
+ * Purpose: Connects the tasks controls or events to their handlers.
+ */
 function wireTasks() {
   $('bucket-form')?.addEventListener('submit', addTask);
 }
@@ -1035,6 +1206,9 @@ function populateGalleryYears() {
   if (years.includes(Number(selected))) select.value = selected;
 }
 
+/**
+ * Purpose: Handles the filtered photos operation. Read the steps in the function body to see how the operation is performed.
+ */
 function filteredPhotos() {
   if (!state.selectedAlbumId) return [];
   const query = $('gallery-search').value.trim().toLowerCase();
@@ -1049,6 +1223,9 @@ function filteredPhotos() {
   });
 }
 
+/**
+ * Purpose: Loads gallery photo and video metadata from Supabase.
+ */
 async function loadPhotos() {
   if (!state.user || state.loadingPhotos) return;
   state.loadingPhotos = true;
@@ -1080,6 +1257,9 @@ async function loadPhotos() {
   else showGalleryAlbumOverview();
 }
 
+/**
+ * Purpose: Opens or displays the gallery album overview view and prepares the data it needs.
+ */
 function showGalleryAlbumOverview() {
   state.galleryImageObserver?.disconnect();
   state.galleryImageObserver = null;
@@ -1096,6 +1276,10 @@ function showGalleryAlbumOverview() {
   renderGalleryAlbums();
 }
 
+/**
+ * Purpose: Opens or displays the gallery album view and prepares the data it needs.
+ * @param {*} albumId - Input used by this function.
+ */
 function openGalleryAlbum(albumId) {
   const album = state.albums.find((item) => item.id === albumId);
   if (!album) return showGalleryAlbumOverview();
@@ -1121,12 +1305,18 @@ function openGalleryAlbum(albumId) {
   renderGallery();
 }
 
+/**
+ * Purpose: Changes the gallery upload between its available states.
+ */
 function toggleGalleryUpload(show = true) {
   if (!state.selectedAlbumId) return;
   $('gallery-upload').hidden = !show;
   if (show) $('gallery-date').focus();
 }
 
+/**
+ * Purpose: Builds or updates the gallery albums interface using the latest data.
+ */
 async function renderGalleryAlbums() {
   const container = $('gallery-albums');
   if (!container) return;
@@ -1228,6 +1418,9 @@ async function renderGalleryAlbums() {
   }
 }
 
+/**
+ * Purpose: Builds the gallery view from the media records currently loaded.
+ */
 async function renderGallery() {
   if (!$('gallery-grid')) return;
   state.galleryImageObserver?.disconnect();
@@ -1398,6 +1591,9 @@ async function renderGallery() {
   }
 }
 
+/**
+ * Purpose: Opens or displays the album dialog view and prepares the data it needs.
+ */
 function openAlbumDialog(album = null) {
   state.editingAlbumId = album?.id || null;
   $('gallery-album-dialog-title').textContent = album ? 'Edit photo album' : 'Create a photo album';
@@ -1408,6 +1604,10 @@ function openAlbumDialog(album = null) {
   $('gallery-album-name').focus();
 }
 
+/**
+ * Purpose: Validates and saves the album data.
+ * @param {*} event - Input used by this function.
+ */
 async function saveAlbum(event) {
   event.preventDefault();
   if (!state.user) return;
@@ -1441,6 +1641,9 @@ async function saveAlbum(event) {
   toast(wasEditing ? 'Album updated.' : 'Album created. Add photos whenever you like.');
 }
 
+/**
+ * Purpose: Deletes or removes the selected album.
+ */
 async function deleteAlbum() {
   const album = state.albums.find((item) => item.id === state.editingAlbumId);
   if (!album || album.created_by !== state.user?.id) return;
@@ -1463,6 +1666,11 @@ async function deleteAlbum() {
   toast('Album deleted. Its photos are still in your gallery.');
 }
 
+/**
+ * Purpose: Moves the interface to photo to album.
+ * @param {*} photo - Input used by this function.
+ * @param {*} albumId - Input used by this function.
+ */
 async function movePhotoToAlbum(photo, albumId) {
   const { data, error } = await sb.from('relationship_photos')
     .update({ album_id: albumId || null })
@@ -1479,6 +1687,9 @@ async function movePhotoToAlbum(photo, albumId) {
   toast('Memory moved to another album.');
 }
 
+/**
+ * Purpose: Builds or updates the selected photo queue interface using the latest data.
+ */
 function renderSelectedPhotoQueue() {
   const files = [...($('gallery-file').files || [])];
   const queue = $('gallery-file-queue');
@@ -1513,6 +1724,10 @@ function renderSelectedPhotoQueue() {
   queue.hidden = false;
 }
 
+/**
+ * Purpose: Opens or displays the caption editor view and prepares the data it needs.
+ * @param {*} photo - Input used by this function.
+ */
 function openCaptionEditor(photo) {
   state.editingPhotoId = photo.id;
   $('gallery-caption-input').value = photo.caption || '';
@@ -1520,6 +1735,10 @@ function openCaptionEditor(photo) {
   $('gallery-caption-input').focus();
 }
 
+/**
+ * Purpose: Validates and saves the photo caption data.
+ * @param {*} event - Input used by this function.
+ */
 async function savePhotoCaption(event) {
   event.preventDefault();
   if (!state.editingPhotoId) return;
@@ -1545,6 +1764,10 @@ async function savePhotoCaption(event) {
   toast('Memory caption updated.');
 }
 
+/**
+ * Purpose: Converts gallery duration into a format suitable for display or storage.
+ * @param {*} seconds - Input used by this function.
+ */
 function formatGalleryDuration(seconds) {
   const value = Math.max(0, Math.floor(Number(seconds) || 0));
   const hours = Math.floor(value / 3600);
@@ -1555,6 +1778,10 @@ function formatGalleryDuration(seconds) {
     : minutes + ':' + String(remainder).padStart(2, '0');
 }
 
+/**
+ * Purpose: Opens or displays the gallery media view and prepares the data it needs.
+ * @param {*} media - Input used by this function.
+ */
 async function openGalleryMedia(media) {
   const requestId = ++state.lightboxRequestId;
   const image = $('gallery-lightbox-image');
@@ -1599,6 +1826,10 @@ async function openGalleryMedia(media) {
   ].join(' · ');
 }
 
+/**
+ * Purpose: Deletes or removes the selected gallery media.
+ * @param {*} media - Input used by this function.
+ */
 async function deleteGalleryMedia(media) {
   const isVideo = media.media_type === 'video';
   if (!confirm('Delete this ' + (isVideo ? 'video' : 'photo') + ' from your shared gallery?')) return;
@@ -1620,6 +1851,10 @@ async function deleteGalleryMedia(media) {
   toast(isVideo ? 'Video deleted.' : 'Photo deleted.');
 }
 
+/**
+ * Purpose: Handles the gallery file kind operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} file - Input used by this function.
+ */
 function galleryFileKind(file) {
   const extension = (file.name.split('.').pop() || '').toLowerCase();
   const type = (file.type || '').toLowerCase().split(';')[0].trim();
@@ -1628,6 +1863,10 @@ function galleryFileKind(file) {
   return null;
 }
 
+/**
+ * Purpose: Handles the gallery video mime operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} file - Input used by this function.
+ */
 function galleryVideoMime(file) {
   const type = (file.type || '').toLowerCase().split(';')[0].trim();
   if (['video/mp4', 'video/webm', 'video/quicktime', 'video/x-m4v'].includes(type)) return type;
@@ -1635,6 +1874,13 @@ function galleryVideoMime(file) {
   return ({ mp4: 'video/mp4', mov: 'video/quicktime', m4v: 'video/x-m4v', webm: 'video/webm' })[extension] || 'video/mp4';
 }
 
+/**
+ * Purpose: Uploads or sends the gallery object and handles the result.
+ * @param {*} path - Input used by this function.
+ * @param {*} file - Input used by this function.
+ * @param {*} contentType - Input used by this function.
+ * @param {*} onProgress - Input used by this function.
+ */
 async function uploadGalleryObject(path, file, contentType, onProgress) {
   if (file.size <= 6 * 1024 * 1024) {
     const { error } = await sb.storage.from(BUCKET).upload(path, file, {
@@ -1684,9 +1930,19 @@ async function uploadGalleryObject(path, file, contentType, onProgress) {
   });
 }
 
+/**
+ * Purpose: Handles the wait for video event operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} video - Input used by this function.
+ * @param {*} eventName - Input used by this function.
+ * @param {*} timeoutMs - Input used by this function.
+ */
 async function waitForVideoEvent(video, eventName, timeoutMs) {
   return new Promise((resolve, reject) => {
     let settled = false;
+    /**
+     * Purpose: Handles the finish operation. Read the steps in the function body to see how the operation is performed.
+     * @param {*} error - Input used by this function.
+     */
     const finish = (error) => {
       if (settled) return;
       settled = true;
@@ -1696,7 +1952,13 @@ async function waitForVideoEvent(video, eventName, timeoutMs) {
       if (error) reject(error);
       else resolve();
     };
+    /**
+     * Purpose: Handles the success operation. Read the steps in the function body to see how the operation is performed.
+     */
     const success = () => finish();
+    /**
+     * Purpose: Handles the failure operation. Read the steps in the function body to see how the operation is performed.
+     */
     const failure = () => finish(new Error('Video preview could not be decoded.'));
     const timer = setTimeout(() => finish(new Error('Video preview timed out.')), timeoutMs || 8000);
     video.addEventListener(eventName, success, { once: true });
@@ -1704,6 +1966,10 @@ async function waitForVideoEvent(video, eventName, timeoutMs) {
   });
 }
 
+/**
+ * Purpose: Creates the video thumbnail structure or resource used by the interface.
+ * @param {*} file - Input used by this function.
+ */
 async function createVideoThumbnail(file) {
   const video = document.createElement('video');
   const objectUrl = URL.createObjectURL(file);
@@ -1744,6 +2010,10 @@ async function createVideoThumbnail(file) {
   }
 }
 
+/**
+ * Purpose: Handles the optimize gallery image operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} file - Input used by this function.
+ */
 async function optimizeGalleryImage(file) {
   // Keep animated GIFs intact; canvas conversion would remove their animation.
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return file;
@@ -1776,6 +2046,10 @@ async function optimizeGalleryImage(file) {
   }
 }
 
+/**
+ * Purpose: Creates the gallery thumbnail structure or resource used by the interface.
+ * @param {*} fileOrBlob - Input used by this function.
+ */
 async function createGalleryThumbnail(fileOrBlob) {
   if (typeof createImageBitmap !== 'function') return null;
   let bitmap;
@@ -1799,6 +2073,9 @@ async function createGalleryThumbnail(fileOrBlob) {
   }
 }
 
+/**
+ * Purpose: Uploads gallery media and saves the corresponding metadata.
+ */
 async function uploadPhotos() {
   const input = $('gallery-file');
   const files = [...(input.files || [])];
@@ -1935,6 +2212,9 @@ async function uploadPhotos() {
   }
 }
 
+/**
+ * Purpose: Connects the gallery controls or events to their handlers.
+ */
 function wireGallery() {
   $('gallery-album-create').addEventListener('click', () => openAlbumDialog());
   $('gallery-back-to-albums').addEventListener('click', showGalleryAlbumOverview);
@@ -1984,6 +2264,9 @@ function wireGallery() {
     });
   });
 
+  /**
+   * Purpose: Handles the restart gallery batch operation. Read the steps in the function body to see how the operation is performed.
+   */
   const restartGalleryBatch = () => {
     state.galleryVisibleCount = GALLERY_PAGE_SIZE;
     renderGallery();
@@ -2011,6 +2294,10 @@ function wireGallery() {
   });
 }
 
+/**
+ * Purpose: Converts storage bytes into a format suitable for display or storage.
+ * @param {*} bytes - Input used by this function.
+ */
 function formatStorageBytes(bytes) {
   const value = Math.max(0, Number(bytes) || 0);
   if (value < 1024) return `${Math.round(value)} B`;
@@ -2019,6 +2306,9 @@ function formatStorageBytes(bytes) {
   return `${(value / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
+/**
+ * Purpose: Reads storage usage information for the storage dashboard.
+ */
 async function loadStorageDashboard() {
   if (!state.user || state.loadingStorage) return;
   state.loadingStorage = true;
@@ -2055,6 +2345,13 @@ async function loadStorageDashboard() {
     new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
+/**
+ * Purpose: Displays the storage usage information in the dashboard.
+ * @param {*} rows - Input used by this function.
+ * @param {*} photoCount - Input used by this function.
+ * @param {*} thumbnailCount - Input used by this function.
+ * @param {*} videoCount - Input used by this function.
+ */
 function renderStorageDashboard(rows, photoCount, thumbnailCount, videoCount) {
   const database = rows.find((row) => row.metric_type === 'database') || { bytes: 0 };
   const categories = rows.filter((row) => row.metric_type === 'storage');
@@ -2136,6 +2433,9 @@ function renderStorageDashboard(rows, photoCount, thumbnailCount, videoCount) {
     : 'ALL PHOTO PREVIEWS READY';
 }
 
+/**
+ * Purpose: Handles the optimize existing gallery photos operation. Read the steps in the function body to see how the operation is performed.
+ */
 async function optimizeExistingGalleryPhotos() {
   if (!state.user || state.thumbnailJob) return;
   const [photosResult, thumbnailsResult] = await Promise.all([
@@ -2217,6 +2517,9 @@ async function optimizeExistingGalleryPhotos() {
   toast(wasCancelled ? 'Gallery preview generation paused.' : 'Gallery previews generated.');
 }
 
+/**
+ * Purpose: Connects the storage dashboard controls or events to their handlers.
+ */
 function wireStorageDashboard() {
   $('storage-refresh')?.addEventListener('click', loadStorageDashboard);
   $('storage-optimize-button')?.addEventListener('click', optimizeExistingGalleryPhotos);
@@ -2241,6 +2544,9 @@ async function loadNotes() {
   renderNotes();
 }
 
+/**
+ * Purpose: Displays the shared notes list.
+ */
 function renderNotes() {
   const list = $('notes-list');
   if (!list) return;
@@ -2287,6 +2593,9 @@ function renderNotes() {
   }
 }
 
+/**
+ * Purpose: Opens or displays the note editor view and prepares the data it needs.
+ */
 function openNoteEditor(note = null) {
   state.editingNoteId = note?.id || null;
   $('note-dialog-title').textContent = note ? 'Edit shared note' : 'New shared note';
@@ -2296,6 +2605,10 @@ function openNoteEditor(note = null) {
   $('note-title').focus();
 }
 
+/**
+ * Purpose: Validates and saves the note data.
+ * @param {*} event - Input used by this function.
+ */
 async function saveNote(event) {
   event.preventDefault();
   if (!state.user) return;
@@ -2329,6 +2642,10 @@ async function saveNote(event) {
   toast('Shared note saved.');
 }
 
+/**
+ * Purpose: Deletes or removes the selected note.
+ * @param {*} id - Input used by this function.
+ */
 async function deleteNote(id) {
   const note = state.notes.find((item) => item.id === id);
   if (!note || !confirm(`Delete "${note.title}" from the shared notebook?`)) return;
@@ -2339,6 +2656,9 @@ async function deleteNote(id) {
   toast('Shared note deleted.');
 }
 
+/**
+ * Purpose: Connects the notes controls or events to their handlers.
+ */
 function wireNotes() {
   $('note-add').addEventListener('click', () => openNoteEditor());
   $('note-form').addEventListener('submit', saveNote);
@@ -2379,6 +2699,9 @@ async function loadSavedMessages() {
   renderSavedMessages();
 }
 
+/**
+ * Purpose: Displays saved messages and their pin state.
+ */
 function renderSavedMessages() {
   const list = $('saved-message-list');
   if (!list) return;
@@ -2436,6 +2759,10 @@ function renderSavedMessages() {
   }
 }
 
+/**
+ * Purpose: Changes the saved pin between its available states.
+ * @param {*} saved - Input used by this function.
+ */
 async function toggleSavedPin(saved) {
   const { error } = await sb.from('relationship_saved_messages')
     .update({ pinned: !saved.pinned }).eq('id', saved.id);
@@ -2444,6 +2771,10 @@ async function toggleSavedPin(saved) {
   window.dispatchEvent(new CustomEvent('lovers:saved-changed'));
 }
 
+/**
+ * Purpose: Deletes or removes the selected saved message.
+ * @param {*} saved - Input used by this function.
+ */
 async function removeSavedMessage(saved) {
   const { error } = await sb.from('relationship_saved_messages').delete().eq('id', saved.id);
   if (error) return toast(`Couldn't remove saved message: ${error.message}`);
@@ -2468,6 +2799,12 @@ async function runGlobalSearch(event) {
   $('global-search-count').textContent = 'Searching…';
   const pattern = `%${term}%`;
   const jobs = [];
+  /**
+   * Purpose: Handles the add operation. Read the steps in the function body to see how the operation is performed.
+   * @param {*} type - Input used by this function.
+   * @param {*} table - Input used by this function.
+   * @param {*} query - Input used by this function.
+   */
   const add = (type, table, query) => jobs.push(
     query.then(({ data, error }) => {
       if (error) throw new Error(`${table}: ${error.message}`);
@@ -2526,6 +2863,10 @@ async function runGlobalSearch(event) {
   renderGlobalSearch(term);
 }
 
+/**
+ * Purpose: Builds or updates the global search interface using the latest data.
+ * @param {*} term - Input used by this function.
+ */
 function renderGlobalSearch(term) {
   const list = $('global-search-results');
   list.replaceChildren();
@@ -2546,6 +2887,11 @@ function renderGlobalSearch(term) {
     'date-description': 'CALENDAR DATE',
     profile: 'PERSON',
   };
+  /**
+   * Purpose: Handles the detail for operation. Read the steps in the function body to see how the operation is performed.
+   * @param {*} type - Input used by this function.
+   * @param {*} row - Input used by this function.
+   */
   const detailFor = (type, row) => {
     if (type === 'message') return row.kind === 'text' ? row.body : row.kind === 'image' ? 'Photo message' : row.kind === 'audio' ? 'Voice message' : 'Sticker message';
     if (type === 'photo') return row.caption || 'Saved photo';
@@ -2607,6 +2953,9 @@ function renderGlobalSearch(term) {
   }
 }
 
+/**
+ * Purpose: Connects the search controls or events to their handlers.
+ */
 function wireSearch() {
   $('global-search-form').addEventListener('submit', runGlobalSearch);
   $('global-search-clear').addEventListener('click', () => {
@@ -2689,6 +3038,11 @@ const EXPORT_CATEGORIES = [
   },
 ];
 
+/**
+ * Purpose: Handles the export date boundary operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} value - Input used by this function.
+ * @param {*} endOfDay - Input used by this function.
+ */
 function exportDateBoundary(value, endOfDay) {
   if (!value) return null;
   const localDateTime = value + (endOfDay ? 'T23:59:59.999' : 'T00:00:00');
@@ -2697,6 +3051,11 @@ function exportDateBoundary(value, endOfDay) {
   return parsed.toISOString();
 }
 
+/**
+ * Purpose: Handles the export table rows operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} table - Input used by this function.
+ * @param {*} range - Input used by this function.
+ */
 async function exportTableRows(table, range) {
   const rows = [];
   const pageSize = 500;
@@ -2721,6 +3080,11 @@ async function exportTableRows(table, range) {
   return rows;
 }
 
+/**
+ * Purpose: Sets or marks export status in the application state or database.
+ * @param {*} percent - Input used by this function.
+ * @param {*} message - Input used by this function.
+ */
 function setExportStatus(percent, message) {
   const bar = $('export-progress');
   const status = $('export-status');
@@ -2731,6 +3095,9 @@ function setExportStatus(percent, message) {
   if (status) status.textContent = message;
 }
 
+/**
+ * Purpose: Updates or synchronizes export selection with the latest state.
+ */
 function refreshExportSelection() {
   const choices = [...document.querySelectorAll('input[name="export-category"]')];
   const selected = choices.filter((choice) => choice.checked).length;
@@ -2743,6 +3110,13 @@ function refreshExportSelection() {
   if (count) count.textContent = selected + ' section' + (selected === 1 ? '' : 's') + ' selected';
 }
 
+/**
+ * Purpose: Handles the add export media request operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} list - Input used by this function.
+ * @param {*} seen - Input used by this function.
+ * @param {*} bucket - Input used by this function.
+ * @param {*} rawPath - Input used by this function.
+ */
 function addExportMediaRequest(list, seen, bucket, rawPath) {
   if (typeof rawPath !== 'string' || !rawPath.trim()) return;
   const path = rawPath.trim().replace(/^\/+/, '');
@@ -2753,6 +3127,12 @@ function addExportMediaRequest(list, seen, bucket, rawPath) {
   list.push({ bucket, path });
 }
 
+/**
+ * Purpose: Handles the export saved message details operation. Read the steps in the function body to see how the operation is performed.
+ * @param {*} savedRows - Input used by this function.
+ * @param {*} db - Input used by this function.
+ * @param {*} report - Input used by this function.
+ */
 async function exportSavedMessageDetails(savedRows, db, report) {
   const ids = [...new Set((savedRows || []).map((row) => row.message_id).filter((id) => id !== null && id !== undefined))];
   const details = [];
@@ -2767,6 +3147,10 @@ async function exportSavedMessageDetails(savedRows, db, report) {
   return details;
 }
 
+/**
+ * Purpose: Builds and downloads the selected data export.
+ * @param {*} event - Input used by this function.
+ */
 async function downloadLoversExport(event) {
   event?.preventDefault();
   if (state.exporting || !state.user) return;
@@ -2935,6 +3319,9 @@ async function downloadLoversExport(event) {
   }
 }
 
+/**
+ * Purpose: Connects the data export controls or events to their handlers.
+ */
 function wireDataExport() {
   $('export-form')?.addEventListener('submit', downloadLoversExport);
   $('export-select-all')?.addEventListener('change', (event) => {
