@@ -25,7 +25,6 @@ const requiredFiles = [
   "style.css",
   "features.css",
   "android-layout.css",
-  "native-permissions-entry.js",
   "logo.svg",
   "favicon.svg",
   "manifest.webmanifest",
@@ -43,6 +42,9 @@ async function assertExists(relativePath) {
 }
 
 async function main() {
+  // The helper is a build input, but its unbundled source should not ship in the APK.
+  await assertExists("native-permissions-entry.js");
+
   // Fail early if one of the files required by the website is missing.
   for (const file of requiredFiles) {
     await assertExists(file);
