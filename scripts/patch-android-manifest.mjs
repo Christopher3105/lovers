@@ -116,78 +116,83 @@ const iconXml = `<?xml version="1.0" encoding="utf-8"?>
 `;
 await writeFile(notificationIconPath, iconXml, "utf8");
 
-// Generate the selected overlapping-bubbles icon for every Android launcher build.
+// Generate a safe, compact Lovers icon for both legacy and adaptive Android launchers.
 const mipmapAnyDpi = path.join(androidRoot, "res", "mipmap-anydpi");
 const mipmapV26 = path.join(androidRoot, "res", "mipmap-anydpi-v26");
-const valuesDirectory = path.join(androidRoot, "res", "values");
+
 await Promise.all([
   mkdir(mipmapAnyDpi, { recursive: true }),
   mkdir(mipmapV26, { recursive: true }),
-  mkdir(valuesDirectory, { recursive: true }),
 ]);
 
-// These paths are traced from the approved pink-and-blue chat-bubble icon.
-const pinkBubblePath = "M 752,362 731,342 711,328 709,328 696,320 663,308 659,308 655,306 645,304 631,303 630,302 416,302 407,304 398,304 378,308 353,316 332,326 330,328 328,328 301,347 275,373 256,400 256,402 248,416 242,431 242,434 240,437 240,441 238,444 234,462 234,471 233,472 233,551 234,552 234,559 241,587 254,615 270,639 289,659 305,671 311,678 310,687 308,690 304,704 296,720 284,739 268,759 266,760 264,764 264,771 266,774 270,777 280,777 286,775 291,775 311,770 346,757 357,751 359,751 391,732 414,715 420,709 505,709 506,705 504,699 503,687 502,686 502,676 501,675 501,640 502,639 505,609 507,605 507,600 509,596 509,593 511,590 513,580 519,566 534,539 547,522 566,503 578,493 606,475 631,463 649,457 652,455 661,453 664,451 668,451 688,445 693,445 698,443 703,443 716,440 723,440 724,439 754,438 755,437 791,437 789,435 789,429 785,417 775,395 766,380 Z";
-const blueBubblePath = "M 508,710 510,718 512,721 512,724 524,750 539,771 564,795 579,805 609,819 632,825 638,825 645,827 660,827 661,828 825,828 842,842 862,856 888,871 899,875 901,877 942,891 947,891 960,895 979,897 986,892 987,884 985,880 966,858 955,841 955,839 953,837 943,815 940,803 941,800 945,796 957,789 967,781 991,756 1005,735 1014,716 1017,705 1019,702 1023,687 1023,682 1025,675 1025,664 1026,663 1026,593 1025,592 1025,583 1020,560 1009,532 991,504 975,487 951,468 933,458 903,446 876,440 866,440 865,439 792,439 796,460 796,475 797,476 797,536 796,537 796,548 795,549 794,560 786,587 775,610 760,632 743,651 728,664 705,680 685,690 683,690 681,692 663,699 656,700 653,702 649,702 645,704 635,706 630,706 625,708 616,708 615,709 606,709 605,710 Z";
-const sparklePath = "M 649,519 648,525 644,535 642,537 640,543 630,557 620,566 611,572 598,578 587,581 603,586 613,591 624,599 631,606 642,622 648,638 649,644 650,644 651,638 657,623 668,606 676,598 686,591 698,585 712,581 701,578 690,572 688,572 672,560 659,543 653,530 651,521 Z";
-const backgroundPath = "M 0,0 1254,0 1254,1254 0,1254 Z";
-const vectorPaths = [
-  { color: "#FFFD0A8E", path: pinkBubblePath },
-  { color: "#FF206FFD", path: blueBubblePath },
-  { color: "#FFFD0A8E", path: sparklePath },
-];
+// Draw the blue bubble first, then pink, with a white sparkle at their overlap.
+const blueBubblePath = "M236,204h123c52,0 93,41 93,93v60c0,52 -41,93 -93,93h-32l44,36 -98,-36h-37c-52,0 -93,-41 -93,-93v-60c0,-52 41,-93 93,-93z";
+const pinkBubblePath = "M137,64h149c54,0 96,42 96,96v69c0,54 -42,96 -96,96H184l-82,43 22,-49c-36,-14 -60,-49 -60,-90v-69c0,-54 42,-96 96,-96z";
+const sparklePath = "M256,210c11,34 22,45 56,57 -34,12 -45,23 -56,57 -11,-34 -22,-45 -56,-57 34,-12 45,-23 56,-57z";
 
-const pathElements = vectorPaths
-  .map(({ color, path: pathData }) => `    <path android:fillColor="${color}" android:pathData="${pathData}" />`)
+const pathElements = [
+  { color: "#FF1768FF", path: blueBubblePath },
+  { color: "#FFFF1F8A", path: pinkBubblePath },
+  { color: "#FFFFFFFF", path: sparklePath },
+]
+  .map(({ color, path: pathData }) =>
+    '        <path android:fillColor="' + color + '" android:pathData="' + pathData + '" />'
+  )
   .join("\n");
-
-const launcherVector = `<?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="1254"
-    android:viewportHeight="1254">
-    <path android:fillColor="#FF050206" android:pathData="${backgroundPath}" />
-${pathElements}
-</vector>
-`;
 
 const launcherForeground = `<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="1254"
-    android:viewportHeight="1254">
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <group
+        android:pivotX="256"
+        android:pivotY="256"
+        android:scaleX="0.78"
+        android:scaleY="0.78">
 ${pathElements}
+    </group>
 </vector>
 `;
 
-const adaptiveIcon = `<?xml version="1.0" encoding="utf-8"?>
+const iconBackground = `<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient
+        android:type="linear"
+        android:angle="315"
+        android:startColor="#FF371D3B"
+        android:endColor="#FF1A315D" />
+</shape>
+`;
+
+const legacyLauncherIcon = `<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/lovers_icon_background" />
+    <item android:drawable="@drawable/lovers_launcher_foreground" />
+</layer-list>
+`;
+
+const adaptiveLauncherIcon = `<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/lovers_icon_background" />
+    <background android:drawable="@drawable/lovers_icon_background" />
     <foreground android:drawable="@drawable/lovers_launcher_foreground" />
 </adaptive-icon>
 `;
 
-const iconColors = `<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <color name="lovers_icon_background">#050206</color>
-</resources>
-`;
-
 await Promise.all([
-  writeFile(path.join(mipmapAnyDpi, "ic_launcher.xml"), launcherVector, "utf8"),
-  writeFile(path.join(mipmapAnyDpi, "ic_launcher_round.xml"), launcherVector, "utf8"),
-  writeFile(path.join(mipmapV26, "ic_launcher.xml"), adaptiveIcon, "utf8"),
-  writeFile(path.join(mipmapV26, "ic_launcher_round.xml"), adaptiveIcon, "utf8"),
+  writeFile(path.join(drawableDirectory, "lovers_icon_background.xml"), iconBackground, "utf8"),
   writeFile(path.join(drawableDirectory, "lovers_launcher_foreground.xml"), launcherForeground, "utf8"),
-  writeFile(path.join(valuesDirectory, "lovers_icon_colors.xml"), iconColors, "utf8"),
+  writeFile(path.join(mipmapAnyDpi, "ic_launcher.xml"), legacyLauncherIcon, "utf8"),
+  writeFile(path.join(mipmapAnyDpi, "ic_launcher_round.xml"), legacyLauncherIcon, "utf8"),
+  writeFile(path.join(mipmapV26, "ic_launcher.xml"), adaptiveLauncherIcon, "utf8"),
+  writeFile(path.join(mipmapV26, "ic_launcher_round.xml"), adaptiveLauncherIcon, "utf8"),
 ]);
 
-console.log("Selected Lovers chat-bubble launcher icon generated for legacy and adaptive Android launchers.");console.log("Android permission, keyboard resize and notification defaults configured.");
-for (const permission of permissions) {
-  console.log(" - " + permission);
-}
+console.log("Lovers launcher icon generated with a smaller safe-area mark and plum/blue background.");
+console.log("Android permission, keyboard resize and notification defaults configured.");
+for (const permission of permissions) console.log(" - " + permission);
+console.log(" - launcher icon: @mipmap/ic_launcher (adaptive and legacy)");
 console.log(" - keyboard: adjustResize");
 console.log(" - notification channel: lovers-messages");
 console.log(" - notification icon: @drawable/lovers_notification_icon");
