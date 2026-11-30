@@ -20,6 +20,8 @@ const SIGNED_URL_SECONDS = 6 * 60 * 60;  // photo links stay valid for 6 hours
 const STICKER_PATH = 'stickers/';
 const DEFAULT_QUICK_REACTIONS = ['❤️', '😂', '😮', '🔥', '👍'];
 const MAX_QUICK_REACTIONS = 5;
+const EMOJI_ONLY = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}|‍|️|\s)+$/u;
+const segmenter = 'Segmenter' in Intl ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
 const MAX_VOICE_SECONDS = 120;
 const MAX_SONG_MB = 20;
 const EMOJI_PICKER_URL = 'https://cdn.jsdelivr.net/npm/emoji-picker-element@1/index.js';
@@ -3506,8 +3508,6 @@ function appendLinkified(parent, text) {
   parent.append(text.slice(last));
 }
 
-const EMOJI_ONLY = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}|‍|️|\s)+$/u;
-const segmenter = 'Segmenter' in Intl ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
 /**
  * Purpose: Checks whether emoji only meets the required condition.
  * @param {*} s - Input used by this function.
