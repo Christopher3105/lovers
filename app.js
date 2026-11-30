@@ -159,6 +159,22 @@ wireEvents();
 start();
 
 /**
+ * Request a real Android permission only inside the installed Capacitor app.
+ * On the normal website, the browser continues to manage its own permissions.
+ */
+async function requestAndroidPermission(name) {
+  if (!window.Capacitor?.isNativePlatform?.()) return true;
+
+  try {
+    const { requestDevicePermission } = await import('./native-permissions.js');
+    return await requestDevicePermission(name);
+  } catch (error) {
+    console.warn('Lovers could not request ' + name + ' permission:', error);
+    return false;
+  }
+}
+
+/**
  * Purpose: Starts the application after checking Supabase configuration and the current login session.
  */
 async function start() {
@@ -262,6 +278,13 @@ async function boot(user) {
   subscribe();
   startMessagePolling();
   startHeartbeat();
+
+  // Ask once the signed-in app is visible; Android shows this on Android 13+.
+  requestAndroidPermission('notifications').then((granted) => {
+    if (!granted) {
+      console.info('Lovers notifications are disabled. Enable them in Android app settings.');
+    }
+  });
 
   // A notification can request that the app opens a specific conversation.
   const requestedChat = new URLSearchParams(location.search).get('openChat');
@@ -2810,6 +2833,14 @@ async function startRecording() {
     toast("This browser can't record voice messages.");
     return;
   }
+
+  // Request the native Android permission only when the user taps the mic.
+  const microphoneGranted = await requestAndroidPermission('microphone');
+  if (!microphoneGranted) {
+    toast('Microphone permission is needed to record voice messages. Enable it in Android app settings.');
+    return;
+  }
+
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
