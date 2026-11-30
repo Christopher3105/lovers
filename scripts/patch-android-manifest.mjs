@@ -1,18 +1,14 @@
 /**
- * Add only the Android runtime permissions that Lovers actually uses.
+ * Add only the Android permissions and notification defaults that Lovers uses.
  * Run after "npx cap add android" has generated the native project.
  */
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-const manifestPath = path.resolve(
-  process.cwd(),
-  "android",
-  "app",
-  "src",
-  "main",
-  "AndroidManifest.xml"
-);
+const androidRoot = path.resolve(process.cwd(), "android", "app", "src", "main");
+const manifestPath = path.join(androidRoot, "AndroidManifest.xml");
+const drawableDirectory = path.join(androidRoot, "res", "drawable");
+const notificationIconPath = path.join(drawableDirectory, "lovers_notification_icon.xml");
 
 const permissions = [
   "android.permission.RECORD_AUDIO",
@@ -21,6 +17,8 @@ const permissions = [
 ];
 
 let xml = await readFile(manifestPath, "utf8");
+
+// Declare runtime permissions at the root of the manifest.
 const missing = permissions.filter(
   (permission) => !xml.includes('android:name="' + permission + '"')
 );
@@ -40,11 +38,74 @@ if (missing.length > 0) {
     declarations +
     "\n\n    " +
     xml.slice(applicationTagIndex);
-
-  await writeFile(manifestPath, xml, "utf8");
 }
 
-console.log("Android permissions declared:");
+// Resize the Android WebView when the on-screen keyboard opens.
+const activityMatch = xml.match(/<activity\b[^>]*android:name="[^"]*MainActivity"[^>]*>/s);
+if (!activityMatch) {
+  throw new Error("Could not find the Capacitor MainActivity declaration.");
+}
+
+let activityTag = activityMatch[0];
+if (/android:windowSoftInputMode="/.test(activityTag)) {
+  activityTag = activityTag.replace(
+    /android:windowSoftInputMode="[^"]*"/,
+    'android:windowSoftInputMode="adjustResize"'
+  );
+} else {
+  activityTag = activityTag.replace(/>$/, ' android:windowSoftInputMode="adjustResize">');
+}
+xml = xml.replace(activityMatch[0], activityTag);
+
+// Give Firebase the same channel ID that the app creates in JavaScript.
+const applicationOpen = xml.match(/<application\b[^>]*>/s);
+if (!applicationOpen) {
+  throw new Error("AndroidManifest.xml is missing its <application> opening tag.");
+}
+
+const applicationTag = applicationOpen[0];
+const metadata = [];
+
+if (!xml.includes('android:name="com.google.firebase.messaging.default_notification_channel_id"')) {
+  metadata.push(
+    '        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="lovers-messages" />'
+  );
+}
+
+if (!xml.includes('android:name="com.google.firebase.messaging.default_notification_icon"')) {
+  metadata.push(
+    '        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/lovers_notification_icon" />'
+  );
+}
+
+if (metadata.length > 0) {
+  xml = xml.replace(
+    applicationTag,
+    applicationTag + "\n" + metadata.join("\n")
+  );
+}
+
+await writeFile(manifestPath, xml, "utf8");
+
+// Android status-bar notification glyphs should be a simple white vector on transparent.
+await mkdir(drawableDirectory, { recursive: true });
+const iconXml = `<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M4,4h16c1.1,0 2,0.9 2,2v10c0,1.1 -0.9,2 -2,2h-7l-5,4v-4H4c-1.1,0 -2,-0.9 -2,-2V6c0,-1.1 0.9,-2 2,-2z" />
+</vector>
+`;
+await writeFile(notificationIconPath, iconXml, "utf8");
+
+console.log("Android permission, keyboard resize and notification defaults configured.");
 for (const permission of permissions) {
   console.log(" - " + permission);
 }
+console.log(" - keyboard: adjustResize");
+console.log(" - notification channel: lovers-messages");
+console.log(" - notification icon: @drawable/lovers_notification_icon");
