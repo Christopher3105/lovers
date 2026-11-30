@@ -5,14 +5,13 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#09070d",
-  "theme_color": "#160813",
-  "prefer_related_applications": false,
+  "background_color": "#100912",
+  "theme_color": "#100912",
   "icons": [
     {
-      "src": "icons/icon-192.jpg",
+      "src": "icons/icon-192.svg",
       "sizes": "192x192",
-      "type": "image/jpeg",
+      "type": "image/svg+xml",
       "purpose": "any"
     },
     {
