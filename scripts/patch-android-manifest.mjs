@@ -86,7 +86,7 @@ if (metadata.length > 0) {
 }
 
 // Point Android launchers to Lovers' own app icon rather than Capacitor's default.
-const currentApplication = xml.match(/<application\\b[^>]*>/s)?.[0];
+const currentApplication = xml.match(/<application\b[^>]*>/s)?.[0];
 if (!currentApplication) {
   throw new Error("AndroidManifest.xml is missing its <application> opening tag.");
 }
