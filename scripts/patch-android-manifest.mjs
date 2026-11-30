@@ -139,7 +139,7 @@ const vectorPaths = [
 
 const pathElements = vectorPaths
   .map(({ color, path: pathData }) => `    <path android:fillColor="${color}" android:pathData="${pathData}" />`)
-  .join("\\n");
+  .join("\n");
 
 const launcherVector = `<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
