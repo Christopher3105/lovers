@@ -375,3 +375,13 @@ input::placeholder, textarea::placeholder { color: #827796; opacity: 1; }
 }
 #space-storage .storage-stop-button { color: var(--pink-hi); }
 #space-storage .storage-privacy-note span { color: var(--blue-hi); }
+
+
+/* Wordmark optical correction: give the final “s” enough breathing room. */
+.brand-wordmark,
+.login-brand,
+.side-title,
+.chat-empty-wordmark {
+  letter-spacing: -.035em;
+  padding-right: .045em;
+}
