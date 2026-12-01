@@ -35,6 +35,23 @@ function loadFaceStickerSheet() {
   }
   return faceStickerSheetPromise;
 }
+
+// Her nine-sticker hijab pack is a shared built-in sheet for both users.
+let wifeStickerSheetPromise = null;
+function loadWifeStickerSheet() {
+  if (!wifeStickerSheetPromise) {
+    wifeStickerSheetPromise = new Promise((resolve, reject) => {
+      const sheet = new Image();
+      sheet.onload = () => resolve(sheet);
+      sheet.onerror = () => {
+        wifeStickerSheetPromise = null;
+        reject(new Error('The wife sticker sheet could not be loaded.'));
+      };
+      sheet.src = `${STICKER_PATH}wife-face-sheet.avif?v=20261202`;
+    });
+  }
+  return wifeStickerSheetPromise;
+}
 // Shared emoji helpers are still used for large emoji messages and sticker validation.
 const EMOJI_ONLY = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}|‍|️|\s)+$/u;
 const segmenter = 'Segmenter' in Intl ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
@@ -2530,6 +2547,34 @@ function setStickerImg(img, body) {
         0,
         cellSize,
         cellSize,
+      );
+      img.src = canvas.toDataURL('image/png');
+    }).catch(() => { img.src = stickerSrc('heart.svg'); });
+    return;
+  }
+
+  // Her nine hijab stickers are cropped from their own high-resolution sheet.
+  const wifeMatch = /^wife-face-0([1-9])\.png$/i.exec(body || '');
+  if (wifeMatch) {
+    const index = Number(wifeMatch[1]) - 1;
+    loadWifeStickerSheet().then((sheet) => {
+      const sourceCell = sheet.naturalWidth / 3;
+      const canvasSize = Math.round(sourceCell);
+      const canvas = document.createElement('canvas');
+      canvas.width = canvasSize;
+      canvas.height = canvasSize;
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Canvas is unavailable.');
+      context.drawImage(
+        sheet,
+        (index % 3) * sourceCell,
+        Math.floor(index / 3) * sourceCell,
+        sourceCell,
+        sourceCell,
+        0,
+        0,
+        canvasSize,
+        canvasSize,
       );
       img.src = canvas.toDataURL('image/png');
     }).catch(() => { img.src = stickerSrc('heart.svg'); });
