@@ -457,6 +457,8 @@ async function boot(user) {
       'This account has no profile yet. Run database.sql in Supabase and log in again.');
     return;
   }
+  // Keep the login screen light; load private-space code after a valid sign-in.
+  import('./features.js').catch((error) => console.error('Private-space module failed to load:', error));
   state.me = me;
   state.reactionEmojis = cleanReactionEmojiList(me.reaction_emojis);
   buildQuickReacts();
