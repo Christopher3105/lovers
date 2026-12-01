@@ -2607,7 +2607,7 @@ function renderStickerTray() {
     }
   }
 
-  const faceStickers = STICKERS.filter((name) => /^my-face-0[1-9]\.webp$/i.test(name));
+  const faceStickers = STICKERS.filter((name) => /^my-face-0[1-9]\.png$/i.test(name));
   if (faceStickers.length) {
     items.push(label('My face'));
     for (const name of faceStickers) {
