@@ -498,11 +498,16 @@ async function boot(user) {
   state.me = me;
 
   // Contacts improve the sidebar, but they must not block the whole application.
+  const contactsTask = loadContacts();
   try {
-    await withTimeout(loadContacts(), 10000, 'Loading your contacts');
+    await withTimeout(contactsTask, 10000, 'Loading your contacts');
   } catch (contactError) {
     console.warn('Lovers contacts are taking too long:', contactError);
-    toast('Your chats are still opening. Contacts may appear after a refresh.');
+    toast('Your chats are still opening. Contacts will appear when the request finishes.');
+    // If the request succeeds late, refresh the sidebar without another page reload.
+    contactsTask.then(() => {
+      if (state.me?.id === user.id) renderContacts();
+    }).catch((error) => console.warn('Lovers could not load contacts:', error));
   }
 
   // Open the app as soon as the essential profile is ready.
