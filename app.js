@@ -18,6 +18,23 @@ const PAGE_SIZE = 40;                    // messages loaded at a time
 const GROUP_GAP_MS = 5 * 60 * 1000;      // messages closer than this are grouped
 const SIGNED_URL_SECONDS = 6 * 60 * 60;  // photo links stay valid for 6 hours
 const STICKER_PATH = 'stickers/';
+
+// Load the personalized face pack once. Every sticker message reuses this sprite.
+let faceStickerSheetPromise = null;
+function loadFaceStickerSheet() {
+  if (!faceStickerSheetPromise) {
+    faceStickerSheetPromise = new Promise((resolve, reject) => {
+      const sheet = new Image();
+      sheet.onload = () => resolve(sheet);
+      sheet.onerror = () => {
+        faceStickerSheetPromise = null;
+        reject(new Error('The face sticker sheet could not be loaded.'));
+      };
+      sheet.src = `${STICKER_PATH}my-face-sheet.png?v=20261201`;
+    });
+  }
+  return faceStickerSheetPromise;
+}
 // Shared emoji helpers are still used for large emoji messages and sticker validation.
 const EMOJI_ONLY = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}|‍|️|\s)+$/u;
 const segmenter = 'Segmenter' in Intl ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
@@ -2492,6 +2509,33 @@ function stickerSrc(name) {
  * @param {*} body - Input used by this function.
  */
 function setStickerImg(img, body) {
+  // The nine "My face" stickers are cells in one transparent sprite sheet.
+  const faceMatch = /^my-face-0([1-9])\.png$/i.exec(body || '');
+  if (faceMatch) {
+    const index = Number(faceMatch[1]) - 1;
+    loadFaceStickerSheet().then((sheet) => {
+      const cellSize = 120;
+      const canvas = document.createElement('canvas');
+      canvas.width = cellSize;
+      canvas.height = cellSize;
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Canvas is unavailable.');
+      context.drawImage(
+        sheet,
+        (index % 3) * cellSize,
+        Math.floor(index / 3) * cellSize,
+        cellSize,
+        cellSize,
+        0,
+        0,
+        cellSize,
+        cellSize,
+      );
+      img.src = canvas.toDataURL('image/png');
+    }).catch(() => { img.src = stickerSrc('heart.svg'); });
+    return;
+  }
+
   if (!body?.startsWith('up:')) { img.src = stickerSrc(body); return; }
   const path = body.slice(3);
   const known = cachedUrl(PROFILE_BUCKET, path);
@@ -2499,7 +2543,6 @@ function setStickerImg(img, body) {
   mediaUrl(PROFILE_BUCKET, path).then((url) => { img.src = url; })
     .catch(() => { img.src = stickerSrc('heart.svg'); });
 }
-
 /**
  * Purpose: Creates the sticker tray structure or resource used by the interface.
  */
@@ -2564,8 +2607,17 @@ function renderStickerTray() {
     }
   }
 
+  const faceStickers = STICKERS.filter((name) => /^my-face-0[1-9]\.png$/i.test(name));
+  if (faceStickers.length) {
+    items.push(label('My face'));
+    for (const name of faceStickers) {
+      items.push(tile(name, () => { closeTrays(); send({ kind: 'sticker', body: name }); },
+        `Send sticker ${name.replace(/\.\w+$/, '').replace(/-/g, ' ')}`));
+    }
+  }
+
   items.push(label('Built-in'));
-  for (const name of STICKERS) {
+  for (const name of STICKERS.filter((item) => !faceStickers.includes(item))) {
     items.push(tile(name, () => { closeTrays(); send({ kind: 'sticker', body: name }); },
       `Send sticker ${name.replace(/\.\w+$/, '').replace(/-/g, ' ')}`));
   }
