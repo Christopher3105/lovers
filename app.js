@@ -554,7 +554,7 @@ function teardown() {
   clearInterval(state.messagePoll);
   Object.assign(state, {
     me: null, activeId: null, room: null, inbox: null, heartbeat: null, messagePoll: null,
-    pollingMessages: false, seenIncoming: new Set(), seenOutgoing: new Set(),
+    pollingMessages: false, syncingMissed: false, seenIncoming: new Set(), seenOutgoing: new Set(),
     lastOutgoingMessageId: 0, replyTo: null, menuMsg: null,
     contacts: new Map(), convos: new Map(), unread: new Map(), previews: new Map(),
     online: new Set(), typing: new Map(), reactions: new Map(), quoteCache: new Map(),
