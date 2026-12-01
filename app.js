@@ -8,33 +8,7 @@
 // =====================================================================
 //  1-to-1 chat (Supabase + plain JS). App name and wordmark text: config.js and index.html.
 // =====================================================================
-// Load Supabase from a primary CDN with a bounded fallback to a second host.
-async function importSupabaseModule(url, timeoutMs = 7000) {
-  let timer;
-  try {
-    return await Promise.race([
-      import(url),
-      new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error('Timed out loading Supabase from ' + url)), timeoutMs);
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-let createClient;
-try {
-  ({ createClient } = await importSupabaseModule('https://esm.sh/@supabase/supabase-js@2?bundle'));
-} catch (primaryError) {
-  console.warn('Lovers Supabase primary CDN failed; trying the backup host:', primaryError);
-  try {
-    ({ createClient } = await importSupabaseModule('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'));
-  } catch (fallbackError) {
-    console.error('Lovers could not load the Supabase client from either CDN:', fallbackError);
-    throw new Error('The Supabase library could not be downloaded. Check your connection and reload Lovers.', { cause: fallbackError });
-  }
-}
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import {
   SUPABASE_URL, SUPABASE_KEY, APP_NAME, APP_TAGLINE,
   IMAGE_BUCKET, PROFILE_BUCKET,
@@ -74,7 +48,11 @@ const EMOJI_PICKER_URL = 'https://cdn.jsdelivr.net/npm/emoji-picker-element@1/in
 const isConfigured = !SUPABASE_URL.includes('YOUR-PROJECT') && !SUPABASE_KEY.startsWith('YOUR-');
 const sb = isConfigured ? createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 // Share the existing authenticated client with the private-space module.
-if (sb) window.__loversSupabase = sb;
+if (sb) {
+  window.__loversSupabase = sb;
+  // Notify the private-space module; the app owns the single shared auth client.
+  window.dispatchEvent(new Event('lovers:supabase-ready'));
+}
 
 /**
  * Register the service worker used by the installed Android app.
