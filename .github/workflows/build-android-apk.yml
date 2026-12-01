@@ -73,6 +73,8 @@ jobs:
           node --check scripts/patch-android-manifest.mjs
 
       - name: Prepare the local website bundle
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: npm run build:web
 
       - name: Create the Android project
