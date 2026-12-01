@@ -35,16 +35,16 @@ export const PROFILE_BUCKET = 'profile-media';  // profile pictures + profile so
 // Sticker files inside the /stickers folder.
 // Add your own PNG / GIF / WEBP / SVG there and list the file name here.
 export const STICKERS = [
-  // Personalized cartoon expressions, cropped from stickers/my-face-sheet.png.
-  'my-face-01.png',
-  'my-face-02.png',
-  'my-face-03.png',
-  'my-face-04.png',
-  'my-face-05.png',
-  'my-face-06.png',
-  'my-face-07.png',
-  'my-face-08.png',
-  'my-face-09.png',
+  // Nine separate transparent 256x256 WebP stickers, shared by both chat accounts.
+  'my-face-01.webp',
+  'my-face-02.webp',
+  'my-face-03.webp',
+  'my-face-04.webp',
+  'my-face-05.webp',
+  'my-face-06.webp',
+  'my-face-07.webp',
+  'my-face-08.webp',
+  'my-face-09.webp',
   'heart.svg',
   'fire.svg',
   'lol.svg',
