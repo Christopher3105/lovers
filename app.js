@@ -155,6 +155,7 @@ const state = {
   profileViewId: null,      // whose profile is open
   pending: { avatar: null, song: null },   // profile changes waiting for "Save changes"
   customStickers: [],       // stickers you two added (newest first)
+  selectedStickerCategory: 'husband', // selected collection in the sticker tray
   stickerEdit: false,       // showing the "remove" buttons in the sticker tray
 };
 
@@ -2561,6 +2562,7 @@ function renderStickerTray() {
     { id: 'husband', label: 'The husband' },
     { id: 'wife', label: 'The wife' },
     { id: 'us', label: 'Us' },
+    { id: 'other', label: 'Other' },
   ];
 
   if (!collections.some((item) => item.id === state.selectedStickerCategory)) {
