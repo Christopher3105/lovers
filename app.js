@@ -2597,85 +2597,95 @@ function buildStickerTray() { renderStickerTray(); }
  * Purpose: Builds or updates the sticker tray interface using the latest data.
  */
 function renderStickerTray() {
-  /**
-   * Purpose: Handles the label operation. Read the steps in the function body to see how the operation is performed.
-   * @param {*} text - Input used by this function.
-   */
-  const label = (text) => {
-    const l = document.createElement('p');
-    l.className = 'tray-label';
-    l.textContent = text;
-    return l;
-  };
-  /**
-   * Purpose: Handles the tile operation. Read the steps in the function body to see how the operation is performed.
-   * @param {*} body - Input used by this function.
-   * @param {*} onClick - Input used by this function.
-   * @param {*} ariaLabel - Input used by this function.
-   */
-  const tile = (body, onClick, ariaLabel) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.setAttribute('aria-label', ariaLabel);
-    const img = new Image();
-    img.alt = '';
-    img.loading = 'lazy';
-    img.draggable = false;
-    setStickerImg(img, body);
-    b.append(img);
-    b.addEventListener('click', onClick);
-    return b;
-  };
-  const items = [label('Added by you two')];
+  const collections = [
+    { id: 'husband', label: 'The husband' },
+    { id: 'wife', label: 'The wife' },
+    { id: 'us', label: 'Us' },
+  ];
 
+  if (!collections.some((item) => item.id === state.selectedStickerCategory)) {
+    state.selectedStickerCategory = 'husband';
+  }
+
+  const selected = collections.find((item) => item.id === state.selectedStickerCategory);
+  const stickers = state.customStickers.filter((item) =>
+    (item.category || 'husband') === selected.id
+  );
+
+  const tabs = collections.map((item) => {
+    const count = state.customStickers.filter((sticker) =>
+      (sticker.category || 'husband') === item.id
+    ).length;
+    const tab = document.createElement('button');
+    tab.type = 'button';
+    tab.className = 'sticker-tab' + (item.id === selected.id ? ' active' : '');
+    tab.textContent = item.label + (count ? ' · ' + count : '');
+    tab.setAttribute('aria-pressed', String(item.id === selected.id));
+    tab.addEventListener('click', () => {
+      state.selectedStickerCategory = item.id;
+      state.stickerEdit = false;
+      renderStickerTray();
+    });
+    return tab;
+  });
+  el.stickerCollections.replaceChildren(...tabs);
+
+  const items = [];
   const add = document.createElement('button');
   add.type = 'button';
   add.className = 'sticker-add';
-  add.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>Add</span>';
-  add.setAttribute('aria-label', 'Add a sticker from your photos');
+  add.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>Add sticker</span>';
+  add.setAttribute('aria-label', 'Add a sticker to ' + selected.label);
   add.addEventListener('click', () => el.stickerInput.click());
   items.push(add);
 
-  for (const st of state.customStickers) {
-    const mine = st.owner_id === state.me?.id;
+  if (!stickers.length) {
+    const empty = document.createElement('p');
+    empty.className = 'sticker-empty';
+    empty.textContent = 'No stickers here yet. Add one to ' + selected.label + '.';
+    items.push(empty);
+  }
+
+  for (const sticker of stickers) {
+    const mine = sticker.owner_id === state.me?.id;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.setAttribute('aria-label', mine ? 'Send a sticker you added' : 'Send a sticker they added');
+    const img = new Image();
+    img.alt = '';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.draggable = false;
+    setStickerImg(img, 'up:' + sticker.path);
+    button.append(img);
+
     if (state.stickerEdit && mine) {
-      const b = tile(`up:${st.path}`, () => removeSticker(st), 'Remove this sticker');
-      b.classList.add('removable');
-      const x = document.createElement('span');
-      x.className = 'remove-x';
-      x.textContent = '×';
-      b.append(x);
-      items.push(b);
+      button.classList.add('removable');
+      const removeMark = document.createElement('span');
+      removeMark.className = 'remove-x';
+      removeMark.textContent = '×';
+      button.append(removeMark);
+      button.addEventListener('click', () => removeSticker(sticker));
     } else {
-      items.push(tile(`up:${st.path}`, () => { closeTrays(); send({ kind: 'sticker', body: `up:${st.path}` }); },
-        mine ? 'Send a sticker you added' : 'Send a sticker they added'));
+      button.addEventListener('click', () => {
+        closeTrays();
+        send({ kind: 'sticker', body: 'up:' + sticker.path });
+      });
     }
+    items.push(button);
   }
 
-  const faceStickers = STICKERS.filter((name) => /^my-face-0[1-9]\.png$/i.test(name));
-  if (faceStickers.length) {
-    items.push(label('My face'));
-    for (const name of faceStickers) {
-      items.push(tile(name, () => { closeTrays(); send({ kind: 'sticker', body: name }); },
-        `Send sticker ${name.replace(/\.\w+$/, '').replace(/-/g, ' ')}`));
-    }
-  }
-
-  items.push(label('Built-in'));
-  for (const name of STICKERS.filter((item) => !faceStickers.includes(item))) {
-    items.push(tile(name, () => { closeTrays(); send({ kind: 'sticker', body: name }); },
-      `Send sticker ${name.replace(/\.\w+$/, '').replace(/-/g, ' ')}`));
-  }
   el.stickerGrid.replaceChildren(...items);
-  el.stickerManage.hidden = !state.customStickers.some((st) => st.owner_id === state.me?.id);
+  el.stickerManage.hidden = !stickers.some((sticker) => sticker.owner_id === state.me?.id);
   el.stickerManage.textContent = state.stickerEdit ? 'Done' : 'Edit';
 }
-
 /**
  * Purpose: Loads custom stickers from Supabase or the current application state.
  */
 async function loadCustomStickers() {
-  const { data, error } = await sb.from('custom_stickers').select('*').order('id', { ascending: false }).limit(300);
+  const { data, error } = await sb.from('custom_stickers')
+    .select('id,owner_id,path,category,created_at')
+    .order('id', { ascending: false }).limit(300);
   if (error) return;   // table missing? run database.sql again
   state.customStickers = data;
   renderStickerTray();
@@ -2718,7 +2728,9 @@ async function addSticker(source) {
     const path = `${state.me.id}/sticker-${crypto.randomUUID()}.${ext}`;
     await uploadProfileFile(path, blob, type);
     urlCache.set(`${PROFILE_BUCKET}:${path}`, { url: URL.createObjectURL(blob), expires: Infinity });
-    const { data, error } = await sb.from('custom_stickers').insert({ owner_id: state.me.id, path }).select().single();
+    const { data, error } = await sb.from('custom_stickers')
+      .insert({ owner_id: state.me.id, path, category: state.selectedStickerCategory })
+      .select('id,owner_id,path,category,created_at').single();
     if (error) throw error;
     state.customStickers.unshift(data);
     renderStickerTray();
@@ -2743,14 +2755,26 @@ async function addStickerFiles(files) {
  * @param {*} st - Input used by this function.
  */
 async function removeSticker(st) {
-  const { error } = await sb.from('custom_stickers').delete().eq('id', st.id).eq('owner_id', state.me.id);
-  if (error) { toast(`Couldn't remove it: ${error.message}`); return; }
-  state.customStickers = state.customStickers.filter((x) => x.id !== st.id);
-  if (!state.customStickers.some((x) => x.owner_id === state.me.id)) state.stickerEdit = false;
-  renderStickerTray();
-  toast('Removed from the tray. Messages that used it still show it.');
-}
+  const { error } = await sb.from('custom_stickers')
+    .delete().eq('id', st.id).eq('owner_id', state.me.id);
+  if (error) {
+    toast(`Couldn't remove it: ${error.message}`);
+    return;
+  }
 
+  state.customStickers = state.customStickers.filter((item) => item.id !== st.id);
+  const { error: storageError } = await sb.storage.from(PROFILE_BUCKET).remove([st.path]);
+  const stillOwnsInCollection = state.customStickers.some((item) =>
+    item.owner_id === state.me.id &&
+    (item.category || 'husband') === state.selectedStickerCategory
+  );
+  if (!stillOwnsInCollection) state.stickerEdit = false;
+
+  renderStickerTray();
+  toast(storageError
+    ? 'Removed from your sticker tray, but its stored image could not be cleaned up.'
+    : 'Sticker removed from the tray and private storage.');
+}
 // "Add to stickers" on a photo in the chat
 /**
  * Purpose: Validates and saves the as sticker data.
