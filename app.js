@@ -1250,6 +1250,21 @@ function paintReacts(node, m, pop) {
     });
     buttons.push(more);
   }
+
+  // Always show a dedicated + button so users can add any emoji,
+  // even when a message has no reactions yet.
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.className = 'react-pill reacts-add';
+  add.textContent = '+';
+  add.setAttribute('aria-label', 'Add an emoji reaction');
+  add.title = 'Add reaction';
+  add.addEventListener('click', (event) => {
+    event.stopPropagation();
+    openReactionPicker(m);
+  });
+  buttons.push(add);
+
   box.replaceChildren(...buttons);
 }
 
