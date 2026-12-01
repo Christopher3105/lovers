@@ -2999,4 +2999,10 @@ body::after { content: ""; position: fixed; z-index: 9999; inset: 0; pointer-eve
   .home-stats-card { grid-template-columns: 1fr; }
   .home-stats-card > .space-eyebrow, .home-stats-card > h2, .home-stats-card .home-stats-grid, .home-stats-card .home-stats-note { grid-column: 1; grid-row: auto; }
 }
+/* Keep the shared counter compact beside the full calendar. */
+.home-dashboard-grid { align-items: start; }
+.home-dashboard-grid > .anniversary-card { align-self: start; }
+.home-storage-dashboard .storage-welcome { min-height: 0; padding: 0 0 14px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.home-storage-dashboard .storage-welcome h2 { max-width: none; margin: 3px 0 5px; font-size: clamp(21px, 2.4vw, 29px); }
+.home-storage-dashboard .storage-welcome p:not(.storage-eyebrow) { max-width: 62ch; margin: 0; font-size: 12px; }
 
