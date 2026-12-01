@@ -24,6 +24,7 @@ const requiredFiles = [
   "config.js",
   "style.css",
   "features.css",
+  "design-system.css",
   "android-layout.css",
   "logo.svg",
   "favicon.svg",
