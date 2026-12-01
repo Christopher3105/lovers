@@ -20,11 +20,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap">
-  <link rel="stylesheet" href="style.css?v=20261201-startup-recovery1">
+  <link rel="stylesheet" href="style.css?v=20261201-loader-recovery2">
   <link rel="stylesheet" href="features.css?v=20261201-layout-fill1">
   <link rel="stylesheet" href="theme.css?v=20261201-reference-redesign1">
-  <script type="module" src="app.js?v=20261201-startup-recovery1"></script>
-  <script type="module" src="features.js?v=20261201-storage-fix1"></script>
+  <script type="module" src="app.js?v=20261201-loader-recovery2" onerror="window.__loversShowBootError?.('The main app script could not load. Check your connection and reload Lovers.');"></script>
+  <script type="module" src="features.js?v=20261201-loader-recovery2" onerror="console.error('Lovers private-space features failed to load; chat can still work.');"></script>
 </head>
 <body>
 
@@ -44,11 +44,19 @@
       window.__loversBootReady = true;
       clearTimeout(window.__loversBootTimer);
     };
-    window.__loversBootTimer = setTimeout(function () {
+    window.__loversShowBootError = function (message) {
       if (window.__loversBootReady) return;
+      window.__loversBootReady = true;
+      clearTimeout(window.__loversBootTimer);
       document.getElementById('boot-brand')?.setAttribute('hidden', '');
       const fallback = document.getElementById('boot-fallback');
+      const description = fallback?.querySelector('p');
+      if (description && message) description.textContent = message;
       if (fallback) fallback.hidden = false;
+    };
+    window.__loversBootTimer = setTimeout(function () {
+      if (window.__loversBootReady) return;
+      window.__loversShowBootError('Lovers is taking too long to load its scripts or connect to Supabase. Check your connection, then reload.');
     }, 15000);
     document.getElementById('boot-reload')?.addEventListener('click', function () {
       window.location.reload();
