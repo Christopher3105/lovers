@@ -15,6 +15,23 @@ import {
 } from './config.js';
 
 const PAGE_SIZE = 40;                    // messages loaded at a time
+
+/**
+ * Bound startup requests so a slow service cannot keep the full-screen loader open forever.
+ * The underlying request may still finish later; callers should update UI only for the active user.
+ */
+function withTimeout(task, milliseconds, label) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(label + ' timed out. Check your connection and try again.'));
+    }, milliseconds);
+
+    Promise.resolve(task).then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      (error) => { clearTimeout(timer); reject(error); },
+    );
+  });
+}
 const GROUP_GAP_MS = 5 * 60 * 1000;      // messages closer than this are grouped
 const SIGNED_URL_SECONDS = 6 * 60 * 60;  // photo links stay valid for 6 hours
 // New stickers live in private Supabase Storage. Keep one tiny inline fallback for legacy messages.
@@ -368,7 +385,7 @@ async function start() {
       if (event === 'SIGNED_OUT') { teardown(); showLogin(); }
     });
 
-    const { data, error } = await sb.auth.getSession();
+    const { data, error } = await withTimeout(sb.auth.getSession(), 12000, 'Checking your sign-in session');
     if (error) throw error;
 
     if (data.session) {
@@ -389,6 +406,7 @@ async function start() {
  */
 function showLogin(message = '') {
   el.boot.hidden = true;
+  window.__loversMarkBootReady?.();
   el.app.hidden = true;
   el.login.hidden = false;
   el.loginError.textContent = message;
@@ -452,20 +470,46 @@ async function login(e) {
  * @param {*} user - Input used by this function.
  */
 async function boot(user) {
-  const { data: me, error } = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
-  if (error || !me) {
-    await sb.auth.signOut();
-    showLogin(error ? `Can't load your profile: ${error.message}` :
-      'This account has no profile yet. Run database.sql in Supabase and log in again.');
+  // The profile is required to identify this account.
+  let profileResult;
+  try {
+    profileResult = await withTimeout(
+      sb.from('profiles').select('*').eq('id', user.id).maybeSingle(),
+      12000,
+      'Loading your profile',
+    );
+  } catch (error) {
+    showLogin(error.message || 'Your profile could not be loaded. Refresh and try again.');
     return;
   }
-  state.me = me;
-  await loadContacts();
-  await Promise.all([loadUnread(), loadPreviews(), loadCustomStickers()]);
 
+  const { data: me, error } = profileResult;
+  if (error || !me) {
+    showLogin(error
+      ? `Can't load your profile: ${error.message}`
+      : 'This account has no profile yet. Please check the Supabase profiles table.');
+    // Do not make the screen wait for sign-out to complete.
+    sb.auth.signOut().catch((signOutError) => {
+      console.warn('Lovers could not clear the invalid session:', signOutError);
+    });
+    return;
+  }
+
+  state.me = me;
+
+  // Contacts improve the sidebar, but they must not block the whole application.
+  try {
+    await withTimeout(loadContacts(), 10000, 'Loading your contacts');
+  } catch (contactError) {
+    console.warn('Lovers contacts are taking too long:', contactError);
+    toast('Your chats are still opening. Contacts may appear after a refresh.');
+  }
+
+  // Open the app as soon as the essential profile is ready.
   el.boot.hidden = true;
   el.login.hidden = true;
   el.app.hidden = false;
+  window.__loversMarkBootReady?.();
   renderMe();
   renderContacts();
   updateTitle();
@@ -473,12 +517,17 @@ async function boot(user) {
   startMessagePolling();
   startHeartbeat();
 
+  // Unread counts, previews and sticker collections load in the background.
+  Promise.allSettled([loadUnread(), loadPreviews(), loadCustomStickers()])
+    .then(() => {
+      if (state.me?.id === user.id) renderContacts();
+    });
+
   // Refresh native push registration only when this account previously enabled it.
   if (window.Capacitor?.isNativePlatform?.() && store.get('chat:notify') === 'on') {
     registerNativePushNotifications(false);
   }
 
-  // A notification can request that the app opens a specific conversation.
   const queryChat = new URLSearchParams(location.search).get('openChat');
   const pushedChat = store.get('chat:open-after-push');
   const requestedChat = state.contacts.has(queryChat)
