@@ -1201,6 +1201,25 @@ async function toggleReaction(m, emoji) {
  * @param {*} m - Input used by this function.
  * @param {*} pop - Input used by this function.
  */
+function getRecentReactionEmojis() {
+  const fallback = ['❤️', '😂', '😮', '🔥', '👍'];
+  if (!state.me?.id) return fallback;
+  try {
+    const saved = JSON.parse(store.get('lovers-recent-reactions-' + state.me.id) || '[]');
+    const clean = Array.isArray(saved) ? saved.filter((e) => typeof e === 'string' && e) : [];
+    return [...new Set([...clean, ...fallback])].slice(0, 5);
+  } catch {
+    return fallback;
+  }
+}
+
+function rememberReactionEmoji(emoji) {
+  if (!emoji || !state.me?.id) return;
+  const current = getRecentReactionEmojis();
+  const recent = [emoji, ...current.filter((e) => e !== emoji)].slice(0, 5);
+  store.set('lovers-recent-reactions-' + state.me.id, JSON.stringify(recent));
+}
+
 function paintReacts(node, m, pop) {
   const box = node.querySelector('.reacts');
   if (!box || !m) return;
@@ -1212,7 +1231,7 @@ function paintReacts(node, m, pop) {
     groups.set(emoji, group);
   });
 
-  // Keep the message row tidy. Extra emoji groups remain available behind +N.
+  // Actual reactions (with counts) are separate from the five recent shortcuts.
   const ordered = [...groups].sort((a, b) => b[1].count - a[1].count);
   const expanded = node.dataset.reactionsExpanded === 'true';
   const visible = expanded ? ordered : ordered.slice(0, 3);
@@ -1229,8 +1248,8 @@ function paintReacts(node, m, pop) {
       button.append(count);
     }
     button.setAttribute('aria-label', group.mine
-      ? `${emoji}, you reacted. Remove`
-      : `${emoji} reaction. React the same`);
+      ? emoji + ', you reacted. Remove'
+      : emoji + ' reaction. React the same');
     button.addEventListener('click', () => toggleReaction(m, emoji));
     return button;
   });
@@ -1240,10 +1259,10 @@ function paintReacts(node, m, pop) {
     const more = document.createElement('button');
     more.type = 'button';
     more.className = 'react-pill reacts-more';
-    more.textContent = expanded ? '−' : `+${hiddenCount}`;
+    more.textContent = expanded ? '−' : '+' + hiddenCount;
     more.setAttribute('aria-label', expanded
       ? 'Show fewer reactions'
-      : `Show ${hiddenCount} more reaction types`);
+      : 'Show ' + hiddenCount + ' more reaction types');
     more.addEventListener('click', () => {
       node.dataset.reactionsExpanded = expanded ? 'false' : 'true';
       paintReacts(node, m, null);
@@ -1251,20 +1270,30 @@ function paintReacts(node, m, pop) {
     buttons.push(more);
   }
 
-  // Always show a dedicated + button so users can add any emoji,
-  // even when a message has no reactions yet.
+  // Always show the five most recently used reaction shortcuts and the picker +.
+  getRecentReactionEmojis().forEach((emoji) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'react-pill reacts-quick';
+    button.textContent = emoji;
+    button.setAttribute('aria-label', 'React with ' + emoji);
+    button.addEventListener('click', () => {
+      rememberReactionEmoji(emoji);
+      toggleReaction(m, emoji);
+    });
+    buttons.push(button);
+  });
   const add = document.createElement('button');
   add.type = 'button';
   add.className = 'react-pill reacts-add';
   add.textContent = '+';
-  add.setAttribute('aria-label', 'Add an emoji reaction');
-  add.title = 'Add reaction';
+  add.setAttribute('aria-label', 'Choose another emoji reaction');
+  add.title = 'Choose another emoji';
   add.addEventListener('click', (event) => {
     event.stopPropagation();
     openReactionPicker(m);
   });
   buttons.push(add);
-
   box.replaceChildren(...buttons);
 }
 
