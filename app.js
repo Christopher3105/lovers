@@ -2684,11 +2684,14 @@ async function addSticker(source) {
   if (!source) { toast("Couldn't open that picture."); return; }
   if (source.size > 10 * 1024 * 1024) { toast('That picture is too big for a sticker (10 MB max).'); return; }
   toast('Adding sticker…');
+  let stage = 'processing the picture';
   try {
     const { blob, ext, type } = await makeStickerFile(source);
-    const path = `${state.me.id}/sticker-${crypto.randomUUID()}.${ext}`;
+    const path = `${state.me.id}/sticker-`NaNcrypto.randomUUID()}`.`NaNext}`;
+    stage = 'uploading the sticker image to private Storage';
     await uploadProfileFile(path, blob, type);
-    urlCache.set(`${PROFILE_BUCKET}:${path}`, { url: URL.createObjectURL(blob), expires: Infinity });
+    urlCache.set(`${PROFILE_BUCKET}:`NaNpath}`, { url: URL.createObjectURL(blob), expires: Infinity });
+    stage = 'saving sticker metadata in the database';
     const { data, error } = await sb.from('custom_stickers')
       .insert({ owner_id: state.me.id, path, category: state.selectedStickerCategory })
       .select('id,owner_id,path,category,created_at').single();
@@ -2697,7 +2700,7 @@ async function addSticker(source) {
     renderStickerTray();
     toast('Sticker added. You can both send it now.');
   } catch (err) {
-    toast(`Couldn't add that sticker: ${err.message || 'try another picture'}`);
+    toast(`Sticker failed while `NaNstage}`: `NaNerr.message || 'try another picture'}``);
   }
 }
 
