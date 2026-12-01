@@ -22,7 +22,7 @@
   --on-pink: #07050d;
 }
 
-html, body { background: #05040a; }
+html, body { background: #07050d; }
 .sidebar {
   background:
     radial-gradient(ellipse at 15% 0%, rgb(47 107 255 / .10), transparent 45%),
@@ -2802,10 +2802,11 @@ html, body { background: #05040a; }
   }
 }
 
-
 /* Final shared overrides for the refreshed visual system. */
 html, body { min-width: 320px; overflow-x: clip; background: #07050d; }
-.couple-space { overflow-x: hidden; background: radial-gradient(ellipse at 92% 4%, rgb(255 46 154 / .10), transparent 31%), radial-gradient(ellipse at 4% 88%, rgb(47 107 255 / .11), transparent 36%), #07050d; }
+.couple-space { overflow-x: hidden; background:
+  radial-gradient(ellipse at 92% 4%, rgb(255 46 154 / .10), transparent 31%),
+  radial-gradient(ellipse at 4% 88%, rgb(47 107 255 / .11), transparent 36%), #07050d; }
 .space-card, .storage-panel { border-color: #2a2145; background-color: #130e1f; }
 .space-eyebrow { color: #7da4ff; }
 .space-title, .space-card h2, .space-card h3 { color: #f4eefc; }
@@ -2846,6 +2847,93 @@ html, body { min-width: 320px; overflow-x: clip; background: #07050d; }
 .calendar-event-color { min-height: 30px; }
 #event-color { min-height: 44px; padding: 10px 13px; border: 1px solid #2a2145; border-radius: 12px; background: #1b1530; color: #f4eefc; color-scheme: dark; }
 .calendar-toolbar .space-inline { flex-wrap: wrap; }
-@media (max-width: 1000px) { .home-layout { grid-template-columns: minmax(0, 1fr); } .home-side { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto; } .home-side > :first-child { grid-column: 1 / -1; } }
-@media (max-width: 760px) { .login { grid-template-columns: 1fr; grid-template-rows: minmax(205px, 30dvh) auto; } .login-art { height: min(30dvh, 270px); } .hero-logo { width: min(170px, 50vw); height: min(170px, 50vw); } .login-card { width: min(440px, calc(100% - 32px)); margin: 8px 0 max(34px, env(safe-area-inset-bottom)); padding: 24px; } .home-side { grid-template-columns: minmax(0, 1fr); } .home-side > :first-child { grid-column: auto; } .calendar-toolbar { align-items: flex-start; } .calendar-toolbar .space-inline { width: 100%; } .calendar-toolbar .space-inline .space-button:last-child { margin-left: auto; } .calendar-grid-wrap { min-width: 0; padding: 8px; } .calendar-weekdays, .calendar-days { gap: 3px; } .calendar-day { min-height: 74px; padding: 6px 4px; border-radius: 9px; } .calendar-day-event { padding: 3px; border-left-width: 2px; font-size: 8px; } .calendar-day-number { font-size: 10px; } .calendar-event { grid-template-columns: 4px minmax(0, 1fr) auto; } }
+@media (max-width: 1000px) {
+  .home-layout { grid-template-columns: minmax(0, 1fr); }
+  .home-side { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto; }
+  .home-side > :first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  .login { grid-template-columns: 1fr; grid-template-rows: minmax(205px, 30dvh) auto; }
+  .login-art { height: min(30dvh, 270px); }
+  .hero-logo { width: min(170px, 50vw); height: min(170px, 50vw); }
+  .login-card { width: min(440px, calc(100% - 32px)); margin: 8px 0 max(34px, env(safe-area-inset-bottom)); padding: 24px; }
+  .home-side { grid-template-columns: minmax(0, 1fr); }
+  .home-side > :first-child { grid-column: auto; }
+  .calendar-toolbar { align-items: flex-start; }
+  .calendar-toolbar .space-inline { width: 100%; }
+  .calendar-toolbar .space-inline .space-button:last-child { margin-left: auto; }
+  .calendar-grid-wrap { min-width: 0; padding: 8px; }
+  .calendar-weekdays, .calendar-days { gap: 3px; }
+  .calendar-day { min-height: 74px; padding: 6px 4px; border-radius: 9px; }
+  .calendar-day-event { padding: 3px; border-left-width: 2px; font-size: 8px; }
+  .calendar-day-number { font-size: 10px; }
+  .calendar-event { grid-template-columns: 4px minmax(0, 1fr) auto; }
+}
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+
+/* Current concept: text-led login and a three-part home dashboard. */
+.login {
+  grid-template-columns: minmax(0, 1.05fr) minmax(360px, .95fr);
+  gap: clamp(14px, 3vw, 42px);
+  padding: clamp(14px, 3vw, 40px);
+  background: #07050d;
+}
+.login-art {
+  height: calc(100dvh - clamp(28px, 6vw, 80px));
+  min-height: 440px;
+  padding: clamp(26px, 5vw, 72px);
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / .06);
+  border-radius: 28px;
+  background: radial-gradient(ellipse at 20% 25%, rgb(47 107 255 / .2), transparent 48%), radial-gradient(ellipse at 85% 78%, rgb(255 46 154 / .17), transparent 45%), #0c0914;
+}
+.login-copy { position: relative; z-index: 1; width: min(100%, 560px); }
+.login-kicker { display: inline-block; margin-bottom: 18px; color: #7da4ff; font-size: 11px; font-weight: 800; letter-spacing: .18em; }
+.login-copy h2 { max-width: 11ch; margin: 0; color: #f4eefc; font-size: clamp(40px, 5.3vw, 72px); font-weight: 800; line-height: .98; letter-spacing: -.055em; }
+.login-copy p { max-width: 34ch; margin: 22px 0 0; color: #b1a6c5; font-size: clamp(15px, 1.5vw, 18px); line-height: 1.65; }
+.login-card { align-self: center; justify-self: center; width: min(440px, 100%); margin: 0; }
+.login-brand { display: block; margin-bottom: 26px; color: #ff2e9a; font-size: 15px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.login-title { margin: 0 0 8px; color: #f4eefc; font-size: clamp(30px, 3.2vw, 38px); line-height: 1.1; letter-spacing: -.04em; }
+.login-card .lede { margin: 0 0 28px; }
+
+/* Arrange the home dashboard like the supplied dark dashboard reference. */
+.home-layout { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+.home-layout > .anniversary-card { grid-column: 1 / span 8; grid-row: 1; min-width: 0; }
+.home-side { display: contents; }
+.home-side > :first-child { grid-column: 9 / span 4; grid-row: 1 / span 2; min-width: 0; }
+.home-side > .home-stats-card { grid-column: 1 / span 4; grid-row: 2; min-width: 0; }
+.home-side > .home-storage-card { grid-column: 5 / span 4; grid-row: 2; min-width: 0; align-self: stretch; }
+.anniversary-card, .home-stats-card, .home-side > :first-child, .home-storage-card { border: 1px solid #2a2145; border-radius: 20px; }
+.home-side > :first-child { background: radial-gradient(ellipse at 100% 0%, rgb(47 107 255 / .12), transparent 48%), #130e1f; }
+.home-stats-card { background: radial-gradient(ellipse at 100% 0%, rgb(255 46 154 / .10), transparent 52%), #130e1f; }
+.home-stats-grid { gap: 10px; }
+.home-stat { min-width: 0; padding: 16px 12px; border: 1px solid rgb(255 255 255 / .06); border-radius: 14px; background: #1b1530; }
+.home-stat strong { color: #f4eefc; }
+.home-stat span, .home-stats-note { color: #9a8fb8; }
+.home-storage-card { display: flex; flex-direction: column; justify-content: space-between; }
+.home-storage-card .storage-refresh-button { width: 100%; }
+
+/* Fine grain across the dark surface, with no effect on clicks. */
+body::after { content: ""; position: fixed; z-index: 9999; inset: 0; pointer-events: none; opacity: .035; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.92' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.6'/%3E%3C/svg%3E"); }
+
+@media (max-width: 1050px) and (min-width: 761px) {
+  .home-layout { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-layout > .anniversary-card { grid-column: 1 / -1; grid-row: auto; }
+  .home-side > :first-child { grid-column: 1 / -1; grid-row: auto; }
+  .home-side > .home-stats-card, .home-side > .home-storage-card { grid-column: auto; grid-row: auto; }
+}
+@media (max-width: 820px) {
+  .login { grid-template-columns: 1fr; grid-template-rows: minmax(220px, 34dvh) auto; gap: 0; padding: 0; }
+  .login-art { height: min(34dvh, 300px); min-height: 220px; padding: 24px clamp(22px, 7vw, 42px); border: 0; border-bottom: 1px solid rgb(255 255 255 / .06); border-radius: 0 0 24px 24px; }
+  .login-copy h2 { max-width: 13ch; font-size: clamp(34px, 8vw, 52px); }
+  .login-copy p { margin-top: 12px; }
+  .login-kicker { margin-bottom: 12px; }
+  .login-card { width: min(440px, calc(100% - 32px)); margin: 24px 0 max(34px, env(safe-area-inset-bottom)); padding: 24px; }
+}
+@media (max-width: 760px) {
+  .home-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .home-layout > .anniversary-card, .home-side > :first-child, .home-side > .home-stats-card, .home-side > .home-storage-card { grid-column: 1; grid-row: auto; }
+  .home-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
