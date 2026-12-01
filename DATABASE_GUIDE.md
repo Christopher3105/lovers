@@ -16,7 +16,7 @@ This file describes the live application tables reported by the connected Supaba
 | `relationship_photos` | Gallery image/video path, caption, date, uploader and album. | Can link to an album or the source chat message. |
 | `relationship_photo_albums` | Album name, description and creator. | Creator points to a profile. |
 | `relationship_photo_thumbnails` | Preview path for a gallery photo. | One thumbnail record points to a gallery photo. |
-| `relationship_voice_records` | Saved voice-library file path, title, duration and date. | Uploader points to a profile; it may link to a source message. |
+| `relationship_voice_records` | Saved voice-library file path, title, duration, date and `voice_owner` (`husband` or `princess`). | Uploader points to a profile; it may link to a source message. Older rows can have `voice_owner = NULL` until assigned in the library. |
 | `relationship_notes` | Shared note title and content with editor information. | Created/updated by profiles. |
 | `relationship_saved_messages` | Which messages a user saved and whether they are pinned. | Connects a profile and a message. |
 
@@ -48,6 +48,7 @@ Do not delete the thumbnail table just because it is not visible as a separate p
 | `gallery-albums.sql` | Albums and the photo-to-album link. | Already applied to the current project. |
 | `gallery-thumbnails-and-storage.sql` | Thumbnail records and storage usage function. | Already applied to the current project. |
 | `gallery-videos.sql` | Video fields and related index for gallery media. | Already applied to the current project. |
+| `voice-library-categories.sql` | Adds the husband/princess category and member update permission for saved voice records. | Already applied to the current project; existing voice files are preserved. |
 
 The files are kept as setup/reference material. Some SQL blocks overlap. Do not combine and execute all files as a fresh migration on the current database.
 
