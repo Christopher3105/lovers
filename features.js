@@ -213,7 +213,7 @@ const pageCopy = {
   calendar: ['Our calendar', 'Birthdays, anniversaries, and the little dates worth remembering.'],
   bucket: ['Shared Bucket List', 'A shared list of things you would like to do, and the memories you have already ticked off.'],
   gallery: ['Our gallery', 'Your shared photos and videos — private, searchable, and saved with their dates.'],
-  voices: ['Voice library', 'Little voice notes and messages, saved with their dates so you can hear them again.'],
+  voices: ['Voice library', 'Two collections for the voices you want to keep: husband and princess.'],
   search: ['Search everything', 'Find messages, photo captions, notes, calendar dates and people.'],
   saved: ['Saved messages', 'Your personal shelf for messages you want to find again.'],
   notes: ['Shared notes', 'A little notebook both of you can read and update.'],
@@ -867,7 +867,7 @@ async function loadVoices() {
     .order('created_at', { ascending: false })
     .limit(200);
   if (error) {
-    toast(`Voice library: ${error.message}`);
+    toast('Voice library: ' + error.message);
     return;
   }
 
@@ -876,17 +876,17 @@ async function loadVoices() {
   state.voiceObserver = null;
   state.voiceUrls.clear();
 
-  // Do not request playback URLs for every saved recording up front.
-  // renderVoices signs only the audio cards near the visible scroll area.
+  // Keep audio files lazy-loaded so a large library stays quick to open.
   populateVoiceYears();
   renderVoices();
 }
 
 /**
- * Purpose: Handles the populate voice years operation. Read the steps in the function body to see how the operation is performed.
+ * Rebuilds the year filter from the recordings currently saved.
  */
 function populateVoiceYears() {
   const select = $('voice-year');
+  if (!select) return;
   const selected = select.value;
   const years = [...new Set(state.voices.map((voice) => Number(voice.voice_date.slice(0, 4))))]
     .sort((a, b) => b - a);
@@ -896,7 +896,7 @@ function populateVoiceYears() {
 }
 
 /**
- * Purpose: Handles the filtered voices operation. Read the steps in the function body to see how the operation is performed.
+ * Applies the shared search, year and month filters before splitting recordings by owner.
  */
 function filteredVoices() {
   const query = $('voice-search').value.trim().toLowerCase();
@@ -904,17 +904,73 @@ function filteredVoices() {
   const month = $('voice-month').value;
   return state.voices.filter((voice) =>
     (!query || voice.title.toLowerCase().includes(query) || voice.voice_date.includes(query)) &&
-    (!year || voice.voice_date.startsWith(`${year}-`)) &&
+    (!year || voice.voice_date.startsWith(year + '-')) &&
     (!month || voice.voice_date.slice(5, 7) === month)
   );
 }
 
 /**
- * Purpose: Builds or updates the voices interface using the latest data.
+ * Saves edited voice information. The actual audio file is never uploaded again.
+ */
+async function updateVoiceRecord(voice, changes, saveButton) {
+  if (!changes.title || changes.title.length > 120) {
+    toast('Give the recording a title between 1 and 120 characters.');
+    return;
+  }
+  if (!changes.voice_date) {
+    toast('Choose a recording date.');
+    return;
+  }
+  if (!['husband', 'princess'].includes(changes.voice_owner)) {
+    toast('Choose which voice library this recording belongs to.');
+    return;
+  }
+
+  const originalText = saveButton.textContent;
+  saveButton.disabled = true;
+  saveButton.textContent = 'Saving…';
+
+  const { data, error } = await sb.from('relationship_voice_records')
+    .update({
+      title: changes.title,
+      voice_date: changes.voice_date,
+      voice_owner: changes.voice_owner,
+    })
+    .eq('id', voice.id)
+    .select('id')
+    .maybeSingle();
+
+  saveButton.disabled = false;
+  saveButton.textContent = originalText;
+
+  if (error) {
+    toast('Could not update this recording: ' + error.message);
+    return;
+  }
+  if (!data) {
+    toast('This recording was not updated. Refresh the library and try again.');
+    return;
+  }
+
+  state.voices = state.voices.map((item) => item.id === voice.id
+    ? { ...item, ...changes }
+    : item);
+  populateVoiceYears();
+  renderVoices();
+  toast('Recording updated.');
+}
+
+/**
+ * Renders the husband and princess collections, plus a temporary area for older
+ * recordings that have not been assigned to either collection yet.
  */
 function renderVoices() {
-  const grid = $('voice-grid');
-  if (!grid) return;
+  const grids = {
+    husband: $('voice-grid-husband'),
+    princess: $('voice-grid-princess'),
+    unassigned: $('voice-grid-unassigned'),
+  };
+  if (!grids.husband || !grids.princess || !grids.unassigned) return;
 
   state.voiceObserver?.disconnect();
   state.voiceObserver = null;
@@ -952,85 +1008,202 @@ function renderVoices() {
   };
 
   const voices = filteredVoices();
-  $('voice-count').textContent = `${voices.length} ${voices.length === 1 ? 'recording' : 'recordings'}`;
-  grid.replaceChildren();
+  const countText = voices.length + (voices.length === 1 ? ' recording' : ' recordings');
+  $('voice-count').textContent = countText;
 
-  if (!voices.length) {
-    grid.append(makeEmpty(state.voices.length
-      ? 'No recordings match these filters.'
-      : 'Your voice library is waiting for its first recording.'));
-    return;
+  const groups = [
+    {
+      key: 'husband',
+      grid: grids.husband,
+      count: $('voice-husband-count'),
+      empty: state.voices.length ? 'Nothing in this collection matches the filters.' : 'No recordings yet.',
+    },
+    {
+      key: 'princess',
+      grid: grids.princess,
+      count: $('voice-princess-count'),
+      empty: state.voices.length ? 'Nothing in this collection matches the filters.' : 'No recordings yet.',
+    },
+    {
+      key: 'unassigned',
+      grid: grids.unassigned,
+      count: null,
+      empty: 'No older recordings need a category.',
+    },
+  ];
+
+  const makeField = (labelText, control) => {
+    const label = document.createElement('label');
+    label.className = 'space-field';
+    label.append(document.createTextNode(labelText), control);
+    return label;
+  };
+
+  for (const group of groups) {
+    const groupVoices = voices.filter((voice) =>
+      (voice.voice_owner || 'unassigned') === group.key
+    );
+    group.grid.replaceChildren();
+
+    if (group.count) {
+      group.count.textContent = groupVoices.length +
+        (groupVoices.length === 1 ? ' recording' : ' recordings');
+    }
+
+    if (!groupVoices.length) {
+      group.grid.append(makeEmpty(group.empty));
+      continue;
+    }
+
+    for (const voice of groupVoices) {
+      const card = document.createElement('article');
+      card.className = 'voice-library-card';
+
+      const top = document.createElement('div');
+      top.className = 'voice-library-top';
+
+      const info = document.createElement('div');
+      info.className = 'voice-library-copy';
+      const title = document.createElement('strong');
+      title.textContent = voice.title;
+      const meta = document.createElement('span');
+      meta.textContent =
+        formatDate(voice.voice_date, { day: 'numeric', month: 'short', year: 'numeric' }) +
+        ' · ' + formatVoiceDuration(voice.duration_seconds) +
+        ' · ' + (state.names.get(voice.uploaded_by) || 'One of you');
+      info.append(title, meta);
+
+      const actions = document.createElement('div');
+      actions.className = 'voice-library-actions';
+
+      const editToggle = document.createElement('button');
+      editToggle.type = 'button';
+      editToggle.className = 'voice-library-edit-toggle';
+      editToggle.textContent = 'Edit';
+      editToggle.setAttribute('aria-label', 'Edit ' + voice.title);
+      editToggle.setAttribute('aria-expanded', 'false');
+
+      const editForm = document.createElement('form');
+      editForm.className = 'voice-library-edit-form';
+      editForm.hidden = true;
+
+      const titleInput = document.createElement('input');
+      titleInput.type = 'text';
+      titleInput.maxLength = 120;
+      titleInput.required = true;
+      titleInput.value = voice.title;
+
+      const dateInput = document.createElement('input');
+      dateInput.type = 'date';
+      dateInput.required = true;
+      dateInput.value = voice.voice_date;
+
+      const ownerSelect = document.createElement('select');
+      ownerSelect.required = true;
+      ownerSelect.add(new Option('Choose a library', ''));
+      ownerSelect.add(new Option('Voices by husband', 'husband'));
+      ownerSelect.add(new Option('Voices by princess', 'princess'));
+      ownerSelect.value = voice.voice_owner || '';
+
+      editForm.append(
+        makeField('Recording title', titleInput),
+        makeField('Recording date', dateInput),
+        makeField('Voice collection', ownerSelect)
+      );
+
+      const editActions = document.createElement('div');
+      editActions.className = 'voice-library-edit-actions';
+      const saveButton = document.createElement('button');
+      saveButton.type = 'submit';
+      saveButton.className = 'space-button';
+      saveButton.textContent = 'Save changes';
+      const cancelButton = document.createElement('button');
+      cancelButton.type = 'button';
+      cancelButton.className = 'space-button ghost';
+      cancelButton.textContent = 'Cancel';
+      editActions.append(saveButton, cancelButton);
+      editForm.append(editActions);
+
+      editToggle.addEventListener('click', () => {
+        const opening = editForm.hidden;
+        editForm.hidden = !opening;
+        editToggle.setAttribute('aria-expanded', String(opening));
+        if (opening) titleInput.focus();
+      });
+      cancelButton.addEventListener('click', () => {
+        editForm.hidden = true;
+        editToggle.setAttribute('aria-expanded', 'false');
+      });
+      editForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        await updateVoiceRecord(voice, {
+          title: titleInput.value.trim(),
+          voice_date: dateInput.value,
+          voice_owner: ownerSelect.value,
+        }, saveButton);
+      });
+
+      actions.append(editToggle);
+      if (voice.uploaded_by === state.user.id) {
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'voice-library-delete';
+        remove.setAttribute('aria-label', 'Delete ' + voice.title);
+        remove.innerHTML = icons.trash;
+        remove.addEventListener('click', () => deleteVoiceRecord(voice));
+        actions.append(remove);
+      }
+      top.append(info, actions);
+
+      const player = document.createElement('audio');
+      player.className = 'voice-library-player';
+      player.controls = true;
+      player.preload = 'none';
+      player.dataset.storagePath = voice.storage_path;
+      const cachedVoiceUrl = state.voiceUrls.get(voice.storage_path);
+      if (cachedVoiceUrl) player.src = cachedVoiceUrl;
+      player.setAttribute('aria-label', 'Play ' + voice.title);
+
+      card.append(top, editForm, player);
+      group.grid.append(card);
+
+      if (!player.src) {
+        if (!state.voiceObserver && 'IntersectionObserver' in window) {
+          state.voiceObserver = new IntersectionObserver((entries, observer) => {
+            const players = [];
+            for (const entry of entries) {
+              if (!entry.isIntersecting) continue;
+              const audio = entry.target.querySelector('.voice-library-player');
+              if (audio && !audio.src) players.push(audio);
+              observer.unobserve(entry.target);
+            }
+            loadPlayerUrls(players);
+          }, {
+            root: $('couple-space'),
+            rootMargin: '320px 0px',
+            threshold: 0.01,
+          });
+        }
+
+        if (state.voiceObserver) state.voiceObserver.observe(card);
+        else loadPlayerUrls([player]);
+      }
+    }
   }
 
-  for (const voice of voices) {
-    const card = document.createElement('article');
-    card.className = 'voice-library-card';
-
-    const top = document.createElement('div');
-    top.className = 'voice-library-top';
-    const info = document.createElement('div');
-    info.className = 'voice-library-copy';
-    const title = document.createElement('strong');
-    title.textContent = voice.title;
-    const meta = document.createElement('span');
-    meta.textContent = `${formatDate(voice.voice_date, { day: 'numeric', month: 'short', year: 'numeric' })} · ${formatVoiceDuration(voice.duration_seconds)} · ${state.names.get(voice.uploaded_by) || 'One of you'}`;
-    info.append(title, meta);
-    top.append(info);
-
-    if (voice.uploaded_by === state.user.id) {
-      const remove = document.createElement('button');
-      remove.type = 'button';
-      remove.className = 'voice-library-delete';
-      remove.setAttribute('aria-label', `Delete ${voice.title}`);
-      remove.innerHTML = icons.trash;
-      remove.addEventListener('click', () => deleteVoiceRecord(voice));
-      top.append(remove);
-    }
-
-    const player = document.createElement('audio');
-    player.className = 'voice-library-player';
-    player.controls = true;
-    player.preload = 'none';
-    player.dataset.storagePath = voice.storage_path;
-    const cachedVoiceUrl = state.voiceUrls.get(voice.storage_path);
-    if (cachedVoiceUrl) player.src = cachedVoiceUrl;
-    player.setAttribute('aria-label', `Play ${voice.title}`);
-
-    card.append(top, player);
-    grid.append(card);
-
-    if (!player.src) {
-      if (!state.voiceObserver && 'IntersectionObserver' in window) {
-        state.voiceObserver = new IntersectionObserver((entries, observer) => {
-          const players = [];
-          for (const entry of entries) {
-            if (!entry.isIntersecting) continue;
-            const audio = entry.target.querySelector('.voice-library-player');
-            if (audio && !audio.src) players.push(audio);
-            observer.unobserve(entry.target);
-          }
-          loadPlayerUrls(players);
-        }, {
-          root: $('couple-space'),
-          rootMargin: '320px 0px',
-          threshold: 0.01,
-        });
-      }
-
-      if (state.voiceObserver) state.voiceObserver.observe(card);
-      else loadPlayerUrls([player]);
-    }
+  const unassignedSection = $('voice-unassigned-section');
+  if (unassignedSection) {
+    unassignedSection.hidden = !state.voices.some((voice) => !voice.voice_owner);
   }
 }
 
 /**
- * Purpose: Deletes or removes the selected voice record.
- * @param {*} voice - Input used by this function.
+ * Deletes a recording from the shared library and removes its stored audio file.
  */
 async function deleteVoiceRecord(voice) {
   if (!confirm('Delete this recording from your shared voice library?')) return;
   const { error: rowError } = await sb.from('relationship_voice_records').delete().eq('id', voice.id);
-  if (rowError) return toast(`Couldn't remove recording: ${rowError.message}`);
+  if (rowError) return toast("Couldn't remove recording: " + rowError.message);
   const { error: fileError } = await sb.storage.from(VOICE_BUCKET).remove([voice.storage_path]);
   state.voices = state.voices.filter((item) => item.id !== voice.id);
   state.voiceUrls.delete(voice.storage_path);
@@ -1041,12 +1214,40 @@ async function deleteVoiceRecord(voice) {
 }
 
 /**
- * Purpose: Uploads or sends the voice files and handles the result.
+ * Enables upload only after both a file and a voice collection have been selected.
+ */
+function updateVoiceUploadState() {
+  const input = $('voice-file');
+  const owner = $('voice-owner').value;
+  const button = $('voice-upload');
+  const note = $('voice-file-count');
+  const files = [...(input.files || [])];
+  const validOwner = ['husband', 'princess'].includes(owner);
+
+  button.disabled = !files.length || !validOwner;
+  if (!files.length) {
+    note.textContent = 'No recordings selected';
+  } else if (!validOwner) {
+    note.textContent = files.length + (files.length === 1 ? ' recording selected · choose a collection' : ' recordings selected · choose a collection');
+  } else {
+    note.textContent = files.length + (files.length === 1 ? ' recording selected' : ' recordings selected');
+  }
+}
+
+/**
+ * Uploads audio files into the collection selected for this upload.
  */
 async function uploadVoiceFiles() {
   const input = $('voice-file');
   const files = [...(input.files || [])];
   if (!files.length || !state.user) return;
+
+  const voiceOwner = $('voice-owner').value;
+  if (!['husband', 'princess'].includes(voiceOwner)) {
+    toast('Choose whether this belongs in Voices by husband or Voices by princess.');
+    return;
+  }
+
   const date = $('voice-date').value || dateISO(new Date());
   const baseTitle = $('voice-title').value.trim();
   const button = $('voice-upload');
@@ -1058,20 +1259,20 @@ async function uploadVoiceFiles() {
     const file = files[index];
     const typeInfo = voiceFileType(file);
     if (!typeInfo) {
-      toast(`${file.name}: use WEBM, OGG, M4A, MP3, AAC, WAV, or FLAC.`);
+      toast(file.name + ': use WEBM, OGG, M4A, MP3, AAC, WAV, or FLAC.');
       continue;
     }
     if (file.size > MAX_LIBRARY_VOICE_BYTES) {
-      toast(`${file.name}: maximum size is 20 MB.`);
+      toast(file.name + ': maximum size is 20 MB.');
       continue;
     }
 
     const duration = await getAudioDuration(file);
     const cleanName = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
     const title = (baseTitle
-      ? (files.length > 1 ? `${baseTitle} · ${index + 1}` : baseTitle)
+      ? (files.length > 1 ? baseTitle + ' · ' + (index + 1) : baseTitle)
       : cleanName || 'Voice recording').slice(0, 120);
-    const path = `${state.user.id}/upload-${crypto.randomUUID()}.${typeInfo.ext}`;
+    const path = state.user.id + '/upload-' + crypto.randomUUID() + '.' + typeInfo.ext;
 
     const { error: uploadError } = await sb.storage.from(VOICE_BUCKET).upload(path, file, {
       contentType: typeInfo.type,
@@ -1079,7 +1280,7 @@ async function uploadVoiceFiles() {
       upsert: false,
     });
     if (uploadError) {
-      toast(`Couldn't upload ${file.name}: ${uploadError.message}`);
+      toast("Couldn't upload " + file.name + ': ' + uploadError.message);
       continue;
     }
 
@@ -1087,44 +1288,43 @@ async function uploadVoiceFiles() {
       storage_path: path,
       title,
       voice_date: date,
+      voice_owner: voiceOwner,
       duration_seconds: duration,
       uploaded_by: state.user.id,
     });
     if (rowError) {
       await sb.storage.from(VOICE_BUCKET).remove([path]);
-      toast(`Couldn't save ${file.name}: ${rowError.message}`);
+      toast("Couldn't save " + file.name + ': ' + rowError.message);
       continue;
     }
     saved += 1;
   }
 
   input.value = '';
-  $('voice-file-count').textContent = 'No recordings selected';
-  button.disabled = true;
+  $('voice-owner').value = '';
   button.textContent = 'Save recordings';
+  updateVoiceUploadState();
+
   if (saved) {
     $('voice-title').value = '';
     await loadVoices();
-    toast(`${saved} ${saved === 1 ? 'recording' : 'recordings'} saved to your shared voice library.`);
+    const collectionName = voiceOwner === 'husband' ? 'Voices by husband' : 'Voices by princess';
+    toast(saved + (saved === 1 ? ' recording saved to ' : ' recordings saved to ') + collectionName + '.');
   }
 }
 
 /**
- * Purpose: Connects the voices controls or events to their handlers.
+ * Connects the voice-library upload and filter controls.
  */
 function wireVoices() {
   $('voice-select').addEventListener('click', () => $('voice-file').click());
-  $('voice-file').addEventListener('change', () => {
-    const files = [...$('voice-file').files];
-    $('voice-file-count').textContent = files.length
-      ? `${files.length} ${files.length === 1 ? 'recording selected' : 'recordings selected'}`
-      : 'No recordings selected';
-    $('voice-upload').disabled = !files.length;
-  });
+  $('voice-file').addEventListener('change', updateVoiceUploadState);
+  $('voice-owner').addEventListener('change', updateVoiceUploadState);
   $('voice-upload').addEventListener('click', uploadVoiceFiles);
   $('voice-search').addEventListener('input', renderVoices);
   $('voice-year').addEventListener('change', renderVoices);
   $('voice-month').addEventListener('change', renderVoices);
+  updateVoiceUploadState();
 }
 
 /* ----------------------------- Shared Bucket List ----------------------------- */
