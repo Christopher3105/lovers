@@ -110,8 +110,13 @@ const authenticatedHandler = withSupabase(
       return jsonResponse({ error: "Method not allowed." }, 405);
     }
 
-    const senderId = context.userClaims?.sub;
-    if (!senderId) return jsonResponse({ error: "Sign-in required." }, 401);
+    // @supabase/server exposes the authenticated user ID as userClaims.id.
+    // jwtClaims.sub is the underlying JWT subject and is kept as a fallback.
+    const senderId = context.userClaims?.id || context.jwtClaims?.sub || context.userClaims?.sub;
+    if (!senderId) {
+      console.warn("Push request had no authenticated user identity.");
+      return jsonResponse({ error: "Sign-in required." }, 401);
+    }
 
     let body: { message_id?: number | string };
     try {
