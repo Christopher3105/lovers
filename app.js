@@ -93,6 +93,7 @@ const el = {
   peerAvatar: $('#peer-avatar'), peerName: $('#peer-name'), peerStatus: $('#peer-status'),
   stage: $('#stage'), messages: $('#messages'), jump: $('#jump'), dropHint: $('#drop-hint'),
   emojiTray: $('#emoji-tray'), stickerTray: $('#sticker-tray'), stickerGrid: $('#sticker-grid'),
+  stickerCollections: $('#sticker-collections'),
   replyBar: $('#reply-bar'), replyWho: $('#reply-who'), replyText: $('#reply-text'), replyCancel: $('#reply-cancel'),
   composer: $('#composer'), emojiBtn: $('#emoji-btn'), stickerBtn: $('#sticker-btn'),
   imageBtn: $('#image-btn'), imageInput: $('#image-input'), text: $('#text-input'), send: $('#send-btn'),
