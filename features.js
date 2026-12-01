@@ -5,7 +5,33 @@
  * Gallery image/video objects live in Supabase Storage; the database keeps their paths and descriptive information. Do not edit Supabase's internal storage tables directly.
  */
 
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+// Load Supabase from a primary CDN with a bounded fallback to a second host.
+async function importSupabaseModule(url, timeoutMs = 7000) {
+  let timer;
+  try {
+    return await Promise.race([
+      import(url),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Timed out loading Supabase from ' + url)), timeoutMs);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+let createClient;
+try {
+  ({ createClient } = await importSupabaseModule('https://esm.sh/@supabase/supabase-js@2?bundle'));
+} catch (primaryError) {
+  console.warn('Lovers Supabase primary CDN failed; trying the backup host:', primaryError);
+  try {
+    ({ createClient } = await importSupabaseModule('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'));
+  } catch (fallbackError) {
+    console.error('Lovers could not load the Supabase client from either CDN:', fallbackError);
+    throw new Error('The Supabase library could not be downloaded. Check your connection and reload Lovers.', { cause: fallbackError });
+  }
+}
 import { SUPABASE_URL, SUPABASE_KEY, IMAGE_BUCKET, PROFILE_BUCKET } from './config.js';
 
 const BUCKET = 'relationship-gallery';
