@@ -22,6 +22,7 @@ const requiredFiles = [
   "app.js",
   "features.js",
   "config.js",
+  "supabase-client.js",
   "style.css",
   "features.css",
   "theme.css",

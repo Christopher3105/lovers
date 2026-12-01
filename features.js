@@ -5,6 +5,7 @@
  * Gallery image/video objects live in Supabase Storage; the database keeps their paths and descriptive information. Do not edit Supabase's internal storage tables directly.
  */
 
+import { supabaseClient as sb } from './supabase-client.js';
 import { SUPABASE_URL, SUPABASE_KEY, IMAGE_BUCKET, PROFILE_BUCKET } from './config.js';
 
 const BUCKET = 'relationship-gallery';
@@ -21,7 +22,7 @@ const SIGNED_URL_BATCH_SIZE = 4;
  * @param {*} id - Input used by this function.
  */
 const $ = (id) => document.getElementById(id);
-let sb = window.__loversSupabase || null;
+// Reuse the one Supabase client instance shared with app.js.
 
 const state = {
   user: null,
@@ -3645,16 +3646,5 @@ function wireAll() {
 }
 
 wireAll();
-
-if (window.__loversSupabase) {
-  sb = window.__loversSupabase;
-  startAuth();
-} else {
-  // app.js creates the only Supabase client. Wait for it if this module
-  // happens to be evaluated first.
-  window.addEventListener('lovers:supabase-ready', () => {
-    sb = window.__loversSupabase || null;
-    startAuth();
-  }, { once: true });
-}
+startAuth();
 

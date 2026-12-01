@@ -64,6 +64,7 @@ jobs:
 
       - name: Validate JavaScript syntax
         run: |
+          node --check supabase-client.js
           node --check app.js
           node --check features.js
           node --check scripts/build-web.mjs
