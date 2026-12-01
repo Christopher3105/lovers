@@ -42,6 +42,11 @@ The application ID should not be changed after people begin installing the app, 
 
 A user can later review either permission in Android Settings → Apps → Lovers → Permissions.
 
+
+### Required Firebase Android configuration
+
+The Android build only enables native push registration when `GOOGLE_SERVICES_JSON` contains a valid Firebase Android app entry for `com.christopher3105.lovers`. The build validates this before bundling the app. If the secret is missing or belongs to a different Android package, the APK will still build, but the notification toggle will show a setup message and will not call Firebase registration. This prevents an incomplete Firebase setup from crashing the Android app.
+
 ## Enable real Android push notifications
 
 The push sender is deployed as the Supabase Edge Function send-chat-push, and the app stores FCM device tokens in the private relationship_push_tokens table. Two Firebase configuration values are still needed before Android devices can register and receive alerts.
