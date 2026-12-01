@@ -21,9 +21,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap">
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="features.css?v=20261201-unified2">
+  <link rel="stylesheet" href="features.css?v=20261201-storage-fix1">
   <script type="module" src="app.js"></script>
-  <script type="module" src="features.js?v=20261201-unified"></script>
+  <script type="module" src="features.js?v=20261201-storage-fix1"></script>
 </head>
 <body>
 
@@ -218,6 +218,16 @@
               <p class="space-eyebrow">OUR CORNER</p>
               <h2>Our shared life,<br>all in one place.</h2>
               <p class="anniversary-date">Counting from 22 November 2026</p>
+              <div class="anniversary-storage">
+                <div id="storage-ring" class="storage-ring anniversary-storage-ring" role="progressbar" aria-label="Shared storage used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                  <div><strong id="storage-ring-percent">—</strong><small>used</small></div>
+                </div>
+                <div class="anniversary-storage-copy">
+                  <p><strong id="storage-total-used">—</strong> <span id="storage-total-limit">of 1.0 GB</span></p>
+                  <span id="storage-total-available">Loading available space…</span>
+                  <small id="storage-file-count">Loading stored files…</small>
+                </div>
+              </div>
               <div class="timer-grid" aria-live="off">
                 <div class="timer-unit"><strong id="timer-years">0</strong><span>Years</span></div>
                 <div class="timer-unit"><strong id="timer-days">0</strong><span>Days</span></div>
