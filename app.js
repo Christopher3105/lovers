@@ -1270,18 +1270,7 @@ function paintReacts(node, m, pop) {
     buttons.push(more);
   }
 
-  // The recent shortcuts are inside the picker, not repeated under every message.
-  const add = document.createElement('button');
-  add.type = 'button';
-  add.className = 'react-pill reacts-add';
-  add.textContent = '+';
-  add.setAttribute('aria-label', 'Choose another emoji reaction');
-  add.title = 'Choose an emoji';
-  add.addEventListener('click', (event) => {
-    event.stopPropagation();
-    openReactionPicker(m);
-  });
-  buttons.push(add);
+  // The reaction picker is accessed from the message context menu (hold/right-click).
   box.replaceChildren(...buttons);
 }
 
