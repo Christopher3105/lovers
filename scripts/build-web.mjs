@@ -32,7 +32,7 @@ const requiredFiles = [
   "service-worker.js"
 ];
 
-const requiredDirectories = ["icons", "stickers"];
+const requiredDirectories = ["icons"];
 
 async function assertExists(relativePath) {
   try {
