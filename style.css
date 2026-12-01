@@ -631,10 +631,6 @@ emoji-picker {
   animation: menu-in .14s ease-out;
 }
 @keyframes menu-in { from { opacity: 0; transform: scale(.96); } }
-.quick-reacts { display: flex; justify-content: space-between; padding: 2px 2px 6px; border-bottom: 1px solid #32323d; margin-bottom: 4px; }
-.quick-reacts button { width: 36px; height: 36px; border-radius: 50%; font-size: 21px; display: grid; place-items: center; transition: transform .1s, background .1s; }
-.quick-reacts button:hover { background: var(--slate); transform: scale(1.15); }
-.quick-reacts button.on { background: var(--pink-deep); }
 .msg-menu > button {
   width: 100%;
   display: flex; align-items: center; gap: 10px;
@@ -646,6 +642,34 @@ emoji-picker {
 .msg-menu > button:hover { background: var(--slate); }
 .msg-menu > button svg { width: 19px; height: 19px; color: var(--ash); }
 .msg-menu .danger, .msg-menu .danger svg { color: var(--pink-hi); }
+
+.reaction-picker-dialog {
+  width: min(390px, calc(100vw - 24px));
+  max-width: none;
+  height: min(560px, calc(100dvh - 32px));
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+  color: var(--bone);
+  box-shadow: 0 22px 70px rgb(0 0 0 / .65);
+}
+.reaction-picker-dialog::backdrop { background: rgb(0 0 0 / .68); }
+.reaction-picker-card { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+.reaction-picker-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.reaction-picker-head h2 { margin: 0; font-size: 17px; font-weight: 650; color: var(--bone); }
+.reaction-picker-host { flex: 1; min-height: 0; padding: 8px; }
+.reaction-picker-host emoji-picker { display: block; width: 100%; height: 100%; min-height: 0; }
 
 /* ---------- settings sheet ---------- */
 .sheet {
@@ -1064,41 +1088,11 @@ emoji-picker {
 }
 
 
-/* Personal quick-reaction preferences and compact overflow. */
-.reaction-emoji-preview {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 7px;
-  min-height: 34px;
-  margin: 3px 0 8px;
-}
-.reaction-preview-chip {
-  display: grid;
-  place-items: center;
-  min-width: 34px;
-  height: 34px;
-  padding: 0 7px;
-  border: 1px solid rgb(255 42 157 / 24%);
-  border-radius: 11px;
-  background: rgb(255 42 157 / 9%);
-  font-size: 19px;
-}
-.reaction-emoji-preview.invalid .reaction-preview-chip {
-  opacity: .65;
-}
-.reaction-settings-field input {
-  letter-spacing: .04em;
-}
+/* Compact overflow for messages with several reaction types. */
 .reacts-more {
   min-width: 28px;
   padding-inline: 7px;
   color: var(--ash);
   font-size: 11px;
   font-weight: 700;
-}
-.quick-reacts {
-  justify-content: flex-start;
-  flex-wrap: wrap;
-  gap: 5px;
 }
