@@ -104,14 +104,44 @@ async function main() {
 
   // Bundle the native permission helper and its Capacitor bridge dependencies.
   // This generated module is included only in the APK's local web bundle.
+  // Only enable the native FCM code when the build receives a valid
+  // google-services.json for this exact Android application ID.
+  let firebasePushConfigured = false;
+  const googleServicesJson = process.env.GOOGLE_SERVICES_JSON || "";
+  if (googleServicesJson.trim()) {
+    try {
+      const firebaseConfig = JSON.parse(googleServicesJson);
+      firebasePushConfigured = Boolean(
+        firebaseConfig.project_info?.project_id &&
+        firebaseConfig.client?.some((client) =>
+          client.client_info?.android_client_info?.package_name === "com.christopher3105.lovers"
+        )
+      );
+    } catch {
+      firebasePushConfigured = false;
+    }
+  }
+
+  // Bundle the native permission helper and its Capacitor bridge dependencies.
+  // The compile-time flag prevents a missing/mismatched Firebase config from
+  // reaching PushNotifications.register() on Android.
   await build({
     entryPoints: [path.join(projectRoot, "native-permissions-entry.js")],
     bundle: true,
     format: "esm",
     platform: "browser",
     target: ["es2022"],
+    define: {
+      __LOVERS_FIREBASE_PUSH_CONFIGURED__: JSON.stringify(firebasePushConfigured),
+    },
     outfile: path.join(webDirectory, "native-permissions.js"),
   });
+
+  console.log(
+    firebasePushConfigured
+      ? "Native Firebase push notifications enabled for the matching Android app."
+      : "Native Firebase push notifications safely disabled: matching google-services.json was not supplied."
+  );
 
   console.log("Lovers web files copied to ./www");
   console.log("Android safe-area styles added to the APK bundle");
