@@ -576,10 +576,44 @@ function teardown() {
 /**
  * Purpose: Loads the other members' profiles so the chat list can be displayed.
  */
+// Share an in-flight contact request between startup, Realtime and message handlers.
+let contactsLoadRequest = null;
+
 async function loadContacts() {
-  const { data, error } = await sb.from('profiles').select('*').neq('id', state.me.id).order('username');
-  if (error) { toast(`Can't load contacts: ${error.message}`); return; }
-  state.contacts = new Map(data.map((p) => [p.id, p]));
+  const userId = state.me?.id;
+  if (!userId) return;
+
+  if (contactsLoadRequest?.userId === userId) {
+    return contactsLoadRequest.promise;
+  }
+
+  const request = (async () => {
+    const { data, error } = await sb.from('profiles')
+      .select('*')
+      .neq('id', userId)
+      .order('username');
+
+    if (error) {
+      toast(`Can't load contacts: ${error.message}`);
+      return;
+    }
+    // Do not let a request from a previous login replace the new account's list.
+    if (state.me?.id !== userId) return;
+    state.contacts = new Map((data || []).map((profile) => [profile.id, profile]));
+  })();
+
+  const entry = { userId, promise: request };
+  contactsLoadRequest = entry;
+  try {
+    return await request;
+  } finally {
+    if (contactsLoadRequest === entry) contactsLoadRequest = null;
+  }
+}
+
+function ensureContactsLoaded() {
+  if (!state.me || contactsLoadRequest?.userId === state.me.id) return;
+  loadContacts().then(renderContacts);
 }
 
 /**
@@ -892,7 +926,7 @@ function onSentFromOtherDevice(m, { deferUI = false } = {}) {
   state.lastOutgoingMessageId = Math.max(state.lastOutgoingMessageId, Number(m.id) || 0);
 
   const other = m.receiver_id;
-  if (!state.contacts.has(other)) loadContacts().then(renderContacts);
+  if (!state.contacts.has(other)) ensureContactsLoaded();
   setPreview(other, m);
 
   const c = convo(other);
@@ -924,7 +958,7 @@ function onIncoming(m, { deferUI = false } = {}) {
   }
 
   const other = m.sender_id;
-  if (!state.contacts.has(other)) loadContacts().then(renderContacts);
+  if (!state.contacts.has(other)) ensureContactsLoaded();
   clearTyping(other);
   setPreview(other, m);
 
@@ -994,7 +1028,7 @@ function onProfileChange(row) {
     return;
   }
   const p = state.contacts.get(row.id);
-  if (!p) { loadContacts().then(renderContacts); return; }
+  if (!p) { ensureContactsLoaded(); return; }
   const visible = ['display_name', 'avatar_path', 'bio', 'song_path', 'song_title']
     .some((k) => (p[k] ?? null) !== (row[k] ?? null));
   Object.assign(p, row);
