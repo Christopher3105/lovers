@@ -10,6 +10,8 @@ on:
       - "icons/**"
       - "favicon.svg"
       - "logo.svg"
+      - "manifest.webmanifest"
+      - "service-worker.js"
       - "app.js"
       - "features.js"
       - "style.css"
