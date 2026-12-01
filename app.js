@@ -145,6 +145,7 @@ const state = {
   heartbeat: null,
   messagePoll: null,
   pollingMessages: false,
+  syncingMissed: false,
   seenIncoming: new Set(),
   seenOutgoing: new Set(),
   lastOutgoingMessageId: 0,
@@ -661,10 +662,7 @@ async function loadOlder() {
   }
   c.loading = false;
   if (state.activeId !== id) return;
-  const box = el.messages;
-  const fromBottom = box.scrollHeight - box.scrollTop;
   renderMessages();
-  box.scrollTop = box.scrollHeight - fromBottom;   // keep your place
 }
 
 // Fetch anything missed while the tab slept or the connection dropped.
@@ -672,25 +670,38 @@ async function loadOlder() {
  * Purpose: Synchronizes messages that arrived while this device was inactive.
  */
 async function syncMissed() {
-  if (!state.me || Date.now() - state.lastSync < 3000) return;
+  if (!state.me || state.syncingMissed || Date.now() - state.lastSync < 15000) return;
   state.lastSync = Date.now();
-  await loadContacts();
-  await Promise.all([loadUnread(), loadPreviews()]);
-  const id = state.activeId;
-  if (id && convo(id).loaded) {
-    try {
-      const wasBottom = nearBottom();
-      (await fetchPage(id)).forEach((m) => upsert(convo(id), m));
-      if (state.activeId === id) {
-        renderMessages();
-        if (wasBottom) scrollToBottom();
-        markRead(id);
+  state.syncingMissed = true;
+
+  try {
+    const id = state.activeId;
+    if (!id || !convo(id).loaded) return;
+
+    const page = await fetchPage(id);
+    if (state.activeId !== id) return;
+
+    const c = convo(id);
+    let changed = false;
+    for (const message of page) {
+      const previous = c.byId.get(message.id);
+      if (!previous ||
+          previous.read_at !== message.read_at ||
+          previous.deleted_at !== message.deleted_at ||
+          previous.body !== message.body ||
+          previous.image_path !== message.image_path) {
+        changed = true;
       }
-    } catch { /* offline — try again later */ }
+      upsert(c, message);
+    }
+
+    if (changed) renderMessages();
+    if (document.visibilityState === 'visible') await markRead(id);
+  } catch (error) {
+    console.warn('Active conversation sync failed:', error);
+  } finally {
+    state.syncingMissed = false;
   }
-  renderContacts();
-  renderHeader();
-  updateTitle();
 }
 
 
@@ -717,27 +728,66 @@ async function pollIncomingMessages() {
         .limit(100),
     ]);
 
+    let incomingChanged = false;
+    let outgoingChanged = false;
+    let activeChanged = false;
+    let shouldMarkActiveRead = false;
+    const notifications = new Map();
+    const activeIdBeforeRender = state.activeId;
+    const activeWasAtBottom = activeIdBeforeRender ? nearBottom() : false;
+
     if (incomingResult.error) {
       console.warn('Unread-message sync:', incomingResult.error.message);
     } else {
       const unread = new Map();
       for (const message of incomingResult.data || []) {
         unread.set(message.sender_id, (unread.get(message.sender_id) || 0) + 1);
-        if (!state.seenIncoming.has(message.id)) onIncoming(message);
+        const result = onIncoming(message, { deferUI: true });
+        if (!result) continue;
+        incomingChanged = true;
+        if (result.isOpen) activeChanged = true;
+        if (result.viewing) shouldMarkActiveRead = true;
+        else notifications.set(result.other, message);
       }
-      // The server's unread set is authoritative. Realtime and polling share
-      // the same message-id guard so the same message is never counted twice.
       state.unread = unread;
-      renderContacts();
-      updateTitle();
     }
 
     if (outgoingResult.error) {
       console.warn('Sent-message device sync:', outgoingResult.error.message);
     } else {
       for (const message of outgoingResult.data || []) {
-        onSentFromOtherDevice(message);
+        const result = onSentFromOtherDevice(message, { deferUI: true });
+        if (!result) continue;
+        outgoingChanged = true;
+        if (result.isOpen) activeChanged = true;
       }
+    }
+
+    if (activeChanged && state.activeId === activeIdBeforeRender) {
+      renderMessages();
+      if (activeWasAtBottom) scrollToBottom(true);
+      else el.jump.hidden = false;
+    }
+
+    if (shouldMarkActiveRead && state.activeId === activeIdBeforeRender) {
+      await markRead(activeIdBeforeRender, { deferUI: true });
+    }
+
+    if (notifications.size) {
+      blip();
+      for (const [other, message] of notifications) {
+        notify(
+          displayName(state.contacts.get(other) || { username: 'New message' }),
+          snippet(message),
+          other,
+        );
+      }
+    }
+
+    if (incomingChanged || outgoingChanged || (!incomingResult.error && incomingResult.data?.length)) {
+      renderContacts();
+      renderHeader();
+      updateTitle();
     }
   } catch (error) {
     console.warn('Message sync failed:', error);
@@ -761,7 +811,7 @@ function startMessagePolling() {
   );
   pollIncomingMessages();
   // Realtime delivers messages immediately; poll less often as a recovery fallback.
-  state.messagePoll = setInterval(pollIncomingMessages, 15_000);
+  state.messagePoll = setInterval(pollIncomingMessages, 20_000);
 }
 
 // ============================================================ REALTIME
@@ -832,9 +882,8 @@ function subscribe() {
  * Purpose: Handles the sent from other device event or user action.
  * @param {*} m - Input used by this function.
  */
-function onSentFromOtherDevice(m) {
-  if (!m || m.sender_id !== state.me?.id) return;
-  if (state.seenOutgoing.has(m.id)) return;
+function onSentFromOtherDevice(m, { deferUI = false } = {}) {
+  if (!m || m.sender_id !== state.me?.id || state.seenOutgoing.has(m.id)) return null;
   state.seenOutgoing.add(m.id);
   if (state.seenOutgoing.size > 600) {
     const first = state.seenOutgoing.values().next().value;
@@ -848,23 +897,26 @@ function onSentFromOtherDevice(m) {
 
   const c = convo(other);
   if (c.loaded) upsert(c, m);
-  if (state.activeId === other && c.loaded) {
+  const isOpen = state.activeId === other && c.loaded;
+  if (isOpen && !deferUI) {
     const wasBottom = nearBottom();
     renderMessages();
     if (wasBottom) scrollToBottom(true);
     else el.jump.hidden = false;
   }
-  renderContacts();
-  renderHeader();
+  if (!deferUI) {
+    renderContacts();
+    renderHeader();
+  }
+  return { other, isOpen };
 }
 
 /**
  * Purpose: Handles the incoming event or user action.
  * @param {*} m - Input used by this function.
  */
-function onIncoming(m) {
-  if (!m || m.receiver_id !== state.me?.id) return;
-  if (state.seenIncoming.has(m.id)) return;
+function onIncoming(m, { deferUI = false } = {}) {
+  if (!m || m.receiver_id !== state.me?.id || state.seenIncoming.has(m.id)) return null;
   state.seenIncoming.add(m.id);
   if (state.seenIncoming.size > 600) {
     const first = state.seenIncoming.values().next().value;
@@ -881,22 +933,27 @@ function onIncoming(m) {
   const isOpen = other === state.activeId && c.loaded;
   const viewing = isOpen && document.visibilityState === 'visible';
 
-  if (isOpen) {
+  if (isOpen && !deferUI) {
     const wasBottom = nearBottom();
     renderMessages();
     if (wasBottom) scrollToBottom(true);
     else el.jump.hidden = false;
   }
   if (viewing) {
-    markRead(other);
+    if (!deferUI) markRead(other);
   } else {
     state.unread.set(other, (state.unread.get(other) || 0) + 1);
-    blip();
-    notify(displayName(state.contacts.get(other) || { username: 'New message' }), snippet(m), other);
+    if (!deferUI) {
+      blip();
+      notify(displayName(state.contacts.get(other) || { username: 'New message' }), snippet(m), other);
+    }
   }
-  renderContacts();
-  renderHeader();
-  updateTitle();
+  if (!deferUI) {
+    renderContacts();
+    renderHeader();
+    updateTitle();
+  }
+  return { other, isOpen, viewing };
 }
 
 // A message changed: read receipt, or unsent.
@@ -1182,7 +1239,7 @@ function retry(id) {
  * Purpose: Marks incoming messages as read.
  * @param {*} id - Input used by this function.
  */
-async function markRead(id) {
+async function markRead(id, { deferUI = false } = {}) {
   if (!id || id !== state.activeId || document.visibilityState !== 'visible') return;
   const c = convo(id);
   const now = new Date().toISOString();
@@ -1192,8 +1249,10 @@ async function markRead(id) {
   }
   if (!changed) return;
   state.unread.set(id, 0);
-  renderContacts();
-  updateTitle();
+  if (!deferUI) {
+    renderContacts();
+    updateTitle();
+  }
   const { error } = await sb.from('messages').update({ read_at: now })
     .eq('receiver_id', state.me.id).eq('sender_id', id).is('read_at', null);
   if (error) console.warn('markRead', error);
@@ -1350,13 +1409,32 @@ function cachedUrl(bucket, path) {
  * @param {*} bucket - Input used by this function.
  * @param {*} path - Input used by this function.
  */
+const mediaUrlRequests = new Map();
+
 async function mediaUrl(bucket, path) {
   const hit = cachedUrl(bucket, path);
   if (hit) return hit;
-  const { data, error } = await sb.storage.from(bucket).createSignedUrl(path, SIGNED_URL_SECONDS);
-  if (error) throw error;
-  urlCache.set(`${bucket}:${path}`, { url: data.signedUrl, expires: Date.now() + (SIGNED_URL_SECONDS - 300) * 1000 });
-  return data.signedUrl;
+
+  const key = `${bucket}:${path}`;
+  const pending = mediaUrlRequests.get(key);
+  if (pending) return pending;
+
+  const request = (async () => {
+    const { data, error } = await sb.storage.from(bucket).createSignedUrl(path, SIGNED_URL_SECONDS);
+    if (error) throw error;
+    urlCache.set(key, {
+      url: data.signedUrl,
+      expires: Date.now() + (SIGNED_URL_SECONDS - 300) * 1000,
+    });
+    return data.signedUrl;
+  })();
+
+  mediaUrlRequests.set(key, request);
+  try {
+    return await request;
+  } finally {
+    if (mediaUrlRequests.get(key) === request) mediaUrlRequests.delete(key);
+  }
 }
 /**
  * Purpose: Handles the photo url operation. Read the steps in the function body to see how the operation is performed.
@@ -1623,7 +1701,6 @@ async function openConvo(id) {
   const marker = el.messages.querySelector('.unread-sep');
   if (marker) {
     marker.scrollIntoView({ block: 'start' });
-    state.anchor = marker;          // keep it in view while photos above it load
     state.stickToBottom = nearBottom();
   } else {
     scrollToBottom();
@@ -1675,6 +1752,20 @@ function paintStatus(node, p) {
  */
 function renderMessages() {
   if (!state.activeId) return;
+
+  const box = el.messages;
+  const oldScrollTop = box.scrollTop;
+  const boxRect = box.getBoundingClientRect();
+  const wasAtBottom = nearBottom();
+  const visibleAnchor = [...box.querySelectorAll('.msg[data-id]')].find((node) => {
+    const rect = node.getBoundingClientRect();
+    return rect.bottom > boxRect.top + 1 && rect.top < boxRect.bottom - 1;
+  });
+  const anchorId = visibleAnchor?.dataset.id || null;
+  const anchorOffset = visibleAnchor
+    ? visibleAnchor.getBoundingClientRect().top - boxRect.top
+    : 0;
+
   const c = convo(state.activeId);
   const nodes = [];
 
@@ -1711,7 +1802,26 @@ function renderMessages() {
     const next = msgNodes[i + 1];
     node.classList.toggle('tail', !(next && next.classList.contains('cont')));
   });
-  el.messages.replaceChildren(...nodes);
+
+  box.replaceChildren(...nodes);
+
+  if (wasAtBottom) {
+    box.scrollTop = box.scrollHeight;
+    state.stickToBottom = true;
+    el.jump.hidden = true;
+  } else {
+    const retainedAnchor = anchorId
+      ? msgNodes.find((node) => node.dataset.id === anchorId)
+      : null;
+    if (retainedAnchor) {
+      const newOffset = retainedAnchor.getBoundingClientRect().top - box.getBoundingClientRect().top;
+      box.scrollTop = Math.max(0, oldScrollTop + newOffset - anchorOffset);
+    } else {
+      box.scrollTop = oldScrollTop;
+    }
+    state.stickToBottom = false;
+  }
+
   updateTypingRow(false);
 }
 
@@ -2000,10 +2110,6 @@ function repaint(c, m) {
  */
 let mediaLoadScrollFrame = 0;
 function onMediaLoad() {
-  if (state.anchor?.isConnected) {
-    state.anchor.scrollIntoView({ block: 'start' });
-    return;
-  }
   if (!state.stickToBottom || mediaLoadScrollFrame) return;
 
   // Coalesce several image/sticker load events into one scroll/layout pass.
@@ -2526,7 +2632,6 @@ function nearBottom() {
  * Purpose: Moves the interface to to bottom.
  */
 function scrollToBottom(smooth = false) {
-  state.anchor = null;
   el.messages.scrollTo({ top: el.messages.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
   state.stickToBottom = true;
   el.jump.hidden = true;
@@ -3353,94 +3458,136 @@ function fakeWave(seed, n) {
   return Array.from({ length: n }, () => { h = (h * 1103515245 + 12345) >>> 0; return 0.25 + (h % 1000) / 1333; });
 }
 
-const rec = { mr: null, stream: null, chunks: [], start: 0, timer: null, ctx: null, analyser: null, levels: [] };
+const rec = { mr: null, stream: null, chunks: [], start: 0, timer: null, ctx: null, analyser: null, levels: [], starting: false };
 
 /**
  * Purpose: Starts or enables recording.
  */
 async function startRecording() {
-  if (rec.mr || !state.activeId) return;
+  if (rec.mr || rec.starting || !state.activeId) return;
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
     toast("This browser can't record voice messages.");
     return;
   }
 
-  // Request the native Android permission only when the user taps the mic.
-  const microphoneGranted = await requestAndroidPermission('microphone');
-  if (!microphoneGranted) {
-    toast('Microphone permission is needed to record voice messages. Enable it in Android app settings.');
-    return;
-  }
+  const conversationId = state.activeId;
+  let stream = null;
+  let mr = null;
+  let audioContext = null;
+  rec.starting = true;
+  el.mic.disabled = true;
+  toast('Requesting microphone access…');
 
-  let stream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-  } catch (err) {
-    toast(err?.name === 'NotFoundError' ? "Couldn't find a microphone."
-      : 'Microphone access is blocked. Allow it in your browser settings to send voice messages.');
-    return;
-  }
-  const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm']
-    .find((t) => MediaRecorder.isTypeSupported?.(t));
-  const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
-  Object.assign(rec, { mr, stream, chunks: [], start: Date.now(), levels: [] });
-  mr.addEventListener('dataavailable', (e) => { if (e.data.size) rec.chunks.push(e.data); });
-  // One chunk per second is enough for uploads and avoids frequent dataavailable events.
-  mr.start(1000);
-  try {
-    rec.ctx = new AudioContext({ latencyHint: 'interactive' });
-    rec.analyser = rec.ctx.createAnalyser();
-    rec.analyser.fftSize = 256;
-    rec.analyser.smoothingTimeConstant = 0.78;
-    rec.ctx.createMediaStreamSource(stream).connect(rec.analyser);
-  } catch { /* the waveform is optional */ }
+    // Request native permission only after a deliberate microphone tap.
+    const microphoneGranted = await requestAndroidPermission('microphone');
+    if (!microphoneGranted) {
+      toast('Microphone permission is needed to record voice messages. Enable it in Android app settings.');
+      return;
+    }
 
-  stopAudio();
-  closeTrays();
-  el.composer.classList.add('recording');
-  el.composeTools.hidden = true;
-  el.recBar.hidden = false;
-  el.mic.hidden = true;
-  el.send.hidden = false;
-  el.send.disabled = false;
-  el.send.setAttribute('aria-label', 'Send voice message');
-  el.recWave.replaceChildren();
-  el.recTime.textContent = '0:00';
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true },
+    });
+    if (state.activeId !== conversationId) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
 
-  // Reuse a fixed set of bars instead of creating and removing DOM nodes
-  // on every sample. This keeps the recording animation light on phones.
-  const waveformValues = new Array(48).fill(0.1);
-  const waveformBars = waveformValues.map(() => {
-    const bar = document.createElement('i');
-    bar.style.height = '10%';
-    return bar;
-  });
-  el.recWave.replaceChildren(...waveformBars);
+    const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm']
+      .find((candidate) => MediaRecorder.isTypeSupported?.(candidate));
+    mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+    Object.assign(rec, { mr, stream, chunks: [], start: Date.now(), levels: [] });
+    mr.addEventListener('dataavailable', (event) => {
+      if (event.data.size) rec.chunks.push(event.data);
+    });
+    mr.start(1000);
 
-  const buf = new Uint8Array(256);
-  rec.timer = setInterval(() => {
-    const secs = (Date.now() - rec.start) / 1000;
-    el.recTime.textContent = fmtDuration(secs);
-    let level = 0;
-    if (rec.analyser) {
-      rec.analyser.getByteTimeDomainData(buf);
-      let sum = 0;
-      for (let i = 0; i < buf.length; i += 1) {
-        const sample = (buf[i] - 128) / 128;
-        sum += sample * sample;
+    // The waveform is optional; audio capture continues if Web Audio is unavailable.
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (AudioContextClass) {
+        audioContext = new AudioContextClass({ latencyHint: 'balanced' });
+        rec.ctx = audioContext;
+        rec.analyser = audioContext.createAnalyser();
+        rec.analyser.fftSize = 256;
+        rec.analyser.smoothingTimeConstant = 0.78;
+        audioContext.createMediaStreamSource(stream).connect(rec.analyser);
       }
-      level = Math.min(1, Math.sqrt(sum / buf.length) * 5);
+    } catch {
+      rec.ctx = null;
+      rec.analyser = null;
+      audioContext?.close().catch(() => {});
     }
 
-    rec.levels.push(level);
-    waveformValues.shift();
-    waveformValues.push(level);
-    for (let i = 0; i < waveformBars.length; i += 1) {
-      waveformBars[i].style.height = Math.max(10, waveformValues[i] * 100) + '%';
-    }
+    stopAudio();
+    closeTrays();
+    el.composer.classList.add('recording');
+    el.composeTools.hidden = true;
+    el.recBar.hidden = false;
+    el.mic.hidden = true;
+    el.send.hidden = false;
+    el.send.disabled = false;
+    el.send.setAttribute('aria-label', 'Send voice message');
+    el.recWave.replaceChildren();
+    el.recTime.textContent = '0:00';
 
-    if (secs >= MAX_VOICE_SECONDS) finishRecording(true);
-  }, 200);
+    // Animate a fixed set of bars with transforms (not repeated layout changes).
+    const waveformValues = new Array(48).fill(0.1);
+    const waveformBars = waveformValues.map(() => {
+      const bar = document.createElement('i');
+      bar.style.height = '100%';
+      bar.style.transformOrigin = 'center';
+      bar.style.transform = 'scaleY(0.1)';
+      return bar;
+    });
+    el.recWave.replaceChildren(...waveformBars);
+
+    const buffer = new Uint8Array(256);
+    rec.timer = setInterval(() => {
+      const seconds = (Date.now() - rec.start) / 1000;
+      el.recTime.textContent = fmtDuration(seconds);
+      let level = 0;
+      if (rec.analyser) {
+        rec.analyser.getByteTimeDomainData(buffer);
+        let sum = 0;
+        for (let i = 0; i < buffer.length; i += 1) {
+          const sample = (buffer[i] - 128) / 128;
+          sum += sample * sample;
+        }
+        level = Math.min(1, Math.sqrt(sum / buffer.length) * 5);
+      }
+
+      rec.levels.push(level);
+      waveformValues.shift();
+      waveformValues.push(level);
+      for (let i = 0; i < waveformBars.length; i += 1) {
+        const scale = Math.max(0.1, waveformValues[i]);
+        waveformBars[i].style.transform = `scaleY(${scale})`;
+      }
+
+      if (seconds >= MAX_VOICE_SECONDS) finishRecording(true);
+    }, 250);
+  } catch (error) {
+    try {
+      if (mr && mr.state !== 'inactive') mr.stop();
+    } catch { /* recorder may not have started */ }
+    stream?.getTracks().forEach((track) => track.stop());
+    audioContext?.close().catch(() => {});
+    if (rec.mr === mr) {
+      clearInterval(rec.timer);
+      Object.assign(rec, {
+        mr: null, stream: null, chunks: [], ctx: null, analyser: null,
+        timer: null, levels: [],
+      });
+    }
+    toast(error?.name === 'NotAllowedError'
+      ? 'Microphone access was denied. Allow it in your browser settings.'
+      : `Could not start recording: ${error?.message || 'check microphone access'}`);
+  } finally {
+    rec.starting = false;
+    el.mic.disabled = false;
+  }
 }
 
 /**
@@ -3464,7 +3611,7 @@ function finishRecording(sendIt) {
   clearInterval(rec.timer);
   rec.stream?.getTracks().forEach((t) => t.stop());
   rec.ctx?.close().catch(() => {});
-  Object.assign(rec, { mr: null, stream: null, ctx: null, analyser: null, timer: null });
+  Object.assign(rec, { mr: null, stream: null, ctx: null, analyser: null, timer: null, starting: false });
   el.composer.classList.remove('recording');
   el.composeTools.hidden = false;
   el.recBar.hidden = true;
@@ -3678,14 +3825,6 @@ function wireEvents() {
   });
   window.addEventListener('resize', closeMenu);
 
-  // When the tab becomes visible again, immediately recover any unread messages.
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
-      pollIncomingMessages();
-      if (Date.now() - state.lastSync > 3000) syncMissed();
-    }
-  });
-
   // scrolling: load older messages near the top, track "stuck to bottom"
   el.messages.addEventListener('scroll', () => {
     closeMenu();
@@ -3694,10 +3833,6 @@ function wireEvents() {
     if (el.messages.scrollTop < 120) loadOlder();
   }, { passive: true });
   el.jump.addEventListener('click', () => scrollToBottom(true));
-  // once you scroll yourself, stop holding the "Unread messages" line in place
-  for (const ev of ['wheel', 'touchstart', 'keydown']) {
-    el.messages.addEventListener(ev, () => { state.anchor = null; }, { passive: true });
-  }
 
   // drag & drop photos
   let dragDepth = 0;
@@ -3725,13 +3860,17 @@ function wireEvents() {
     else closeTrays();
   });
 
-  // coming back to the tab: catch up and mark as read
+  // One resume handler avoids duplicate catch-up and read-receipt work.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible' || !state.me) return;
+    pollIncomingMessages();
     markRead(state.activeId);
     syncMissed();
   });
-  window.addEventListener('online', () => syncMissed());
+  window.addEventListener('online', () => {
+    pollIncomingMessages();
+    syncMissed();
+  });
   window.addEventListener('pagehide', () => {
     if (state.me) sb.from('profiles').update({ last_seen: new Date().toISOString() }).eq('id', state.me.id).then(() => {});
   });
