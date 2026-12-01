@@ -261,7 +261,17 @@ html, body { background: #07050d; }
   font-weight: 400;
   line-height: 1.08;
 }
-.anniversary-date { margin: 11px 0 26px; color: #d6c2dc; font-size: 13px; }
+.anniversary-date { margin: 11px 0 12px; color: #d6c2dc; font-size: 13px; }
+.anniversary-storage { display: flex; align-items: center; gap: 13px; margin: 0 0 21px; }
+.anniversary-storage-ring { display: grid; place-items: center; position: relative; flex: 0 0 78px; width: 78px; height: 78px; border-radius: 50%; background: conic-gradient(#ff2e9a 0deg, #2f6bff var(--storage-progress, 0deg), rgb(255 255 255 / .10) var(--storage-progress, 0deg) 360deg); transform: rotate(-90deg); }
+.anniversary-storage-ring::before { content: ""; position: absolute; inset: 7px; border-radius: inherit; background: #100c1a; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .07); }
+.anniversary-storage-ring > div { position: relative; z-index: 1; display: grid; justify-items: center; gap: 2px; transform: rotate(90deg); }
+.anniversary-storage-ring strong { color: #f4eefc; font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.anniversary-storage-ring small { color: #9a8fb8; font-size: 8px; letter-spacing: .1em; text-transform: uppercase; }
+.anniversary-storage-copy { display: grid; gap: 4px; min-width: 0; }
+.anniversary-storage-copy p { margin: 0; color: #f4eefc; font-size: 14px; }
+.anniversary-storage-copy p span, .anniversary-storage-copy > span { color: #b2a5ca; font-size: 11px; }
+.anniversary-storage-copy > small { color: #7f7599; font-size: 9px; }
 .timer-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -2987,6 +2997,7 @@ body::after { content: ""; position: fixed; z-index: 9999; inset: 0; pointer-eve
   .home-calendar-panel .calendar-toolbar .space-inline .space-button:last-child { margin-left: auto; }
   .home-calendar-panel .calendar-day { min-height: 54px; padding: 4px 3px; }
   .home-calendar-panel .calendar-selected { grid-template-columns: 1fr; }
+  .anniversary-storage { gap: 11px; margin-bottom: 17px; }
   .home-stats-card { grid-template-columns: 1fr 1.4fr; gap: 8px 12px; padding: 14px; }
   .home-stats-card > .space-eyebrow { grid-column: 1; grid-row: 1; }
   .home-stats-card > h2 { grid-column: 1; grid-row: 2; font-size: 16px; }
