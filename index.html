@@ -34,13 +34,18 @@
 
   <!-- ============ LOGIN ============ -->
   <main id="login" class="login" hidden>
-    <div class="login-art" aria-hidden="true">
-      <img class="hero-logo" src="logo.svg" alt="">
+    <div class="login-art">
+      <div class="login-copy">
+        <span class="login-kicker">A PRIVATE SPACE FOR TWO</span>
+        <h2>Our little corner<br>of the world.</h2>
+        <p>Your photos, memories, and plans, kept together.</p>
+      </div>
     </div>
 
     <form id="login-form" class="login-card" novalidate>
-      <h1 class="brand app-name">chat</h1>
-      <p class="lede app-tagline"></p>
+      <span class="login-brand app-name">Lovers</span>
+      <h1 class="login-title">Welcome back</h1>
+      <p class="lede">Log in to open your corner.</p>
 
       <label class="field">
         <span>Email address</span>
@@ -211,8 +216,8 @@
         <section id="space-home" class="space-view" hidden>
           <div class="home-layout">
             <article class="space-card anniversary-card">
-              <p class="space-eyebrow">THE STORY SO FAR</p>
-              <h2>Every second<br>is part of the story.</h2>
+              <p class="space-eyebrow">OUR CORNER</p>
+              <h2>Everything we share,<br>in one place.</h2>
               <p class="anniversary-date">Counting from 22 November 2026</p>
               <div class="timer-grid" aria-live="off">
                 <div class="timer-unit"><strong id="timer-years">0</strong><span>Years</span></div>
@@ -226,14 +231,15 @@
 
             <div class="home-side">
               <article class="space-card">
-                <p class="space-eyebrow">COMING UP</p>
+                <p class="space-eyebrow">CALENDAR</p>
                 <h2>Dates to look forward to</h2>
                 <div id="upcoming-events" class="upcoming-list"></div>
                 <button id="home-add-event" class="space-button ghost" type="button" style="margin-top:18px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg> Add a date</button>
+                <button class="space-button ghost" type="button" data-space="calendar" style="margin:10px 0 0 8px">Open calendar</button>
               </article>
 
               <article class="space-card home-stats-card">
-                <p class="space-eyebrow">OUR LITTLE COUNTS</p>
+                <p class="space-eyebrow">OUR CORNER</p>
                 <h2>What we've shared</h2>
                 <div class="home-stats-grid">
                   <div class="home-stat"><strong id="home-message-count">—</strong><span>Messages sent</span></div>
@@ -244,7 +250,7 @@
 
               <section class="storage-panel storage-capacity-panel home-storage-card" aria-label="Shared storage">
                 <div class="storage-panel-heading">
-                  <div><p class="storage-eyebrow">FILE STORAGE</p><h3>Your shared space</h3></div>
+                  <div><p class="storage-eyebrow">STORAGE</p><h3>Your shared space</h3></div>
                   <span class="storage-plan-pill">FREE PLAN</span>
                 </div>
                 <div id="storage-ring" class="storage-ring"><div><strong id="storage-ring-percent">—</strong><small>used</small></div></div>
@@ -896,3 +902,4 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
+
