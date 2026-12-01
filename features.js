@@ -17,6 +17,7 @@ const STORAGE_LIMITS = {
   database: 500 * 1024 * 1024,
 };
 const SIGNED_URL_BATCH_SIZE = 4;
+const EVENT_COLORS = { pink: '#d579a5', blue: '#718fc9' };
 /**
  * Purpose: Finds one page element using its CSS selector.
  * @param {*} id - Input used by this function.
@@ -30,6 +31,7 @@ const state = {
   month: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   selectedDate: dateISO(new Date()),
   events: [],
+  editingEventId: null,
   tasks: [],
   photos: [],
   albums: [],
@@ -266,6 +268,7 @@ function showPage(page) {
   if (page === 'home') {
     renderHome();
     loadHomeStats();
+    loadStorageDashboard();
   }
   if (page === 'saved') loadSavedMessages();
   if (page === 'notes') loadNotes();
@@ -387,6 +390,7 @@ function resetSpace() {
   state.channel = null;
   state.user = null;
   state.events = [];
+  state.editingEventId = null;
   state.tasks = [];
   state.photos = [];
   state.albums = [];
@@ -696,7 +700,16 @@ function renderSelectedDate() {
     remove.setAttribute('aria-label', `Delete ${event.title}`);
     remove.innerHTML = icons.trash;
     remove.addEventListener('click', () => deleteEvent(event));
-    row.append(bar, copy, remove);
+    const actions = document.createElement('div');
+    actions.className = 'calendar-event-actions';
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'calendar-edit';
+    edit.setAttribute('aria-label', `Edit ${event.title}`);
+    edit.innerHTML = icons.edit;
+    edit.addEventListener('click', () => openEventDialog(event));
+    actions.append(edit, remove);
+    row.append(bar, copy, actions);
     list.append(row);
   }
 }
@@ -718,10 +731,36 @@ async function deleteEvent(event) {
 /**
  * Purpose: Opens or displays the event dialog view and prepares the data it needs.
  */
-function openEventDialog() {
+function closestEventColor(color) {
+  const value = String(color || '').replace('#', '');
+  if (!/^[0-9a-f]{6}$/i.test(value)) return EVENT_COLORS.pink;
+  const rgb = [0, 2, 4].map((offset) => Number.parseInt(value.slice(offset, offset + 2), 16));
+  const distance = (hex) => {
+    const target = [0, 2, 4].map((offset) => Number.parseInt(hex.slice(offset + 1, offset + 3), 16));
+    return rgb.reduce((sum, channel, index) => sum + (channel - target[index]) ** 2, 0);
+  };
+  return distance(EVENT_COLORS.blue) < distance(EVENT_COLORS.pink) ? EVENT_COLORS.blue : EVENT_COLORS.pink;
+}
+
+function setEventColor(color) {
+  const selected = closestEventColor(color);
+  const input = document.querySelector(`input[name="event-color"][value="${selected}"]`);
+  if (input) input.checked = true;
+  document.querySelectorAll('.event-color-option').forEach((option) => {
+    option.classList.toggle('selected', option.contains(input));
+  });
+}
+
+function openEventDialog(event = null) {
   $('event-form').reset();
-  $('event-date').value = state.selectedDate;
-  $('event-color').value = '#ff168f';
+  state.editingEventId = event?.id || null;
+  $('event-dialog-title').textContent = event ? 'Edit calendar event' : 'Add a date to remember';
+  $('event-submit').textContent = event ? 'Save changes' : 'Save date';
+  $('event-title').value = event?.title || '';
+  $('event-date').value = event?.event_date?.slice(0, 10) || state.selectedDate;
+  $('event-description').value = event?.description || '';
+  $('event-repeat').checked = Boolean(event?.repeat_yearly);
+  setEventColor(event?.color || EVENT_COLORS.pink);
   $('event-dialog').showModal();
 }
 
@@ -739,13 +778,18 @@ async function saveEvent(event) {
     title,
     description: $('event-description').value.trim(),
     event_date: eventDate,
-    color: $('event-color').value,
+    color: document.querySelector('input[name="event-color"]:checked')?.value || EVENT_COLORS.pink,
     repeat_yearly: $('event-repeat').checked,
     created_by: state.user.id,
   };
-  const { data, error } = await sb.from('relationship_events').insert(record).select().single();
+  const query = state.editingEventId
+    ? sb.from('relationship_events').update(record).eq('id', state.editingEventId)
+    : sb.from('relationship_events').insert(record);
+  const { data, error } = await query.select().single();
   if (error) return toast(`Couldn't save event: ${error.message}`);
-  state.events.push(data);
+  if (state.editingEventId) state.events = state.events.map((item) => item.id === data.id ? data : item);
+  else state.events.push(data);
+  state.editingEventId = null;
   state.events.sort((a, b) => a.event_date.localeCompare(b.event_date));
   state.selectedDate = eventDate;
   const date = parseDate(eventDate);
@@ -760,6 +804,9 @@ async function saveEvent(event) {
  * Purpose: Connects the calendar controls or events to their handlers.
  */
 function wireCalendar() {
+  document.querySelectorAll('input[name="event-color"]').forEach((input) => {
+    input.addEventListener('change', () => setEventColor(input.value));
+  });
   $('calendar-prev').addEventListener('click', () => {
     state.month = new Date(state.month.getFullYear(), state.month.getMonth() - 1, 1);
     state.selectedDate = dateISO(state.month);
@@ -781,6 +828,7 @@ function wireCalendar() {
     openEventDialog();
   });
   $('event-close').addEventListener('click', () => $('event-dialog').close());
+  $('event-dialog').addEventListener('close', () => { state.editingEventId = null; });
   $('event-form').addEventListener('submit', saveEvent);
 }
 
@@ -2389,6 +2437,7 @@ async function loadStorageDashboard() {
   if (!state.user || state.loadingStorage) return;
   state.loadingStorage = true;
   $('storage-updated').textContent = 'Refreshing live project data…';
+  if ($('home-storage-used')) $('home-storage-used').textContent = 'Updating…';
 
   const [usageResult, photosResult, videosResult, thumbnailsResult] = await Promise.all([
     sb.rpc('get_lovers_storage_usage'),
@@ -2402,6 +2451,8 @@ async function loadStorageDashboard() {
 
   if (usageResult.error) {
     $('storage-updated').textContent = 'Usage data could not be loaded.';
+    if ($('home-storage-used')) $('home-storage-used').textContent = 'Usage unavailable';
+    if ($('home-storage-available')) $('home-storage-available').textContent = 'Try refreshing the storage details.';
     toast('Storage dashboard: ' + usageResult.error.message);
     return;
   }
@@ -2443,6 +2494,12 @@ function renderStorageDashboard(rows, photoCount, thumbnailCount, videoCount) {
   $('storage-file-count').textContent = storageFiles.toLocaleString() + ' stored files';
   $('storage-ring-percent').textContent = storagePercent.toFixed(1) + '%';
   $('storage-ring').style.setProperty('--storage-progress', (storagePercent * 3.6) + 'deg');
+  if ($('home-storage-used')) $('home-storage-used').textContent = `${formatStorageBytes(storageBytes)} of ${formatStorageBytes(STORAGE_LIMITS.storage)}`;
+  if ($('home-storage-available')) $('home-storage-available').textContent = `${formatStorageBytes(available)} available`;
+  if ($('home-storage-fill')) {
+    $('home-storage-fill').style.width = storagePercent + '%';
+    $('home-storage-track').setAttribute('aria-valuenow', storagePercent.toFixed(1));
+  }
 
   $('storage-db-used').textContent = formatStorageBytes(database.bytes);
   $('storage-db-limit').textContent = 'of ' + formatStorageBytes(STORAGE_LIMITS.database);

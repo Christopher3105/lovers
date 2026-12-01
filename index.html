@@ -9,7 +9,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#24172e">
+  <meta name="theme-color" content="#17151c">
   <meta name="robots" content="noindex">
   <!-- The app's name comes from config.js. The logo is logo.svg (favicon: favicon.svg). -->
   <title>chat</title>
@@ -21,9 +21,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&family=Shrikhand&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&display=swap">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="features.css">
+  <link rel="stylesheet" href="design-system.css">
   <script type="module" src="app.js"></script>
   <script type="module" src="features.js"></script>
 </head>
@@ -235,13 +236,18 @@
               </article>
 
               <article class="space-card home-stats-card">
-                <p class="space-eyebrow">OUR LITTLE COUNTS</p>
+                <p class="space-eyebrow">OUR CORNER</p>
                 <h2>What we've shared</h2>
                 <div class="home-stats-grid">
                   <div class="home-stat"><strong id="home-message-count">—</strong><span>Messages sent</span></div>
                   <div class="home-stat"><strong id="home-media-count">—</strong><span>Media shared</span></div>
                 </div>
                 <p id="home-stats-updated" class="home-stats-note">Counting your shared messages and media…</p>
+                <div class="home-storage-summary" aria-live="polite">
+                  <div class="home-storage-heading"><span>Shared storage</span><strong id="home-storage-used">Loading…</strong></div>
+                  <div id="home-storage-track" class="home-storage-track" role="progressbar" aria-label="Shared storage used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="home-storage-fill"></i></div>
+                  <div class="home-storage-foot"><span id="home-storage-available">Checking available space…</span><button class="home-storage-link" type="button" data-space="storage">Storage details <span aria-hidden="true">→</span></button></div>
+                </div>
               </article>
             </div>
           </div>
@@ -674,7 +680,7 @@
 
   <dialog id="event-dialog" class="space-dialog">
     <form id="event-form">
-      <h2>Add a date to remember</h2>
+      <h2 id="event-dialog-title">Add a date to remember</h2>
       <label class="space-field">Event name
         <input id="event-title" type="text" maxlength="100" placeholder="Give this day a name" required>
       </label>
@@ -684,13 +690,17 @@
       <label class="space-field">A note (optional)
         <textarea id="event-description" maxlength="500" placeholder="Why is this day special?"></textarea>
       </label>
-      <label class="space-field">Event colour
-        <input id="event-color" type="color" value="#ff168f" style="height:44px;padding:4px">
-      </label>
+      <fieldset class="space-field event-color-field">
+        <legend>Event colour</legend>
+        <div class="event-color-options" role="radiogroup" aria-label="Event colour">
+          <label class="event-color-option event-color-pink"><input type="radio" name="event-color" value="#d579a5" checked><span class="event-color-swatch"></span> Pink</label>
+          <label class="event-color-option event-color-blue"><input type="radio" name="event-color" value="#718fc9"><span class="event-color-swatch"></span> Blue</label>
+        </div>
+      </fieldset>
       <label class="space-check"><input id="event-repeat" type="checkbox"> Repeat this date every year</label>
       <div class="space-dialog-actions">
         <button id="event-close" class="space-button ghost" type="button">Cancel</button>
-        <button class="space-button" type="submit">Save date</button>
+        <button id="event-submit" class="space-button" type="submit">Save date</button>
       </div>
     </form>
   </dialog>

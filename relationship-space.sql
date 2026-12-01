@@ -235,8 +235,8 @@ grant select, insert, update, delete on public.relationship_daily_checkins to au
 insert into public.relationship_events
   (title, description, event_date, color, repeat_yearly, created_by)
 values
-  ('My husband''s birthday', 'A day to celebrate him.', date '2000-03-05', '#1677ff', true, null),
-  ('My wife''s birthday', 'A day to celebrate her.', date '2000-03-19', '#ff2a9d', true, null)
+  ('My husband''s birthday', 'A day to celebrate him.', date '2000-03-05', '#718fc9', true, null),
+  ('My wife''s birthday', 'A day to celebrate her.', date '2000-03-19', '#d579a5', true, null)
 on conflict (title, event_date) do nothing;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -542,8 +542,8 @@ grant select, insert, delete on public.relationship_photos to authenticated;
 insert into public.relationship_events
   (title, description, event_date, color, repeat_yearly, created_by)
 values
-  ('My husband''s birthday', 'A day to celebrate him.', date '2000-03-05', '#1677ff', true, null),
-  ('My wife''s birthday', 'A day to celebrate her.', date '2000-03-19', '#ff2a9d', true, null)
+  ('My husband''s birthday', 'A day to celebrate him.', date '2000-03-05', '#718fc9', true, null),
+  ('My wife''s birthday', 'A day to celebrate her.', date '2000-03-19', '#d579a5', true, null)
 on conflict (title, event_date) do nothing;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
