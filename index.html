@@ -476,6 +476,13 @@
               <label class="space-field">Title (optional)
                 <input id="voice-title" type="text" maxlength="120" placeholder="Give this recording a name">
               </label>
+              <label class="space-field">Whose voice is it?
+                <select id="voice-owner" required>
+                  <option value="">Choose a collection</option>
+                  <option value="husband">Voices by husband</option>
+                  <option value="princess">Voices by princess</option>
+                </select>
+              </label>
               <div class="space-inline">
                 <input id="voice-file" type="file" accept="audio/*,.webm,.ogg,.m4a,.mp3,.aac,.wav,.flac" multiple hidden>
                 <button id="voice-select" class="space-button secondary" type="button">Choose recordings</button>
@@ -501,7 +508,40 @@
               </label>
               <p id="voice-count" class="gallery-count">0 recordings</p>
             </div>
-            <div id="voice-grid" class="voice-library-grid"></div>
+
+            <div class="voice-library-sections">
+              <section class="voice-library-section" aria-labelledby="voice-husband-heading">
+                <div class="voice-library-section-head">
+                  <div>
+                    <h3 id="voice-husband-heading">Voices by husband</h3>
+                    <p>Recordings saved in husband's collection.</p>
+                  </div>
+                  <span id="voice-husband-count" class="gallery-count">0 recordings</span>
+                </div>
+                <div id="voice-grid-husband" class="voice-library-grid"></div>
+              </section>
+
+              <section class="voice-library-section" aria-labelledby="voice-princess-heading">
+                <div class="voice-library-section-head">
+                  <div>
+                    <h3 id="voice-princess-heading">Voices by princess</h3>
+                    <p>Recordings saved in princess's collection.</p>
+                  </div>
+                  <span id="voice-princess-count" class="gallery-count">0 recordings</span>
+                </div>
+                <div id="voice-grid-princess" class="voice-library-grid"></div>
+              </section>
+
+              <section id="voice-unassigned-section" class="voice-library-section voice-unassigned-section" aria-labelledby="voice-unassigned-heading" hidden>
+                <div class="voice-library-section-head">
+                  <div>
+                    <h3 id="voice-unassigned-heading">Needs a category</h3>
+                    <p>Assign older recordings to one of the two collections.</p>
+                  </div>
+                </div>
+                <div id="voice-grid-unassigned" class="voice-library-grid"></div>
+              </section>
+            </div>
           </article>
         </section>
 
@@ -733,6 +773,24 @@
         <button id="gallery-album-delete" class="space-button ghost danger" type="button" hidden>Delete album</button>
         <button id="gallery-album-cancel" class="space-button ghost" type="button">Cancel</button>
         <button class="space-button" type="submit">Save album</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="voice-owner-dialog" class="space-dialog" aria-labelledby="voice-owner-dialog-title">
+    <form id="voice-owner-dialog-form">
+      <h2 id="voice-owner-dialog-title">Save this voice to…</h2>
+      <p class="space-muted">Choose which collection this recording belongs to.</p>
+      <label class="space-field">Voice collection
+        <select id="voice-owner-dialog-select" required>
+          <option value="">Choose a collection</option>
+          <option value="husband">Voices by husband</option>
+          <option value="princess">Voices by princess</option>
+        </select>
+      </label>
+      <div class="space-dialog-actions">
+        <button id="voice-owner-dialog-cancel" class="space-button ghost" type="button">Cancel</button>
+        <button class="space-button" type="submit">Save voice</button>
       </div>
     </form>
   </dialog>
