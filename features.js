@@ -266,6 +266,7 @@ function showPage(page) {
   if (page === 'home') {
     renderHome();
     loadHomeStats();
+    loadStorageDashboard();
   }
   if (page === 'saved') loadSavedMessages();
   if (page === 'notes') loadNotes();
@@ -721,7 +722,7 @@ async function deleteEvent(event) {
 function openEventDialog() {
   $('event-form').reset();
   $('event-date').value = state.selectedDate;
-  $('event-color').value = '#ff168f';
+  $('event-color').value = '#ff2e9a';
   $('event-dialog').showModal();
 }
 
@@ -2598,6 +2599,7 @@ async function optimizeExistingGalleryPhotos() {
  */
 function wireStorageDashboard() {
   $('storage-refresh')?.addEventListener('click', loadStorageDashboard);
+  $('home-storage-refresh')?.addEventListener('click', loadStorageDashboard);
   $('storage-optimize-button')?.addEventListener('click', optimizeExistingGalleryPhotos);
   $('storage-stop-optimization')?.addEventListener('click', () => {
     if (state.thumbnailJob) {
