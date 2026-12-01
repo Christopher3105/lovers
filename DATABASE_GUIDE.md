@@ -43,7 +43,8 @@ Do not delete the thumbnail table just because it is not visible as a separate p
 | `relationship-space.sql` | Historical setup for the shared space. | Legacy only. It includes retired table definitions; do not run it on the current database. |
 | `relationship-tools.sql` | Shared notes and saved messages. | The current database already contains both tables. |
 | `20261130193000_add_saved_reaction_preferences.sql` | Adds the per-profile `reaction_emojis` preference (1–5 emoji choices). | Applied to the current database; it reuses the existing profile self-update policy. |
-| `20261130195000_limit_saved_reactions_to_five.sql` | Trims older preferences to five emojis and enforces the five-choice maximum. | Applied to the current database. |
+| `20261130195000_limit_saved_reactions_to_five.sql` | Historical migration that trimmed saved quick reactions to five. | Superseded by the removal migration below; do not edit historical migrations. |
+| `20261201090000_remove_saved_reaction_preferences.sql` | Removes the per-profile quick-reaction preference column and expands the message-reaction emoji length check. | Apply after the updated app is deployed; preserves rows in `public.reactions`. |
 | `gallery-albums.sql` | Albums and the photo-to-album link. | Already applied to the current project. |
 | `gallery-thumbnails-and-storage.sql` | Thumbnail records and storage usage function. | Already applied to the current project. |
 | `gallery-videos.sql` | Video fields and related index for gallery media. | Already applied to the current project. |
