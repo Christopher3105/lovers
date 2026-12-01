@@ -265,6 +265,10 @@ function installViewportKeyboardFix() {
 
 let nativePushListenersReady = false;
 let pushRegistrationResolver = null;
+let nativePushLastError = '';
+
+const NATIVE_PUSH_SETUP_HELP =
+  'Android push notifications need Firebase configured for com.christopher3105.lovers. The current APK was built without google-services.json, so registration was stopped safely. Add the Firebase Android configuration and rebuild Lovers.';
 
 /**
  * Register this Android installation with Firebase and save its FCM token
@@ -274,14 +278,30 @@ let pushRegistrationResolver = null;
 async function registerNativePushNotifications(requestPermission = false) {
   if (!window.Capacitor?.isNativePlatform?.() || !state.me?.id) return false;
 
+  nativePushLastError = '';
   try {
-    const { PushNotifications } = await import('./native-permissions.js');
+    const nativePush = await import('./native-permissions.js');
+
+    // Never call the native Firebase plugin when this APK has no matching
+    // google-services.json. Some Android/Firebase builds can terminate the
+    // process during registration when the default Firebase app is missing.
+    if (!nativePush.firebasePushConfigured) {
+      nativePushLastError = NATIVE_PUSH_SETUP_HELP;
+      console.warn(nativePushLastError);
+      store.set('chat:notify', 'off');
+      return false;
+    }
+
+    const { PushNotifications } = nativePush;
     let permission = await PushNotifications.checkPermissions();
 
     if (permission.receive !== 'granted' && requestPermission) {
       permission = await PushNotifications.requestPermissions();
     }
-    if (permission.receive !== 'granted') return false;
+    if (permission.receive !== 'granted') {
+      nativePushLastError = 'Android notification permission was not granted. Enable notifications for Lovers in Android Settings, then try again.';
+      return false;
+    }
 
     if (!nativePushListenersReady) {
       await PushNotifications.addListener('registration', async ({ value }) => {
@@ -334,17 +354,28 @@ async function registerNativePushNotifications(requestPermission = false) {
     const registrationResult = new Promise((resolve) => {
       pushRegistrationResolver = resolve;
     });
+    let timeoutId = null;
     const registrationTimeout = new Promise((resolve) => {
-      setTimeout(() => resolve(false), 15000);
+      timeoutId = setTimeout(() => resolve(false), 15000);
     });
 
-    await PushNotifications.register();
-    const registered = await Promise.race([registrationResult, registrationTimeout]);
-    pushRegistrationResolver = null;
-    return registered === true;
+    try {
+      await PushNotifications.register();
+      const registered = await Promise.race([registrationResult, registrationTimeout]);
+      if (!registered) {
+        nativePushLastError = 'Firebase did not return a device token. Check that the Firebase Android app matches com.christopher3105.lovers and that Google services are enabled.';
+      }
+      return registered === true;
+    } finally {
+      if (timeoutId !== null) clearTimeout(timeoutId);
+      pushRegistrationResolver = null;
+    }
   } catch (error) {
     pushRegistrationResolver = null;
-    console.warn('Lovers push notifications are not configured yet:', error);
+    nativePushLastError = error?.message
+      ? 'Android notification setup failed: ' + error.message
+      : 'Android notification setup failed. Check the Firebase Android configuration and try again.';
+    console.warn('Lovers push registration failed:', error);
     return false;
   }
 }
@@ -3230,7 +3261,7 @@ async function saveSettings(e) {
         el.setNotify.checked = false;
         const nativeApp = window.Capacitor?.isNativePlatform?.();
         throw new Error(nativeApp
-          ? 'Android could not register notifications. Check Lovers notification permission and finish the Firebase setup in ANDROID_BUILD.md.'
+          ? (nativePushLastError || 'Android could not register notifications. Check Android permission and Firebase setup.')
           : 'This browser blocked notifications. Allow them in the site settings, then try again.');
       }
     } else {
