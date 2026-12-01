@@ -511,6 +511,30 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .tray { height: 320px; border-top: 1px solid var(--line); background: var(--panel); }
 #sticker-tray { display: flex; flex-direction: column; }
 .tray-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px 0; }
+.sticker-collections {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px 12px 0;
+}
+.sticker-tab {
+  min-width: 0;
+  padding: 8px 5px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--raised);
+  color: var(--ash);
+  font-size: 12px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sticker-tab.active {
+  border-color: var(--pink);
+  background: color-mix(in srgb, var(--pink) 14%, var(--raised));
+  color: var(--pink-hi);
+}
 .tray-title { flex: 1; font-family: var(--display); font-size: 17px; color: var(--pink); }
 .chip {
   padding: 6px 14px;
@@ -552,6 +576,15 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   overflow-y: auto;
 }
 .sticker-grid button { aspect-ratio: 1; padding: 8px; border-radius: 14px; transition: background .15s; }
+.sticker-empty {
+  grid-column: 1 / -1;
+  align-self: center;
+  margin: 10px 4px;
+  color: var(--ash);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+}
 .sticker-grid button:hover { background: var(--raised); }
 .sticker-grid img { width: 100%; height: 100%; object-fit: contain; display: block; }
 
