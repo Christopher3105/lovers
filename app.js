@@ -2037,9 +2037,11 @@ async function saveMessagePhotoToGallery(m) {
     const extension = (m.image_path.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
     const types = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp' };
     const contentType = blob.type?.startsWith('image/') ? blob.type : (types[extension] || 'image/jpeg');
-    const path = `${state.me.id}/chat-${m.id}-${crypto.randomUUID()}.${extension || 'jpg'}`;
-    const { error: uploadError } = await sb.storage.from('relationship-gallery').upload(path, blob, {
-      contentType,
+    const sourceFile = new File([blob], `chat-photo.${extension || 'jpg'}`, { type: contentType });
+    const optimized = await prepareImage(sourceFile);
+    const path = `${state.me.id}/chat-${m.id}-${crypto.randomUUID()}.${optimized.ext}`;
+    const { error: uploadError } = await sb.storage.from('relationship-gallery').upload(path, optimized.blob, {
+      contentType: optimized.type,
       cacheControl: '3600',
       upsert: false,
     });
@@ -3105,7 +3107,9 @@ async function startRecording() {
   }
   const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm']
     .find((t) => MediaRecorder.isTypeSupported?.(t));
-  const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+  const recorderOptions = { audioBitsPerSecond: 48000 };
+  if (type) recorderOptions.mimeType = type;
+  const mr = new MediaRecorder(stream, recorderOptions);
   Object.assign(rec, { mr, stream, chunks: [], start: Date.now(), levels: [] });
   mr.addEventListener('dataavailable', (e) => { if (e.data.size) rec.chunks.push(e.data); });
   // One chunk per second is enough for uploads and avoids frequent dataavailable events.
