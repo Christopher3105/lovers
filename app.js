@@ -30,7 +30,7 @@ function loadFaceStickerSheet() {
         faceStickerSheetPromise = null;
         reject(new Error('The face sticker sheet could not be loaded.'));
       };
-      sheet.src = `${STICKER_PATH}my-face-sheet.png?v=20261201`;
+      sheet.src = `${STICKER_PATH}my-face-sheet.avif?v=20261201`;
     });
   }
   return faceStickerSheetPromise;
@@ -2514,7 +2514,7 @@ function setStickerImg(img, body) {
   if (faceMatch) {
     const index = Number(faceMatch[1]) - 1;
     loadFaceStickerSheet().then((sheet) => {
-      const cellSize = 120;
+      const cellSize = 100;
       const canvas = document.createElement('canvas');
       canvas.width = cellSize;
       canvas.height = cellSize;
