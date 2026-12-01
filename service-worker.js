@@ -32,8 +32,8 @@ self.addEventListener('push', (event) => {
   const title = payload.title || 'lovers';
   const options = {
     body: payload.body || 'You have a new message.',
-    icon: new URL('icons/icon-192.svg?v=20261201-pin-icon2', self.registration.scope).href,
-    badge: new URL('icons/icon-192.svg?v=20261201-pin-icon2', self.registration.scope).href,
+    icon: new URL('icons/icon-192.svg?v=20261201-tab-icon-clean1', self.registration.scope).href,
+    badge: new URL('icons/icon-192.svg?v=20261201-tab-icon-clean1', self.registration.scope).href,
     tag: payload.tag || (peerId ? `lovers-chat-${peerId}` : 'lovers-notification'),
     renotify: Boolean(payload.renotify),
     data: {
