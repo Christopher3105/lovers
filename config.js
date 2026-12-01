@@ -23,9 +23,8 @@ export const SUPABASE_KEY = 'sb_publishable_ngKWdz6Za5pQCxPK28Yw1w_3SMcu5KW';
 //   "ember"  ->  ember@example.com
 export const EMAIL_DOMAIN = 'example.com';
 
-// Your app's name and the line under it on the login screen.
-// (The logo is the file logo.svg — replace it to change the logo.
-//  Also change "name" in manifest.webmanifest for phone home screens.)
+// Your app name is rendered as a lowercase typographic wordmark in the interface.
+// Keep the name and short_name in manifest.webmanifest in sync for phone home screens.
 export const APP_NAME = 'lovers';
 export const APP_TAGLINE = 'A Private space for two Lovers and their 3 cats';
 

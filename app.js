@@ -6,7 +6,7 @@
  */
 
 // =====================================================================
-//  1-to-1 chat (Supabase + plain JS). App name + logo: config.js and logo.svg
+//  1-to-1 chat (Supabase + plain JS). App name and wordmark text: config.js and index.html.
 // =====================================================================
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import {
