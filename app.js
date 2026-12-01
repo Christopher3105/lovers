@@ -506,7 +506,7 @@ function teardown() {
     lastOutgoingMessageId: 0, replyTo: null, menuMsg: null,
     contacts: new Map(), convos: new Map(), unread: new Map(), previews: new Map(),
     online: new Set(), typing: new Map(), reactions: new Map(), quoteCache: new Map(),
-    customStickers: [], stickerEdit: false,
+    customStickers: [], selectedStickerCategory: 'husband', stickerEdit: false,
   });
   closeMenu();
   stopAudio();
@@ -2478,12 +2478,7 @@ function scrollToBottom(smooth = false) {
   el.jump.hidden = true;
 }
 
-// ============================================================ STICKERS & EMOJI
-/**
- * Purpose: Handles the sticker src operation. Read the steps in the function body to see how the operation is performed.
- * @param {*} name - Input used by this function.
- */
-function stickerSrc() { return FALLBACK_STICKER_SRC; }
+// ============================================================ PRIVATE STICKERS & EMOJI
 // Custom stickers use "up:" plus their private Storage path.
 // Old built-in sticker messages now show a small inline fallback.
 function setStickerImg(img, body) {
