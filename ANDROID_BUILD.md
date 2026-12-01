@@ -14,6 +14,12 @@ This repository builds an Android APK from the existing Lovers website using Cap
 
 The workflow builds a debug APK for testing. It is not a Play Store release build.
 
+## Refresh the app icon
+
+The browser and installed-web-app icons use the supplied Lovers artwork with safe margins. The Android build downloads the same image and keeps it inside Android's launcher safe area so it does not appear oversized or get clipped by the phone's icon mask.
+
+To see the updated icon on an Android installation, run the workflow again and install the newly generated APK. Refreshing the website alone does not replace the launcher icon already bundled into an installed APK.
+
 ## What the APK contains
 
 The build script packages the website HTML, CSS, JavaScript, icons, stickers and related assets. It does not delete or replace the existing GitHub Pages website.
