@@ -2058,6 +2058,7 @@ async function openReactionPicker(message) {
       const target = state.reactionPickerMessage;
       if (!target || !emoji) return;
       closeReactionPicker();
+      rememberReactionEmoji(emoji);
       toggleReaction(target, emoji);
     });
     el.reactionPickerHost.replaceChildren(picker);
@@ -2074,6 +2075,7 @@ async function openReactionPicker(message) {
         const target = state.reactionPickerMessage;
         if (!target) return;
         closeReactionPicker();
+        rememberReactionEmoji(emoji);
         toggleReaction(target, emoji);
       });
       return button;
