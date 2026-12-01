@@ -2179,6 +2179,50 @@ async function saveMessagePhotoToGallery(m) {
  * Purpose: Validates and saves the message voice to library data.
  * @param {*} m - Input used by this function.
  */
+function chooseVoiceOwnerForMessage() {
+  const dialog = document.getElementById('voice-owner-dialog');
+  const form = document.getElementById('voice-owner-dialog-form');
+  const select = document.getElementById('voice-owner-dialog-select');
+  const cancel = document.getElementById('voice-owner-dialog-cancel');
+  if (!dialog || !form || !select || !cancel || dialog.open) {
+    toast('The voice collection chooser is unavailable. Open the library and try again.');
+    return Promise.resolve(null);
+  }
+
+  select.value = '';
+  return new Promise((resolve) => {
+    let chosenOwner = null;
+
+    const onSubmit = (event) => {
+      event.preventDefault();
+      if (!['husband', 'princess'].includes(select.value)) {
+        select.reportValidity();
+        return;
+      }
+      chosenOwner = select.value;
+      dialog.close('save');
+    };
+
+    const onCancel = () => dialog.close('cancel');
+    const onClose = () => {
+      form.removeEventListener('submit', onSubmit);
+      cancel.removeEventListener('click', onCancel);
+      dialog.removeEventListener('close', onClose);
+      select.value = '';
+      resolve(chosenOwner);
+    };
+
+    form.addEventListener('submit', onSubmit);
+    cancel.addEventListener('click', onCancel);
+    dialog.addEventListener('close', onClose);
+    dialog.showModal();
+  });
+}
+
+/**
+ * Saves a chat voice message into the selected shared voice collection.
+ * @param {*} m - The chat voice message being saved.
+ */
 async function saveMessageVoiceToLibrary(m) {
   if (!m?.image_path || !state.me) return;
   try {
@@ -2186,6 +2230,9 @@ async function saveMessageVoiceToLibrary(m) {
       .select('id').eq('source_message_id', m.id).maybeSingle();
     if (checkError) throw checkError;
     if (existing) return toast('This voice message is already in your library.');
+
+    const voiceOwner = await chooseVoiceOwnerForMessage();
+    if (!voiceOwner) return;
 
     const { data: blob, error: downloadError } = await sb.storage.from(IMAGE_BUCKET).download(m.image_path);
     if (downloadError) throw downloadError;
@@ -2196,7 +2243,7 @@ async function saveMessageVoiceToLibrary(m) {
       mp3:'audio/mpeg', aac:'audio/aac', wav:'audio/wav', flac:'audio/flac',
     };
     const contentType = blob.type?.startsWith('audio/') ? blob.type : (types[extension] || 'audio/webm');
-    const path = `${state.me.id}/chat-${m.id}-${crypto.randomUUID()}.${extension || 'webm'}`;
+    const path = state.me.id + '/chat-' + m.id + '-' + crypto.randomUUID() + '.' + (extension || 'webm');
     const { error: uploadError } = await sb.storage.from('relationship-voice').upload(path, blob, {
       contentType,
       cacheControl: '3600',
@@ -2205,12 +2252,15 @@ async function saveMessageVoiceToLibrary(m) {
     if (uploadError) throw uploadError;
 
     const date = new Date(m.created_at);
-    const voiceDate = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    const voiceDate = date.getFullYear() + '-' +
+      String(date.getMonth() + 1).padStart(2, '0') + '-' +
+      String(date.getDate()).padStart(2, '0');
     const info = voiceInfo(m);
     const { error: rowError } = await sb.from('relationship_voice_records').insert({
       storage_path: path,
-      title: `Voice message · ${fmtDuration(info.d)}`,
+      title: 'Voice message · ' + fmtDuration(info.d),
       voice_date: voiceDate,
+      voice_owner: voiceOwner,
       duration_seconds: Math.round(info.d),
       uploaded_by: state.me.id,
       source_message_id: m.id,
@@ -2220,9 +2270,10 @@ async function saveMessageVoiceToLibrary(m) {
       if (/duplicate key/i.test(rowError.message)) return toast('This voice message is already in your library.');
       throw rowError;
     }
-    toast('Voice message saved to your shared library.');
+    const collectionName = voiceOwner === 'husband' ? 'Voices by husband' : 'Voices by princess';
+    toast('Voice message saved to ' + collectionName + '.');
   } catch (error) {
-    toast(`Couldn't save voice message: ${error.message || 'Unknown error'}`);
+    toast("Couldn't save voice message: " + (error.message || 'Unknown error'));
   }
 }
 
