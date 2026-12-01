@@ -5,33 +5,6 @@
  * Gallery image/video objects live in Supabase Storage; the database keeps their paths and descriptive information. Do not edit Supabase's internal storage tables directly.
  */
 
-// Load Supabase from a primary CDN with a bounded fallback to a second host.
-async function importSupabaseModule(url, timeoutMs = 7000) {
-  let timer;
-  try {
-    return await Promise.race([
-      import(url),
-      new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error('Timed out loading Supabase from ' + url)), timeoutMs);
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-let createClient;
-try {
-  ({ createClient } = await importSupabaseModule('https://esm.sh/@supabase/supabase-js@2?bundle'));
-} catch (primaryError) {
-  console.warn('Lovers Supabase primary CDN failed; trying the backup host:', primaryError);
-  try {
-    ({ createClient } = await importSupabaseModule('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'));
-  } catch (fallbackError) {
-    console.error('Lovers could not load the Supabase client from either CDN:', fallbackError);
-    throw new Error('The Supabase library could not be downloaded. Check your connection and reload Lovers.', { cause: fallbackError });
-  }
-}
 import { SUPABASE_URL, SUPABASE_KEY, IMAGE_BUCKET, PROFILE_BUCKET } from './config.js';
 
 const BUCKET = 'relationship-gallery';
@@ -48,7 +21,7 @@ const SIGNED_URL_BATCH_SIZE = 4;
  * @param {*} id - Input used by this function.
  */
 const $ = (id) => document.getElementById(id);
-const sb = window.__loversSupabase || createClient(SUPABASE_URL, SUPABASE_KEY);
+let sb = window.__loversSupabase || null;
 
 const state = {
   user: null,
@@ -447,17 +420,19 @@ function resetSpace() {
 /**
  * Purpose: Starts or enables auth.
  */
+let authStarted = false;
 function startAuth() {
+  if (authStarted || !sb) return;
+  authStarted = true;
+
+  // INITIAL_SESSION supplies the restored session; app.js already owns the
+  // client and checks its session, so do not create a second client or call getSession again.
   sb.auth.onAuthStateChange((event, session) => {
     if (event === 'SIGNED_OUT') {
       resetSpace();
       return;
     }
     if (session?.user) setTimeout(() => initialise(session.user), 0);
-  });
-  sb.auth.getSession().then(({ data, error }) => {
-    if (error) return;
-    if (data.session?.user) initialise(data.session.user);
   });
 }
 
@@ -3670,5 +3645,16 @@ function wireAll() {
 }
 
 wireAll();
-startAuth();
+
+if (window.__loversSupabase) {
+  sb = window.__loversSupabase;
+  startAuth();
+} else {
+  // app.js creates the only Supabase client. Wait for it if this module
+  // happens to be evaluated first.
+  window.addEventListener('lovers:supabase-ready', () => {
+    sb = window.__loversSupabase || null;
+    startAuth();
+  }, { once: true });
+}
 
