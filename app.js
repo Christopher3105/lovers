@@ -1231,7 +1231,7 @@ function paintReacts(node, m, pop) {
     groups.set(emoji, group);
   });
 
-  // Actual reactions (with counts) are separate from the five recent shortcuts.
+  // Only show reactions that someone has actually applied to this message.
   const ordered = [...groups].sort((a, b) => b[1].count - a[1].count);
   const expanded = node.dataset.reactionsExpanded === 'true';
   const visible = expanded ? ordered : ordered.slice(0, 3);
@@ -1270,25 +1270,13 @@ function paintReacts(node, m, pop) {
     buttons.push(more);
   }
 
-  // Always show the five most recently used reaction shortcuts and the picker +.
-  getRecentReactionEmojis().forEach((emoji) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'react-pill reacts-quick';
-    button.textContent = emoji;
-    button.setAttribute('aria-label', 'React with ' + emoji);
-    button.addEventListener('click', () => {
-      rememberReactionEmoji(emoji);
-      toggleReaction(m, emoji);
-    });
-    buttons.push(button);
-  });
+  // The recent shortcuts are inside the picker, not repeated under every message.
   const add = document.createElement('button');
   add.type = 'button';
   add.className = 'react-pill reacts-add';
   add.textContent = '+';
   add.setAttribute('aria-label', 'Choose another emoji reaction');
-  add.title = 'Choose another emoji';
+  add.title = 'Choose an emoji';
   add.addEventListener('click', (event) => {
     event.stopPropagation();
     openReactionPicker(m);
@@ -2046,6 +2034,32 @@ async function openReactionPicker(message) {
   if (!message || message.deleted_at) return;
   state.reactionPickerMessage = message;
   el.reactionPickerHost.replaceChildren();
+
+  const recent = document.createElement('div');
+  recent.className = 'reaction-recent';
+  const recentTitle = document.createElement('div');
+  recentTitle.className = 'reaction-recent-title';
+  recentTitle.textContent = 'Recently used';
+  recent.append(recentTitle);
+  getRecentReactionEmojis().forEach((emoji) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'reaction-recent-button';
+    button.textContent = emoji;
+    button.setAttribute('aria-label', 'React with ' + emoji);
+    button.addEventListener('click', () => {
+      const target = state.reactionPickerMessage;
+      if (!target) return;
+      closeReactionPicker();
+      rememberReactionEmoji(emoji);
+      toggleReaction(target, emoji);
+    });
+    recent.append(button);
+  });
+  el.reactionPickerHost.append(recent);
+  const fullPickerHost = document.createElement('div');
+  fullPickerHost.className = 'reaction-full-picker';
+  el.reactionPickerHost.append(fullPickerHost);
   el.reactionPickerDialog.showModal();
 
   try {
@@ -2061,9 +2075,9 @@ async function openReactionPicker(message) {
       rememberReactionEmoji(emoji);
       toggleReaction(target, emoji);
     });
-    el.reactionPickerHost.replaceChildren(picker);
+    fullPickerHost.replaceChildren(picker);
   } catch {
-    // Keep custom reactions usable if the emoji-picker CDN is unavailable.
+    // Keep the picker usable if the emoji-picker CDN is unavailable.
     const grid = document.createElement('div');
     grid.className = 'emoji-grid';
     grid.append(...FALLBACK_EMOJI.map((emoji) => {
@@ -2080,7 +2094,7 @@ async function openReactionPicker(message) {
       });
       return button;
     }));
-    el.reactionPickerHost.replaceChildren(grid);
+    fullPickerHost.replaceChildren(grid);
   }
 }
 
