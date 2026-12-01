@@ -6,20 +6,20 @@
 
 /* TV Girl-inspired colour pass + shared relationship space */
 :root {
-  --black: #05040a;
-  --panel: #0c0912;
-  --raised: #17111d;
-  --slate: #24182d;
-  --line: #342238;
-  --ash: #b2a0b5;
-  --bone: #fff4fb;
-  --pink: #ff168f;
-  --pink-hi: #ff62b5;
-  --pink-deep: #64133f;
-  --blue: #1478ff;
-  --blue-hi: #66adff;
-  --blue-deep: #10295d;
-  --on-pink: #280716;
+  --black: #100d13;
+  --panel: #19151d;
+  --raised: #251f29;
+  --slate: #342b37;
+  --line: #403542;
+  --ash: #c5b6c3;
+  --bone: #fff8fb;
+  --pink: #e89bb4;
+  --pink-hi: #f5b9cc;
+  --pink-deep: #61394d;
+  --blue: #bdadc8;
+  --blue-hi: #e2d2eb;
+  --blue-deep: #463a4d;
+  --on-pink: #2e1620;
 }
 
 html, body { background: #05040a; }
@@ -2801,3 +2801,74 @@ html, body { background: #05040a; }
     transition: none;
   }
 }
+
+
+/* Design refresh — shared pages use the same warm midnight palette */
+html, body { background: var(--black); }
+body {
+  background-image:
+    radial-gradient(ellipse at 10% 0%, rgb(232 155 180 / .08), transparent 36%),
+    radial-gradient(ellipse at 92% 94%, rgb(189 173 200 / .07), transparent 38%);
+}
+.sidebar {
+  background:
+    radial-gradient(ellipse at 12% 0%, rgb(232 155 180 / .09), transparent 42%),
+    linear-gradient(180deg, #1d1721, var(--panel));
+  border-right-color: var(--line);
+}
+.side-head { border-bottom-color: rgb(255 248 251 / .06); }
+.side-title { color: var(--pink-hi); text-shadow: none; }
+.space-nav-label, .space-nav-caption { color: #bcaeba; }
+.space-nav-button { color: #e2d5e0; }
+.space-nav-button:hover {
+  background: rgb(255 248 251 / .055);
+  color: var(--bone);
+}
+.space-nav-button.active {
+  color: var(--bone);
+  border-color: rgb(232 155 180 / .23);
+  background: linear-gradient(105deg, rgb(232 155 180 / .15), rgb(189 173 200 / .09));
+  box-shadow: inset 3px 0 0 var(--pink), 0 8px 24px rgb(0 0 0 / .12);
+}
+.space-nav-button.active svg { color: var(--pink-hi); }
+.couple-space {
+  background:
+    radial-gradient(ellipse at 92% 4%, rgb(232 155 180 / .085), transparent 32%),
+    radial-gradient(ellipse at 4% 88%, rgb(189 173 200 / .07), transparent 35%),
+    #141019;
+}
+.contacts { scrollbar-color: #584653 transparent; }
+.me-row { border-top-color: var(--line); }
+.space-field input, .space-field textarea, .space-field select {
+  background: rgb(16 13 19 / .72);
+  border-color: rgb(255 248 251 / .12);
+}
+.space-field input:focus, .space-field textarea:focus, .space-field select:focus {
+  border-color: var(--pink);
+  box-shadow: 0 0 0 3px rgb(232 155 180 / .14);
+}
+.space-button {
+  border-color: rgb(232 155 180 / .3);
+  background: linear-gradient(105deg, #e89bb4, #cf829e);
+  color: #2e1620;
+  box-shadow: 0 8px 26px rgb(232 155 180 / .11);
+}
+.space-button:hover { filter: brightness(1.08); }
+.space-button.secondary {
+  border-color: rgb(189 173 200 / .35);
+  background: rgb(189 173 200 / .12);
+  color: #e2d2eb;
+}
+.space-button.ghost {
+  border-color: var(--line);
+  background: rgb(255 248 251 / .035);
+  color: var(--bone);
+}
+.space-empty { border-color: rgb(255 248 251 / .14); }
+.anniversary-card {
+  background:
+    radial-gradient(ellipse at 82% 22%, rgb(232 155 180 / .22), transparent 42%),
+    radial-gradient(ellipse at 15% 95%, rgb(189 173 200 / .17), transparent 44%),
+    linear-gradient(130deg, #211924, #17131c 62%, #191620);
+}
+.anniversary-card::after { color: rgb(255 248 251 / .035); }
