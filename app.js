@@ -2561,6 +2561,7 @@ function renderStickerTray() {
     { id: 'husband', label: 'The husband' },
     { id: 'wife', label: 'The wife' },
     { id: 'us', label: 'Us' },
+    { id: 'other', label: 'Other' },
   ];
 
   if (!collections.some((item) => item.id === state.selectedStickerCategory)) {
