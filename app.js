@@ -11,47 +11,16 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import {
   SUPABASE_URL, SUPABASE_KEY, APP_NAME, APP_TAGLINE,
-  IMAGE_BUCKET, PROFILE_BUCKET, STICKERS,
+  IMAGE_BUCKET, PROFILE_BUCKET,
 } from './config.js';
 
 const PAGE_SIZE = 40;                    // messages loaded at a time
 const GROUP_GAP_MS = 5 * 60 * 1000;      // messages closer than this are grouped
 const SIGNED_URL_SECONDS = 6 * 60 * 60;  // photo links stay valid for 6 hours
-const STICKER_PATH = 'stickers/';
-
-// Load the personalized face pack once. Every sticker message reuses this sprite.
-let faceStickerSheetPromise = null;
-function loadFaceStickerSheet() {
-  if (!faceStickerSheetPromise) {
-    faceStickerSheetPromise = new Promise((resolve, reject) => {
-      const sheet = new Image();
-      sheet.onload = () => resolve(sheet);
-      sheet.onerror = () => {
-        faceStickerSheetPromise = null;
-        reject(new Error('The face sticker sheet could not be loaded.'));
-      };
-      sheet.src = `${STICKER_PATH}my-face-sheet.avif?v=20261201`;
-    });
-  }
-  return faceStickerSheetPromise;
-}
-
-// Her nine-sticker hijab pack is a shared built-in sheet for both users.
-let wifeStickerSheetPromise = null;
-function loadWifeStickerSheet() {
-  if (!wifeStickerSheetPromise) {
-    wifeStickerSheetPromise = new Promise((resolve, reject) => {
-      const sheet = new Image();
-      sheet.onload = () => resolve(sheet);
-      sheet.onerror = () => {
-        wifeStickerSheetPromise = null;
-        reject(new Error('The wife sticker sheet could not be loaded.'));
-      };
-      sheet.src = `${STICKER_PATH}wife-face-sheet.avif?v=20261202`;
-    });
-  }
-  return wifeStickerSheetPromise;
-}
+// New stickers live in private Supabase Storage. Keep one tiny inline fallback for legacy messages.
+const FALLBACK_STICKER_SRC = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><path d="M64 108 20 65C-1 43 30 12 53 34l11 11 11-11c23-22 54 9 33 31z" fill="#d88caf"/><path d="M18 22 24 10 30 22 42 28 30 34 24 46 18 34 6 28zM92 18 97 8 102 18 112 23 102 28 97 38 92 28 82 23z" fill="#efc9d8"/></svg>'
+);
 // Shared emoji helpers are still used for large emoji messages and sticker validation.
 const EMOJI_ONLY = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}|‍|️|\s)+$/u;
 const segmenter = 'Segmenter' in Intl ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
@@ -2514,79 +2483,25 @@ function scrollToBottom(smooth = false) {
  * Purpose: Handles the sticker src operation. Read the steps in the function body to see how the operation is performed.
  * @param {*} name - Input used by this function.
  */
-function stickerSrc(name) {
-  const safe = /^[\w-]+\.(svg|png|gif|webp)$/i.test(name || '') ? name : 'heart.svg';
-  return `${STICKER_PATH}${safe}`;
-}
-
-// A sticker message's body is a built-in file name, or "up:" + a file you two added.
-/**
- * Purpose: Sets or marks sticker img in the application state or database.
- * @param {*} img - Input used by this function.
- * @param {*} body - Input used by this function.
- */
+function stickerSrc() { return FALLBACK_STICKER_SRC; }
+// Custom stickers use "up:" plus their private Storage path.
+// Old built-in sticker messages now show a small inline fallback.
 function setStickerImg(img, body) {
-  // The nine "My face" stickers are cells in one transparent sprite sheet.
-  const faceMatch = /^my-face-0([1-9])\.png$/i.exec(body || '');
-  if (faceMatch) {
-    const index = Number(faceMatch[1]) - 1;
-    loadFaceStickerSheet().then((sheet) => {
-      const cellSize = 100;
-      const canvas = document.createElement('canvas');
-      canvas.width = cellSize;
-      canvas.height = cellSize;
-      const context = canvas.getContext('2d');
-      if (!context) throw new Error('Canvas is unavailable.');
-      context.drawImage(
-        sheet,
-        (index % 3) * cellSize,
-        Math.floor(index / 3) * cellSize,
-        cellSize,
-        cellSize,
-        0,
-        0,
-        cellSize,
-        cellSize,
-      );
-      img.src = canvas.toDataURL('image/png');
-    }).catch(() => { img.src = stickerSrc('heart.svg'); });
+  if (!body?.startsWith('up:')) {
+    img.src = FALLBACK_STICKER_SRC;
     return;
   }
 
-  // Her nine hijab stickers are cropped from their own high-resolution sheet.
-  const wifeMatch = /^wife-face-0([1-9])\.png$/i.exec(body || '');
-  if (wifeMatch) {
-    const index = Number(wifeMatch[1]) - 1;
-    loadWifeStickerSheet().then((sheet) => {
-      const sourceCell = sheet.naturalWidth / 3;
-      const canvasSize = Math.round(sourceCell);
-      const canvas = document.createElement('canvas');
-      canvas.width = canvasSize;
-      canvas.height = canvasSize;
-      const context = canvas.getContext('2d');
-      if (!context) throw new Error('Canvas is unavailable.');
-      context.drawImage(
-        sheet,
-        (index % 3) * sourceCell,
-        Math.floor(index / 3) * sourceCell,
-        sourceCell,
-        sourceCell,
-        0,
-        0,
-        canvasSize,
-        canvasSize,
-      );
-      img.src = canvas.toDataURL('image/png');
-    }).catch(() => { img.src = stickerSrc('heart.svg'); });
-    return;
-  }
-
-  if (!body?.startsWith('up:')) { img.src = stickerSrc(body); return; }
   const path = body.slice(3);
   const known = cachedUrl(PROFILE_BUCKET, path);
-  if (known) { img.src = known; return; }
-  mediaUrl(PROFILE_BUCKET, path).then((url) => { img.src = url; })
-    .catch(() => { img.src = stickerSrc('heart.svg'); });
+  if (known) {
+    img.src = known;
+    return;
+  }
+
+  mediaUrl(PROFILE_BUCKET, path)
+    .then((url) => { img.src = url; })
+    .catch(() => { img.src = FALLBACK_STICKER_SRC; });
 }
 /**
  * Purpose: Creates the sticker tray structure or resource used by the interface.
