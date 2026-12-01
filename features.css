@@ -681,6 +681,87 @@ html, body { background: #07050d; }
   .voice-upload .space-inline .space-button { width: 100%; }
 }
 
+
+/* ---------- Split voice collections and inline editor ---------- */
+.voice-upload .space-inline { grid-column: 1 / -1; }
+
+.voice-library-sections {
+  display: grid;
+  gap: 22px;
+  margin-top: 20px;
+}
+.voice-library-section { min-width: 0; }
+.voice-library-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 11px;
+}
+.voice-library-section-head h3 {
+  margin: 0;
+  color: var(--bone);
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 500;
+}
+.voice-library-section-head p {
+  margin: 4px 0 0;
+  color: var(--ash);
+  font-size: 11px;
+}
+.voice-library-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+}
+.voice-library-edit-toggle {
+  padding: 6px 10px;
+  border: 1px solid rgb(125 164 255 / .25);
+  border-radius: 8px;
+  color: var(--blue-hi);
+  background: rgb(47 107 255 / .07);
+  font-size: 11px;
+  font-weight: 600;
+  transition: background .15s, border-color .15s;
+}
+.voice-library-edit-toggle:hover {
+  border-color: rgb(125 164 255 / .48);
+  background: rgb(47 107 255 / .14);
+}
+.voice-library-edit-form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 13px;
+  margin: 0 0 12px;
+  border: 1px solid rgb(125 164 255 / .17);
+  border-radius: 13px;
+  background: rgb(47 107 255 / .045);
+}
+.voice-library-edit-form[hidden],
+#voice-unassigned-section[hidden] {
+  display: none !important;
+}
+.voice-library-edit-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  grid-column: 1 / -1;
+}
+.voice-unassigned-section .voice-library-section-head h3 {
+  color: var(--pink-hi);
+}
+#voice-owner-dialog .space-muted { margin: 6px 0 16px; }
+
+@media (max-width: 760px) {
+  .voice-library-section-head { align-items: flex-start; }
+  .voice-library-edit-form { grid-template-columns: minmax(0, 1fr); }
+  .voice-library-edit-actions { grid-column: auto; }
+}
+
 /* Gallery caption editing controls */
 .gallery-photo-actions {
   flex: none;
