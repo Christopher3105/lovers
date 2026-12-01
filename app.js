@@ -8,7 +8,33 @@
 // =====================================================================
 //  1-to-1 chat (Supabase + plain JS). App name and wordmark text: config.js and index.html.
 // =====================================================================
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+// Load Supabase from a primary CDN with a bounded fallback to a second host.
+async function importSupabaseModule(url, timeoutMs = 7000) {
+  let timer;
+  try {
+    return await Promise.race([
+      import(url),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Timed out loading Supabase from ' + url)), timeoutMs);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+let createClient;
+try {
+  ({ createClient } = await importSupabaseModule('https://esm.sh/@supabase/supabase-js@2?bundle'));
+} catch (primaryError) {
+  console.warn('Lovers Supabase primary CDN failed; trying the backup host:', primaryError);
+  try {
+    ({ createClient } = await importSupabaseModule('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'));
+  } catch (fallbackError) {
+    console.error('Lovers could not load the Supabase client from either CDN:', fallbackError);
+    throw new Error('The Supabase library could not be downloaded. Check your connection and reload Lovers.', { cause: fallbackError });
+  }
+}
 import {
   SUPABASE_URL, SUPABASE_KEY, APP_NAME, APP_TAGLINE,
   IMAGE_BUCKET, PROFILE_BUCKET,
@@ -497,20 +523,30 @@ async function boot(user) {
 
   state.me = me;
 
-  // Contacts improve the sidebar, but they must not block the whole application.
-  const contactsTask = loadContacts();
-  try {
-    await withTimeout(contactsTask, 10000, 'Loading your contacts');
-  } catch (contactError) {
-    console.warn('Lovers contacts are taking too long:', contactError);
-    toast('Your chats are still opening. Contacts will appear when the request finishes.');
-    // If the request succeeds late, refresh the sidebar without another page reload.
-    contactsTask.then(() => {
-      if (state.me?.id === user.id) renderContacts();
-    }).catch((error) => console.warn('Lovers could not load contacts:', error));
-  }
+  // Start loading contacts, but do not keep the user behind a full-screen loader.
+  // The sidebar and first conversation are prepared as soon as this request returns.
+  const contactsTask = loadContacts().then(async () => {
+    if (state.me?.id !== user.id) return;
+    renderContacts();
 
-  // Open the app as soon as the essential profile is ready.
+    const queryChat = new URLSearchParams(location.search).get('openChat');
+    const pushedChat = store.get('chat:open-after-push');
+    const requestedChat = state.contacts.has(queryChat)
+      ? queryChat
+      : (state.contacts.has(pushedChat) ? pushedChat : null);
+    const saved = store.get('chat:last-chat');
+    const first = requestedChat || (state.contacts.has(saved) ? saved : sortedContacts()[0]?.id);
+
+    if (queryChat) history.replaceState(null, '', location.pathname);
+    if (pushedChat && state.contacts.has(pushedChat)) store.set('chat:open-after-push', '');
+    if (first && (requestedChat || state.contacts.size === 1 || !isNarrow())) openConvo(first);
+
+    await loadPreviews();
+  }).catch((contactError) => {
+    console.warn('Lovers could not finish loading contacts:', contactError);
+  });
+
+  // Open the application immediately after the essential profile is ready.
   el.boot.hidden = true;
   el.login.hidden = true;
   el.app.hidden = false;
@@ -522,8 +558,8 @@ async function boot(user) {
   startMessagePolling();
   startHeartbeat();
 
-  // Unread counts, previews and sticker collections load in the background.
-  Promise.allSettled([loadUnread(), loadPreviews(), loadCustomStickers()])
+  // Other startup data is deliberately non-blocking.
+  Promise.allSettled([contactsTask, loadUnread(), loadCustomStickers()])
     .then(() => {
       if (state.me?.id === user.id) renderContacts();
     });
@@ -532,18 +568,6 @@ async function boot(user) {
   if (window.Capacitor?.isNativePlatform?.() && store.get('chat:notify') === 'on') {
     registerNativePushNotifications(false);
   }
-
-  const queryChat = new URLSearchParams(location.search).get('openChat');
-  const pushedChat = store.get('chat:open-after-push');
-  const requestedChat = state.contacts.has(queryChat)
-    ? queryChat
-    : (state.contacts.has(pushedChat) ? pushedChat : null);
-  const saved = store.get('chat:last-chat');
-  const first = requestedChat || (state.contacts.has(saved) ? saved : sortedContacts()[0]?.id);
-
-  if (queryChat) history.replaceState(null, '', location.pathname);
-  if (pushedChat && state.contacts.has(pushedChat)) store.set('chat:open-after-push', '');
-  if (first && (requestedChat || state.contacts.size === 1 || !isNarrow())) openConvo(first);
 }
 
 /**
