@@ -19,7 +19,7 @@ const GROUP_GAP_MS = 5 * 60 * 1000;      // messages closer than this are groupe
 const SIGNED_URL_SECONDS = 6 * 60 * 60;  // photo links stay valid for 6 hours
 const STICKER_PATH = 'stickers/';
 // Shared emoji helpers are still used for large emoji messages and sticker validation.
-const EMOJI_ONLY = /^(?:\\p{Extended_Pictographic}|\\p{Emoji_Modifier}|\\p{Regional_Indicator}|‍|️|\\s)+$/u;
+const EMOJI_ONLY = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}|‍|️|\s)+$/u;
 const segmenter = 'Segmenter' in Intl ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
 const MAX_VOICE_SECONDS = 120;
 const MAX_SONG_MB = 20;
