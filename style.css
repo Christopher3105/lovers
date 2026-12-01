@@ -647,6 +647,30 @@ emoji-picker {
   animation: menu-in .14s ease-out;
 }
 @keyframes menu-in { from { opacity: 0; transform: scale(.96); } }
+.msg-quick-reactions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 6px 5px 9px;
+  margin: 0 0 5px;
+  border-bottom: 1px solid var(--line);
+}
+.msg-quick-emoji {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: 1 1 0;
+  min-width: 0;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 23px;
+  cursor: pointer;
+  transition: background .12s, transform .12s;
+}
+.msg-quick-emoji:hover { background: var(--slate); transform: scale(1.08); }
+.msg-quick-add { border: 1px solid var(--line); font-size: 20px; }
 .msg-menu > button {
   width: 100%;
   display: flex; align-items: center; gap: 10px;
