@@ -11,9 +11,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#07050d">
   <meta name="robots" content="noindex">
-  <!-- The app's name comes from config.js. The logo is logo.svg (favicon: favicon.svg). -->
-  <title>chat</title>
-  <link rel="icon" href="logo.svg?v=4" type="image/svg+xml">
+  <!-- The lowercase wordmark is the visual identity; SVG assets are wordmark-only fallbacks. -->
+  <title>lovers</title>
+  <link rel="icon" href="favicon.svg?v=20261201-wordmark1" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="features.css?v=20261201-layout-fill1">
+  <link rel="stylesheet" href="theme.css?v=20261201-reference-redesign1">
   <script type="module" src="app.js"></script>
   <script type="module" src="features.js?v=20261201-storage-fix1"></script>
 </head>
@@ -29,7 +30,7 @@
 
   <!-- Shown for a moment while checking if you're already logged in -->
   <div id="boot" class="boot" aria-label="Loading">
-    <img class="logo logo-lg" src="logo.svg" alt="">
+    <span class="brand-wordmark brand-wordmark-boot" aria-label="lovers">lovers</span>
   </div>
 
   <!-- ============ LOGIN ============ -->
@@ -43,7 +44,7 @@
     </div>
 
     <form id="login-form" class="login-card" novalidate>
-      <span class="login-brand app-name">Lovers</span>
+      <span class="login-brand app-name">lovers</span>
       <h1 class="login-title">Welcome back</h1>
       <p class="lede">Log in to open your corner.</p>
 
@@ -69,8 +70,7 @@
 
     <aside class="sidebar" aria-label="Conversations">
       <header class="side-head">
-        <img class="logo" src="logo.svg" alt="">
-        <span class="side-title app-name">chat</span>
+        <span class="side-title app-name">lovers</span>
       </header>
 
       <nav class="space-nav" aria-label="Your shared space">
@@ -102,7 +102,7 @@
 
     <section id="chat" class="chat" aria-label="Chat">
       <div id="chat-empty" class="chat-empty">
-        <img class="logo logo-lg" src="logo.svg" alt="">
+        <span class="chat-empty-wordmark" aria-label="lovers">lovers</span>
         <p>Pick a conversation to start.</p>
       </div>
 

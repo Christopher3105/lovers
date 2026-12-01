@@ -30,6 +30,7 @@ const state = {
   month: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   selectedDate: dateISO(new Date()),
   events: [],
+  editingEventId: null, // ID of the calendar event currently being edited.
   tasks: [],
   photos: [],
   albums: [],
@@ -645,24 +646,43 @@ function renderSelectedDate() {
   for (const event of events) {
     const row = document.createElement('div');
     row.className = 'calendar-event';
+
     const bar = document.createElement('i');
     bar.className = 'calendar-event-color';
     bar.style.background = event.color;
+
     const copy = document.createElement('div');
+    copy.className = 'calendar-event-copy';
     const title = document.createElement('strong');
     title.textContent = event.title;
     const description = document.createElement('small');
     description.textContent = event.repeat_yearly
-      ? (event.description ? `${event.description} · Every year` : 'Repeats every year')
+      ? (event.description ? event.description + ' · Every year' : 'Repeats every year')
       : (event.description || 'Saved memory');
     copy.append(title, description);
+
+    // Keep editing and deleting actions attached to the selected event.
+    const actions = document.createElement('div');
+    actions.className = 'calendar-event-actions';
+
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'calendar-edit';
+    edit.setAttribute('aria-label', 'Edit ' + event.title);
+    edit.title = 'Edit event';
+    edit.innerHTML = icons.edit;
+    edit.addEventListener('click', () => openEventDialog(event));
+
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'calendar-delete';
-    remove.setAttribute('aria-label', `Delete ${event.title}`);
+    remove.setAttribute('aria-label', 'Delete ' + event.title);
+    remove.title = 'Delete event';
     remove.innerHTML = icons.trash;
     remove.addEventListener('click', () => deleteEvent(event));
-    row.append(bar, copy, remove);
+
+    actions.append(edit, remove);
+    row.append(bar, copy, actions);
     list.append(row);
   }
 }
@@ -684,16 +704,25 @@ async function deleteEvent(event) {
 /**
  * Purpose: Opens or displays the event dialog view and prepares the data it needs.
  */
-function openEventDialog() {
+function openEventDialog(eventToEdit = null) {
   $('event-form').reset();
-  $('event-date').value = state.selectedDate;
-  $('event-color').value = '#ff2e9a';
+
+  // A null event starts a new entry; an existing event loads its saved values.
+  state.editingEventId = eventToEdit ? eventToEdit.id : null;
+  $('event-date').value = eventToEdit ? eventToEdit.event_date : state.selectedDate;
+  $('event-title').value = eventToEdit ? eventToEdit.title : '';
+  $('event-description').value = eventToEdit ? (eventToEdit.description || '') : '';
+  $('event-color').value = eventToEdit ? eventToEdit.color : '#ff2e9a';
+  $('event-repeat').checked = eventToEdit ? Boolean(eventToEdit.repeat_yearly) : false;
+
+  $('event-dialog').querySelector('h2').textContent = eventToEdit ? 'Edit this date' : 'Add a date to remember';
+  $('event-form').querySelector('button[type="submit"]').textContent = eventToEdit ? 'Save changes' : 'Save date';
   $('event-dialog').showModal();
 }
 
 /**
- * Purpose: Validates and saves the event data.
- * @param {*} event - Input used by this function.
+ * Purpose: Validates and saves a new event or updates the selected existing event.
+ * @param {*} event - Form submit event.
  */
 async function saveEvent(event) {
   event.preventDefault();
@@ -701,25 +730,37 @@ async function saveEvent(event) {
   const eventDate = $('event-date').value;
   if (!title || !eventDate || !state.user) return;
 
-  const record = {
+  const editingId = state.editingEventId;
+  const fields = {
     title,
     description: $('event-description').value.trim(),
     event_date: eventDate,
-    color: $('event-color').value,
+    color: $('event-color').value === '#2f6bff' ? '#2f6bff' : '#ff2e9a',
     repeat_yearly: $('event-repeat').checked,
-    created_by: state.user.id,
   };
-  const { data, error } = await sb.from('relationship_events').insert(record).select().single();
-  if (error) return toast(`Couldn't save event: ${error.message}`);
-  state.events.push(data);
+
+  // Reuse the existing Supabase table and update the event by its ID.
+  const request = editingId
+    ? sb.from('relationship_events').update(fields).eq('id', editingId)
+    : sb.from('relationship_events').insert({ ...fields, created_by: state.user.id });
+  const { data, error } = await request.select().single();
+  if (error) return toast("Couldn't save event: " + error.message);
+
+  if (editingId) {
+    state.events = state.events.map((item) => item.id === editingId ? data : item);
+  } else {
+    state.events.push(data);
+  }
+
   state.events.sort((a, b) => a.event_date.localeCompare(b.event_date));
+  state.editingEventId = null;
   state.selectedDate = eventDate;
   const date = parseDate(eventDate);
   state.month = new Date(date.getFullYear(), date.getMonth(), 1);
   $('event-dialog').close();
   renderCalendar();
   renderHome();
-  toast('Saved to your calendar.');
+  toast(editingId ? 'Calendar event updated.' : 'Saved to your calendar.');
 }
 
 /**
@@ -741,7 +782,7 @@ function wireCalendar() {
     state.selectedDate = dateISO(new Date());
     renderCalendar();
   });
-  $('calendar-add-event').addEventListener('click', openEventDialog);
+  $('calendar-add-event').addEventListener('click', () => openEventDialog());
   $('event-close').addEventListener('click', () => $('event-dialog').close());
   $('event-form').addEventListener('submit', saveEvent);
 }

@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Lovers",
-  "short_name": "Lovers",
+  "name": "lovers",
+  "short_name": "lovers",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

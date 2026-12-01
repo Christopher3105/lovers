@@ -29,7 +29,7 @@ self.addEventListener('push', (event) => {
   }
 
   const peerId = payload.peerId || payload.data?.peerId || null;
-  const title = payload.title || 'Lovers';
+  const title = payload.title || 'lovers';
   const options = {
     body: payload.body || 'You have a new message.',
     icon: new URL('icons/icon-192.svg', self.registration.scope).href,
