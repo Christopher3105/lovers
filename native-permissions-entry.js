@@ -1,9 +1,14 @@
 /*
  * Native permission and push helper bundled only for the Android APK.
  * The regular website never loads this module.
+ *
+ * The build script replaces this flag using the Firebase JSON supplied to
+ * the Android build. A missing config must never reach the native FCM call.
  */
 import { Permission, Permissions } from "@capawesome/capacitor-permissions";
 import { PushNotifications } from "@capacitor/push-notifications";
+
+export const firebasePushConfigured = __LOVERS_FIREBASE_PUSH_CONFIGURED__;
 
 const permissionByName = {
   microphone: Permission.Microphone,
