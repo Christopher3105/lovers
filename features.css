@@ -261,13 +261,13 @@ html, body { background: #07050d; }
   font-weight: 400;
   line-height: 1.08;
 }
-.anniversary-date { margin: 11px 0 12px; color: #d6c2dc; font-size: 13px; }
-.anniversary-storage { display: flex; align-items: center; gap: 13px; margin: 0 0 21px; }
-.anniversary-storage-ring { display: grid; place-items: center; position: relative; flex: 0 0 78px; width: 78px; height: 78px; border-radius: 50%; background: conic-gradient(#ff2e9a 0deg, #2f6bff var(--storage-progress, 0deg), rgb(255 255 255 / .10) var(--storage-progress, 0deg) 360deg); transform: rotate(-90deg); }
-.anniversary-storage-ring::before { content: ""; position: absolute; inset: 7px; border-radius: inherit; background: #100c1a; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .07); }
-.anniversary-storage-ring > div { position: relative; z-index: 1; display: grid; justify-items: center; gap: 2px; transform: rotate(90deg); }
-.anniversary-storage-ring strong { color: #f4eefc; font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.anniversary-storage-ring small { color: #9a8fb8; font-size: 8px; letter-spacing: .1em; text-transform: uppercase; }
+.anniversary-date { margin: 11px 0 26px; color: #d6c2dc; font-size: 13px; }
+.home-storage-usage-card { display: flex; align-items: center; gap: 16px; min-width: 0; min-height: 116px; padding: 15px 18px; border: 1px solid #2a2145; border-radius: 18px; background: radial-gradient(ellipse at 100% 0%, rgb(47 107 255 / .12), transparent 48%), radial-gradient(ellipse at 4% 100%, rgb(255 46 154 / .10), transparent 52%), #130e1f; }
+.home-storage-usage-ring { display: grid; place-items: center; position: relative; flex: 0 0 82px; width: 82px; height: 82px; border-radius: 50%; background: conic-gradient(#ff2e9a 0deg, #2f6bff var(--storage-progress, 0deg), rgb(255 255 255 / .10) var(--storage-progress, 0deg) 360deg); transform: rotate(-90deg); }
+.home-storage-usage-ring::before { content: ""; position: absolute; inset: 7px; border-radius: inherit; background: #100c1a; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .07); }
+.home-storage-usage-ring > div { position: relative; z-index: 1; display: grid; justify-items: center; gap: 2px; transform: rotate(90deg); }
+.home-storage-usage-ring strong { color: #f4eefc; font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.home-storage-usage-ring small { color: #9a8fb8; font-size: 8px; letter-spacing: .1em; text-transform: uppercase; }
 .anniversary-storage-copy { display: grid; gap: 4px; min-width: 0; }
 .anniversary-storage-copy p { margin: 0; color: #f4eefc; font-size: 14px; }
 .anniversary-storage-copy p span, .anniversary-storage-copy > span { color: #b2a5ca; font-size: 11px; }
@@ -2949,7 +2949,8 @@ body::after { content: ""; position: fixed; z-index: 9999; inset: 0; pointer-eve
 /* Our Corner is the single dashboard for the shared calendar and storage. */
 .home-dashboard { display: grid; gap: 16px; min-width: 0; }
 .home-dashboard-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; align-items: stretch; min-width: 0; }
-.home-dashboard-grid > .anniversary-card { grid-column: span 6; grid-row: 1; min-width: 0; }
+.home-overview-column { display: grid; align-content: start; gap: 14px; grid-column: span 6; grid-row: 1; min-width: 0; }
+.home-overview-column > .anniversary-card { min-width: 0; }
 .home-dashboard-grid > .home-calendar-panel { grid-column: span 6; grid-row: 1; min-width: 0; padding: clamp(14px, 1.5vw, 22px); border: 1px solid #2a2145; border-radius: 20px; background: radial-gradient(ellipse at 100% 0%, rgb(47 107 255 / .12), transparent 45%), #130e1f; }
 .home-calendar-panel .calendar-toolbar { align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
 .home-calendar-panel .calendar-toolbar > div:first-child { min-width: 0; }
@@ -2985,19 +2986,19 @@ body::after { content: ""; position: fixed; z-index: 9999; inset: 0; pointer-eve
 .home-storage-dashboard .storage-privacy-note { margin-top: 14px; }
 @media (max-width: 1000px) {
   .home-dashboard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .home-dashboard-grid > .anniversary-card, .home-dashboard-grid > .home-calendar-panel { grid-column: auto; grid-row: auto; }
+  .home-dashboard-grid > .home-overview-column, .home-dashboard-grid > .home-calendar-panel { grid-column: auto; grid-row: auto; }
   .home-storage-dashboard .storage-dashboard-layout { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
   .home-dashboard, .home-dashboard-grid { gap: 12px; }
   .home-dashboard-grid { grid-template-columns: minmax(0, 1fr); }
-  .home-dashboard-grid > .anniversary-card, .home-dashboard-grid > .home-calendar-panel { grid-column: 1; }
+  .home-dashboard-grid > .home-overview-column, .home-dashboard-grid > .home-calendar-panel { grid-column: 1; }
   .home-calendar-panel .calendar-toolbar { align-items: flex-start; }
   .home-calendar-panel .calendar-toolbar .space-inline { width: 100%; }
   .home-calendar-panel .calendar-toolbar .space-inline .space-button:last-child { margin-left: auto; }
   .home-calendar-panel .calendar-day { min-height: 54px; padding: 4px 3px; }
   .home-calendar-panel .calendar-selected { grid-template-columns: 1fr; }
-  .anniversary-storage { gap: 11px; margin-bottom: 17px; }
+  .home-storage-usage-card { gap: 12px; min-height: 104px; padding: 13px; }
   .home-stats-card { grid-template-columns: 1fr 1.4fr; gap: 8px 12px; padding: 14px; }
   .home-stats-card > .space-eyebrow { grid-column: 1; grid-row: 1; }
   .home-stats-card > h2 { grid-column: 1; grid-row: 2; font-size: 16px; }
@@ -3012,7 +3013,7 @@ body::after { content: ""; position: fixed; z-index: 9999; inset: 0; pointer-eve
 }
 /* Keep the shared counter compact beside the full calendar. */
 .home-dashboard-grid { align-items: start; }
-.home-dashboard-grid > .anniversary-card { align-self: start; }
+.home-dashboard-grid > .home-overview-column { align-self: start; }
 .home-storage-dashboard .storage-welcome { min-height: 0; padding: 0 0 14px; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .home-storage-dashboard .storage-welcome h2 { max-width: none; margin: 3px 0 5px; font-size: clamp(21px, 2.4vw, 29px); }
 .home-storage-dashboard .storage-welcome p:not(.storage-eyebrow) { max-width: 62ch; margin: 0; font-size: 12px; }
