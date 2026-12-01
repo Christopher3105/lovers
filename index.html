@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap">
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="features.css?v=20261201-storage-fix1">
+  <link rel="stylesheet" href="features.css?v=20261201-storage-fix2">
   <script type="module" src="app.js"></script>
   <script type="module" src="features.js?v=20261201-storage-fix1"></script>
 </head>
@@ -214,20 +214,11 @@
         <section id="space-home" class="space-view" hidden>
   <div class="home-dashboard">
     <div class="home-dashboard-grid">
+      <div class="home-overview-column">
       <article class="space-card anniversary-card">
               <p class="space-eyebrow">OUR CORNER</p>
               <h2>Our shared life,<br>all in one place.</h2>
               <p class="anniversary-date">Counting from 22 November 2026</p>
-              <div class="anniversary-storage">
-                <div id="storage-ring" class="storage-ring anniversary-storage-ring" role="progressbar" aria-label="Shared storage used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-                  <div><strong id="storage-ring-percent">—</strong><small>used</small></div>
-                </div>
-                <div class="anniversary-storage-copy">
-                  <p><strong id="storage-total-used">—</strong> <span id="storage-total-limit">of 1.0 GB</span></p>
-                  <span id="storage-total-available">Loading available space…</span>
-                  <small id="storage-file-count">Loading stored files…</small>
-                </div>
-              </div>
               <div class="timer-grid" aria-live="off">
                 <div class="timer-unit"><strong id="timer-years">0</strong><span>Years</span></div>
                 <div class="timer-unit"><strong id="timer-days">0</strong><span>Days</span></div>
@@ -237,6 +228,18 @@
               </div>
               <p class="timer-note">A live counter that keeps moving, even when this page is closed.</p>
             </article>
+      <article class="home-storage-usage-card" aria-label="Shared storage usage">
+        <div id="storage-ring" class="storage-ring home-storage-usage-ring" role="progressbar" aria-label="Shared storage used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div><strong id="storage-ring-percent">—</strong><small>used</small></div>
+        </div>
+        <div class="anniversary-storage-copy home-storage-usage-copy">
+          <span class="space-eyebrow">SHARED STORAGE</span>
+          <p><strong id="storage-total-used">—</strong> <span id="storage-total-limit">of 1.0 GB</span></p>
+          <span id="storage-total-available">Loading available space…</span>
+          <small id="storage-file-count">Loading stored files…</small>
+        </div>
+      </article>
+      </div>
       <section id="space-calendar" class="home-calendar-panel">
           <div class="calendar-toolbar">
             <div>
