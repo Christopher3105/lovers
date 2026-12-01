@@ -92,10 +92,33 @@ jobs:
       - name: Sync website files and native plugins into Android
         run: npx cap sync android
 
+      - name: Add a Maven Central mirror
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/00-maven-central-mirror.gradle" <<'GRADLE'
+          allprojects {
+            repositories {
+              maven {
+                name = "GoogleMavenCentralMirror"
+                url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+              }
+            }
+          }
+          GRADLE
+
       - name: Build debug APK
         run: |
           cd android
-          ./gradlew assembleDebug
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon assembleDebug; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Gradle dependency download failed; retrying (attempt $((attempt + 1)) of 3)."
+              sleep $((attempt * 20))
+            fi
+          done
+          exit 1
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
