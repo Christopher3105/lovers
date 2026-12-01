@@ -1330,6 +1330,9 @@ function paintReacts(node, m, pop) {
 
 // ============================================================ PHOTOS
 const urlCache = new Map();   // "bucket:path" -> { url, expires }
+// Avoid retrying missing sticker files on every chat repaint.
+const missingStickerPaths = new Set();
+const stickerUrlRequests = new Map();
 
 // Files are private, so we ask Supabase for a temporary link to each one.
 /**
@@ -2539,13 +2542,30 @@ function setStickerImg(img, body) {
   }
 
   const path = body.slice(3);
+  const key = `${PROFILE_BUCKET}:${path}`;
   const known = cachedUrl(PROFILE_BUCKET, path);
   if (known) {
     img.src = known;
     return;
   }
+  if (missingStickerPaths.has(path)) {
+    img.src = FALLBACK_STICKER_SRC;
+    return;
+  }
 
-  mediaUrl(PROFILE_BUCKET, path)
+  // Several old messages can point to the same sticker. Share one signed-URL request.
+  let request = stickerUrlRequests.get(path);
+  if (!request) {
+    request = mediaUrl(PROFILE_BUCKET, path).catch((error) => {
+      if (/object not found|no such key|not_found|\\b404\\b/i.test(error?.message || String(error))) {
+        missingStickerPaths.add(path);
+      }
+      throw error;
+    }).finally(() => stickerUrlRequests.delete(path));
+    stickerUrlRequests.set(path, request);
+  }
+
+  request
     .then((url) => { img.src = url; })
     .catch(() => { img.src = FALLBACK_STICKER_SRC; });
 }
@@ -2720,6 +2740,17 @@ async function addStickerFiles(files) {
  * @param {*} st - Input used by this function.
  */
 async function removeSticker(st) {
+  // Keep the Storage file when an older chat message still refers to it.
+  // If the reference check fails, stop instead of risking broken chat history.
+  const { count: messageCount, error: referenceError } = await sb.from('messages')
+    .select('id', { count: 'exact', head: true })
+    .eq('kind', 'sticker')
+    .eq('body', `up:${st.path}`);
+  if (referenceError) {
+    toast(`Couldn't check sticker history: ${referenceError.message}`);
+    return;
+  }
+
   const { error } = await sb.from('custom_stickers')
     .delete().eq('id', st.id).eq('owner_id', state.me.id);
   if (error) {
@@ -2728,7 +2759,12 @@ async function removeSticker(st) {
   }
 
   state.customStickers = state.customStickers.filter((item) => item.id !== st.id);
-  const { error: storageError } = await sb.storage.from(PROFILE_BUCKET).remove([st.path]);
+  let storageError = null;
+  if (!messageCount) {
+    const result = await sb.storage.from(PROFILE_BUCKET).remove([st.path]);
+    storageError = result.error;
+  }
+
   const stillOwnsInCollection = state.customStickers.some((item) =>
     item.owner_id === state.me.id &&
     (item.category || 'husband') === state.selectedStickerCategory
@@ -2736,9 +2772,13 @@ async function removeSticker(st) {
   if (!stillOwnsInCollection) state.stickerEdit = false;
 
   renderStickerTray();
-  toast(storageError
-    ? 'Removed from your sticker tray, but its stored image could not be cleaned up.'
-    : 'Sticker removed from the tray and private storage.');
+  if (messageCount) {
+    toast('Sticker removed from the tray. Older chat messages keep their image.');
+  } else {
+    toast(storageError
+      ? 'Removed from your sticker tray, but its stored image could not be cleaned up.'
+      : 'Sticker removed from the tray and private storage.');
+  }
 }
 // "Add to stickers" on a photo in the chat
 /**
