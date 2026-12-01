@@ -9,19 +9,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#24172e">
+  <meta name="theme-color" content="#07050d">
   <meta name="robots" content="noindex">
   <!-- The app's name comes from config.js. The logo is logo.svg (favicon: favicon.svg). -->
   <title>chat</title>
-  <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
-  <link rel="alternate icon" href="icons/icon-192.png" type="image/png">
+  <link rel="icon" href="logo.svg?v=4" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="icons/icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&family=Shrikhand&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="features.css">
   <script type="module" src="app.js"></script>
@@ -243,6 +241,19 @@
                 </div>
                 <p id="home-stats-updated" class="home-stats-note">Counting your shared messages and media…</p>
               </article>
+
+              <section class="storage-panel storage-capacity-panel home-storage-card" aria-label="Shared storage">
+                <div class="storage-panel-heading">
+                  <div><p class="storage-eyebrow">FILE STORAGE</p><h3>Your shared space</h3></div>
+                  <span class="storage-plan-pill">FREE PLAN</span>
+                </div>
+                <div id="storage-ring" class="storage-ring"><div><strong id="storage-ring-percent">—</strong><small>used</small></div></div>
+                <div class="storage-capacity-total"><strong id="storage-total-used">—</strong><span id="storage-total-limit">of 1 GB</span></div>
+                <p id="storage-file-count" class="storage-capacity-caption">Counting your files…</p>
+                <div class="storage-capacity-foot"><span id="storage-total-available">— available</span><span id="storage-storage-percent">—</span></div>
+                <div class="storage-capacity-track"><i id="storage-storage-bar"></i></div>
+                <button id="home-storage-refresh" class="storage-refresh-button home-storage-refresh" type="button"><span aria-hidden="true">↻</span> Refresh</button>
+              </section>
             </div>
           </div>
         </section>
@@ -625,17 +636,6 @@
               </section>
             </main>
             <aside class="storage-side-column">
-              <section class="storage-panel storage-capacity-panel">
-                <div class="storage-panel-heading">
-                  <div><p class="storage-eyebrow">FILE STORAGE</p><h3>Your shared space</h3></div>
-                  <span class="storage-plan-pill">FREE PLAN</span>
-                </div>
-                <div id="storage-ring" class="storage-ring"><div><strong id="storage-ring-percent">—</strong><small>used</small></div></div>
-                <div class="storage-capacity-total"><strong id="storage-total-used">—</strong><span id="storage-total-limit">of 1 GB</span></div>
-                <p id="storage-file-count" class="storage-capacity-caption">Counting your files…</p>
-                <div class="storage-capacity-foot"><span id="storage-total-available">— available</span><span id="storage-storage-percent">—</span></div>
-                <div class="storage-capacity-track"><i id="storage-storage-bar"></i></div>
-              </section>
               <section class="storage-panel storage-database-panel">
                 <div class="storage-panel-heading">
                   <div><p class="storage-eyebrow">POSTGRESQL</p><h3>Database</h3></div>
@@ -685,7 +685,10 @@
         <textarea id="event-description" maxlength="500" placeholder="Why is this day special?"></textarea>
       </label>
       <label class="space-field">Event colour
-        <input id="event-color" type="color" value="#ff168f" style="height:44px;padding:4px">
+        <select id="event-color" aria-label="Choose event colour">
+          <option value="#2f6bff">Blue</option>
+          <option value="#ff2e9a">Pink</option>
+        </select>
       </label>
       <label class="space-check"><input id="event-repeat" type="checkbox"> Repeat this date every year</label>
       <div class="space-dialog-actions">
