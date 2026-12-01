@@ -2542,7 +2542,6 @@ function setStickerImg(img, body) {
   }
 
   const path = body.slice(3);
-  const key = `${PROFILE_BUCKET}:${path}`;
   const known = cachedUrl(PROFILE_BUCKET, path);
   if (known) {
     img.src = known;
@@ -2557,7 +2556,7 @@ function setStickerImg(img, body) {
   let request = stickerUrlRequests.get(path);
   if (!request) {
     request = mediaUrl(PROFILE_BUCKET, path).catch((error) => {
-      if (/object not found|no such key|not_found|\\b404\\b/i.test(error?.message || String(error))) {
+      if (/object not found|no such key|not_found|404/i.test(error?.message || String(error))) {
         missingStickerPaths.add(path);
       }
       throw error;
