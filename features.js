@@ -208,7 +208,7 @@ function setActiveNavigation(page) {
 }
 
 const pageCopy = {
-  home: ['Our little universe', 'A small place for the dates, photos, and ordinary moments you want to keep.'],
+  home: ['Our Corner', 'Your calendar, shared storage, and memories together in one place.'],
   calendar: ['Our calendar', 'Birthdays, anniversaries, and the little dates worth remembering.'],
   bucket: ['Shared Bucket List', 'A shared list of things you would like to do, and the memories you have already ticked off.'],
   gallery: ['Our gallery', 'Your shared photos and videos — private, searchable, and saved with their dates.'],
@@ -252,7 +252,7 @@ function showPage(page) {
   $('app').classList.remove('chat-open');
   $('app').classList.add('space-open');
   $('couple-space').hidden = false;
-  document.querySelectorAll('.space-view').forEach((view) => {
+  document.querySelectorAll('.space-body > .space-view').forEach((view) => {
     view.hidden = view.id !== `space-${page}`;
   });
   $('space-page-title').textContent = pageCopy[page][0];
@@ -492,42 +492,7 @@ function nextOccurrence(event, today) {
  * Purpose: Builds or updates the home interface using the latest data.
  */
 function renderHome() {
-  if (!$('upcoming-events')) return;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const upcoming = state.events
-    .map((event) => ({ event, date: nextOccurrence(event, today) }))
-    .filter((item) => item.date)
-    .sort((a, b) => a.date - b.date)
-    .slice(0, 4);
-
-  const list = $('upcoming-events');
-  list.replaceChildren();
-  if (!upcoming.length) {
-    list.append(makeEmpty('No dates yet. Add the first one in your calendar.'));
-  } else {
-    for (const item of upcoming) {
-      const days = Math.round((item.date - today) / 86400000);
-      const row = document.createElement('div');
-      row.className = 'upcoming-item';
-      const bar = document.createElement('i');
-      bar.className = 'upcoming-bar';
-      bar.style.background = item.event.color;
-      const copy = document.createElement('div');
-      copy.className = 'upcoming-copy';
-      const title = document.createElement('strong');
-      title.textContent = item.event.title;
-      const date = document.createElement('span');
-      date.textContent = formatDate(dateISO(item.date), { day: 'numeric', month: 'short', year: 'numeric' });
-      copy.append(title, date);
-      const count = document.createElement('span');
-      count.className = 'upcoming-count';
-      count.textContent = days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `${days} days`;
-      row.append(bar, copy, count);
-      list.append(row);
-    }
-  }
-
+  renderCalendar();
 }
 
 
@@ -777,10 +742,6 @@ function wireCalendar() {
     renderCalendar();
   });
   $('calendar-add-event').addEventListener('click', openEventDialog);
-  $('home-add-event').addEventListener('click', () => {
-    showPage('calendar');
-    openEventDialog();
-  });
   $('event-close').addEventListener('click', () => $('event-dialog').close());
   $('event-form').addEventListener('submit', saveEvent);
 }
