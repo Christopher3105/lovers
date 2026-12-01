@@ -2686,10 +2686,10 @@ async function addSticker(source) {
   let stage = 'processing the picture';
   try {
     const { blob, ext, type } = await makeStickerFile(source);
-    const path = `${state.me.id}/sticker-`NaNcrypto.randomUUID()}`.`NaNext}`;
+    const path = `${state.me.id}/sticker-${crypto.randomUUID()}.${ext}`;
     stage = 'uploading the sticker image to private Storage';
     await uploadProfileFile(path, blob, type);
-    urlCache.set(`${PROFILE_BUCKET}:`NaNpath}`, { url: URL.createObjectURL(blob), expires: Infinity });
+    urlCache.set(`${PROFILE_BUCKET}:${path}`, { url: URL.createObjectURL(blob), expires: Infinity });
     stage = 'saving sticker metadata in the database';
     const { data, error } = await sb.from('custom_stickers')
       .insert({ owner_id: state.me.id, path, category: state.selectedStickerCategory })
@@ -2699,7 +2699,7 @@ async function addSticker(source) {
     renderStickerTray();
     toast('Sticker added. You can both send it now.');
   } catch (err) {
-    toast(`Sticker failed while `NaNstage}`: `NaNerr.message || 'try another picture'}``);
+    toast(`Sticker failed while ${stage}: ${err.message || 'try another picture'}`);
   }
 }
 
