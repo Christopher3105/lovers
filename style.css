@@ -5,24 +5,24 @@
  */
 
 /* =====================================================================
-   Black, grey, pink and blue: dreamy retro-pop.
+   Warm midnight: plum surfaces, soft rose and quiet lilac accents.
    Change the whole look by editing the variables below.
    ===================================================================== */
 :root {
-  --black:     #000000;
-  --panel:     #121216;   /* sidebar, composer */
-  --raised:    #1c1c23;   /* hover, inputs */
-  --slate:     #2a2a33;   /* their bubbles (cool grey) */
-  --line:      #26262f;
-  --ash:       #9b98a8;   /* secondary text */
-  --bone:      #f7f0f4;   /* main text (a touch of pink) */
-  --pink:      #ff6fb5;   /* your bubbles, main buttons */
-  --pink-hi:   #ff92c8;
-  --pink-deep: #5a1a3c;
-  --blue:      #6fb0ff;   /* online, links, highlights */
-  --blue-hi:   #a3cbff;
-  --blue-deep: #1d3570;
-  --on-pink:   #1d0713;   /* text on pink */
+  --black:     #100d13;
+  --panel:     #19151d;
+  --raised:    #251f29;
+  --slate:     #342b37;
+  --line:      #403542;
+  --ash:       #c5b6c3;
+  --bone:      #fff8fb;
+  --pink:      #e89bb4;
+  --pink-hi:   #f5b9cc;
+  --pink-deep: #61394d;
+  --blue:      #bdadc8;
+  --blue-hi:   #e2d2eb;
+  --blue-deep: #463a4d;
+  --on-pink:   #2e1620;
 
   --font: "Instrument Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --display: "Shrikhand", "Instrument Sans", Georgia, serif;   /* the retro headline font */
@@ -1101,4 +1101,134 @@ emoji-picker {
   justify-content: flex-start;
   flex-wrap: wrap;
   gap: 5px;
+}
+
+
+/* Design refresh — a calmer, warmer Lovers experience */
+html, body {
+  background: var(--black);
+}
+body {
+  background-image:
+    radial-gradient(ellipse at 10% 0%, rgb(232 155 180 / .10), transparent 34%),
+    radial-gradient(ellipse at 90% 100%, rgb(189 173 200 / .07), transparent 38%);
+}
+body::after { opacity: .018; }
+:focus-visible { outline-color: var(--pink-hi); outline-offset: 3px; }
+
+.login {
+  min-height: 100svh;
+  grid-template-columns: minmax(0, 1.1fr) minmax(360px, .9fr);
+  gap: clamp(12px, 3vw, 52px);
+  padding: clamp(18px, 4vw, 56px);
+}
+.login-art { height: calc(100svh - clamp(36px, 8vw, 112px)); min-height: 420px; }
+.login-art::before {
+  width: min(78vh, 720px);
+  background:
+    radial-gradient(circle at 50% 48%, rgb(232 155 180 / .20), transparent 52%),
+    radial-gradient(circle at 46% 50%, rgb(189 173 200 / .12), transparent 67%);
+  -webkit-mask: none;
+  mask: none;
+  opacity: 1;
+  filter: blur(8px);
+}
+.login-art::after {
+  content: "";
+  position: absolute;
+  width: min(78vh, 720px);
+  aspect-ratio: 1;
+  border: 1px solid rgb(255 248 251 / .10);
+  border-radius: 50%;
+  box-shadow: 0 0 0 28px rgb(255 248 251 / .018), 0 0 90px rgb(232 155 180 / .12);
+  pointer-events: none;
+}
+.hero-logo {
+  z-index: 1;
+  width: min(58vh, 480px, 78%);
+  filter: drop-shadow(0 22px 52px rgb(232 155 180 / .18));
+}
+.login-card {
+  width: min(440px, 100%);
+  justify-self: center;
+  margin: 0;
+  padding: clamp(28px, 4vw, 44px);
+  border: 1px solid rgb(255 248 251 / .11);
+  border-radius: 28px;
+  background: linear-gradient(145deg, rgb(37 31 41 / .86), rgb(25 21 29 / .94));
+  box-shadow: 0 26px 80px rgb(0 0 0 / .28), inset 0 1px 0 rgb(255 255 255 / .04);
+  backdrop-filter: blur(18px);
+}
+.login-card .brand {
+  margin-bottom: 12px;
+  color: var(--bone);
+  font-size: clamp(48px, 5.4vw, 76px);
+  letter-spacing: -.045em;
+  text-shadow: none;
+}
+.login-card .lede { margin-bottom: 32px; color: var(--ash); font-size: 16px; }
+.field { margin-bottom: 20px; }
+.field span { margin-bottom: 8px; color: #dfd1dc; font-size: 13px; font-weight: 650; }
+.field input {
+  min-height: 52px;
+  border-color: rgb(255 248 251 / .12);
+  border-radius: 14px;
+  background: rgb(16 13 19 / .72);
+}
+.field input:focus {
+  border-color: var(--pink);
+  box-shadow: 0 0 0 4px rgb(232 155 180 / .16);
+}
+.btn-primary {
+  min-height: 52px;
+  border-radius: 14px;
+  background: linear-gradient(105deg, #f0a9be, #df88a9);
+  box-shadow: 0 10px 28px rgb(232 155 180 / .17);
+  transition: transform .18s ease, filter .18s ease, box-shadow .18s ease;
+}
+.btn-primary:hover {
+  background: linear-gradient(105deg, #f6bdcd, #e99cb6);
+  box-shadow: 0 14px 34px rgb(232 155 180 / .22);
+  transform: translateY(-1px);
+}
+.btn-primary:active { transform: translateY(0); }
+.form-error { color: #ffadc4; }
+
+@media (max-width: 820px) {
+  .login {
+    min-height: 100svh;
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(200px, 31svh) auto;
+    align-content: start;
+    gap: 0;
+    padding: 0 22px max(28px, env(safe-area-inset-bottom));
+  }
+  .login-art {
+    height: 31svh;
+    min-height: 200px;
+    padding-top: max(18px, env(safe-area-inset-top));
+  }
+  .login-art::before, .login-art::after { width: min(34svh, 84vw); }
+  .hero-logo { width: auto; height: min(24svh, 250px); max-width: 76vw; }
+  .login-card {
+    width: min(460px, 100%);
+    justify-self: center;
+    margin: 8px 0 28px;
+    padding: clamp(24px, 7vw, 34px);
+    border-radius: 24px;
+  }
+  .login-card .brand { font-size: clamp(44px, 13vw, 60px); }
+  .login-card .lede { margin-bottom: 26px; }
+}
+@media (max-width: 420px) {
+  .login { padding-right: 16px; padding-left: 16px; }
+  .login-card { padding: 22px 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
 }
