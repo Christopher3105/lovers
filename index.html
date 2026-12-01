@@ -20,18 +20,40 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap">
-  <link rel="stylesheet" href="style.css?v=20261202-sticker-collections1">
+  <link rel="stylesheet" href="style.css?v=20261201-startup-recovery1">
   <link rel="stylesheet" href="features.css?v=20261201-layout-fill1">
   <link rel="stylesheet" href="theme.css?v=20261201-reference-redesign1">
-  <script type="module" src="app.js?v=20261202-sticker-collections1"></script>
+  <script type="module" src="app.js?v=20261201-startup-recovery1"></script>
   <script type="module" src="features.js?v=20261201-storage-fix1"></script>
 </head>
 <body>
 
   <!-- Shown for a moment while checking if you're already logged in -->
   <div id="boot" class="boot" aria-label="Loading">
-    <span class="brand-wordmark brand-wordmark-boot" aria-label="lovers">lovers</span>
+    <span id="boot-brand" class="brand-wordmark brand-wordmark-boot" aria-label="lovers">lovers</span>
+    <div id="boot-fallback" class="boot-fallback" hidden>
+      <strong>It's taking longer than expected.</strong>
+      <p>Lovers could not finish connecting. Check your internet connection, then reload the app.</p>
+      <button id="boot-reload" type="button">Reload Lovers</button>
+    </div>
   </div>
+  <script>
+    // This small non-module guard still runs if a module import or network request stalls.
+    window.__loversBootReady = false;
+    window.__loversMarkBootReady = function () {
+      window.__loversBootReady = true;
+      clearTimeout(window.__loversBootTimer);
+    };
+    window.__loversBootTimer = setTimeout(function () {
+      if (window.__loversBootReady) return;
+      document.getElementById('boot-brand')?.setAttribute('hidden', '');
+      const fallback = document.getElementById('boot-fallback');
+      if (fallback) fallback.hidden = false;
+    }, 15000);
+    document.getElementById('boot-reload')?.addEventListener('click', function () {
+      window.location.reload();
+    });
+  </script>
 
   <!-- ============ LOGIN ============ -->
   <main id="login" class="login" hidden>
