@@ -2351,36 +2351,43 @@ async function loadStorageDashboard() {
   if (!state.user || state.loadingStorage) return;
   state.loadingStorage = true;
   $('storage-updated').textContent = 'Refreshing live project data…';
+  try {
+    const [usageResult, photosResult, videosResult, thumbnailsResult] = await Promise.all([
+      sb.rpc('get_lovers_storage_usage'),
+      sb.from('relationship_photos').select('id', { count: 'exact', head: true }).eq('media_type', 'image'),
+      sb.from('relationship_photos').select('id', { count: 'exact', head: true }).eq('media_type', 'video'),
+      sb.from('relationship_photo_thumbnails')
+        .select('photo_id, relationship_photos!inner(media_type)', { count: 'exact', head: true })
+        .eq('relationship_photos.media_type', 'image'),
+    ]);
 
-  const [usageResult, photosResult, videosResult, thumbnailsResult] = await Promise.all([
-    sb.rpc('get_lovers_storage_usage'),
-    sb.from('relationship_photos').select('id', { count: 'exact', head: true }).eq('media_type', 'image'),
-    sb.from('relationship_photos').select('id', { count: 'exact', head: true }).eq('media_type', 'video'),
-    sb.from('relationship_photo_thumbnails')
-      .select('photo_id, relationship_photos!inner(media_type)', { count: 'exact', head: true })
-      .eq('relationship_photos.media_type', 'image'),
-  ]);
-  state.loadingStorage = false;
+    if (usageResult.error) {
+      $('storage-updated').textContent = 'Usage data could not be loaded.';
+      toast('Storage dashboard: ' + usageResult.error.message);
+      return;
+    }
+    if (photosResult.error || videosResult.error || thumbnailsResult.error) {
+      $('storage-updated').textContent = 'Storage loaded with incomplete media counts.';
+      toast('Some gallery counts could not be loaded.');
+    }
 
-  if (usageResult.error) {
+    state.storageUsage = usageResult.data || [];
+    renderStorageDashboard(
+      state.storageUsage,
+      photosResult.count || 0,
+      thumbnailsResult.count || 0,
+      videosResult.count || 0
+    );
+    const hasDatabaseMetric = state.storageUsage.some((row) => row.metric_type === 'database');
+    $('storage-updated').textContent = hasDatabaseMetric
+      ? 'LIVE PROJECT DATA · UPDATED ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      : 'Storage loaded · database usage unavailable';
+  } catch (error) {
     $('storage-updated').textContent = 'Usage data could not be loaded.';
-    toast('Storage dashboard: ' + usageResult.error.message);
-    return;
+    toast('Storage dashboard: ' + (error?.message || 'Please try refreshing.'));
+  } finally {
+    state.loadingStorage = false;
   }
-  if (photosResult.error || videosResult.error || thumbnailsResult.error) {
-    $('storage-updated').textContent = 'Storage loaded with incomplete media counts.';
-    toast('Some gallery counts could not be loaded.');
-  }
-
-  state.storageUsage = usageResult.data || [];
-  renderStorageDashboard(
-    state.storageUsage,
-    photosResult.count || 0,
-    thumbnailsResult.count || 0,
-    videosResult.count || 0
-  );
-  $('storage-updated').textContent = 'LIVE PROJECT DATA · UPDATED ' +
-    new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
 /**
@@ -2391,11 +2398,13 @@ async function loadStorageDashboard() {
  * @param {*} videoCount - Input used by this function.
  */
 function renderStorageDashboard(rows, photoCount, thumbnailCount, videoCount) {
-  const database = rows.find((row) => row.metric_type === 'database') || { bytes: 0 };
-  const categories = rows.filter((row) => row.metric_type === 'storage');
+  const metrics = Array.isArray(rows) ? rows : [];
+  const database = metrics.find((row) => row.metric_type === 'database');
+  const categories = metrics.filter((row) => row.metric_type === 'storage');
   const storageBytes = categories.reduce((total, row) => total + Number(row.bytes || 0), 0);
   const storageFiles = categories.reduce((total, row) => total + Number(row.file_count || 0), 0);
-  const dbPercent = Math.min(100, Number(database.bytes || 0) / STORAGE_LIMITS.database * 100);
+  const databaseBytes = Number(database?.bytes || 0);
+  const dbPercent = Math.min(100, databaseBytes / STORAGE_LIMITS.database * 100);
   const storagePercent = Math.min(100, storageBytes / STORAGE_LIMITS.storage * 100);
   const available = Math.max(0, STORAGE_LIMITS.storage - storageBytes);
 
@@ -2405,13 +2414,13 @@ function renderStorageDashboard(rows, photoCount, thumbnailCount, videoCount) {
   $('storage-file-count').textContent = storageFiles.toLocaleString() + ' stored files';
   $('storage-ring-percent').textContent = storagePercent.toFixed(1) + '%';
   $('storage-ring').style.setProperty('--storage-progress', (storagePercent * 3.6) + 'deg');
+  $('storage-ring').setAttribute('aria-valuenow', storagePercent.toFixed(1));
+  $('storage-ring').setAttribute('aria-valuetext', `${storagePercent.toFixed(1)}% of shared file storage used`);
 
-  $('storage-db-used').textContent = formatStorageBytes(database.bytes);
+  $('storage-db-used').textContent = database ? formatStorageBytes(databaseBytes) : 'Unavailable';
   $('storage-db-limit').textContent = 'of ' + formatStorageBytes(STORAGE_LIMITS.database);
-  $('storage-db-percent').textContent = dbPercent.toFixed(1) + '% used';
+  $('storage-db-percent').textContent = database ? dbPercent.toFixed(1) + '% used' : 'Database usage unavailable';
   $('storage-db-bar').style.width = dbPercent + '%';
-  $('storage-storage-bar').style.width = storagePercent + '%';
-  $('storage-storage-percent').textContent = storagePercent.toFixed(1) + '% of file storage used';
 
   const info = {
     'Gallery media': { source: 'Gallery photos', icon: '▧', description: 'Full-size photos and videos in your shared albums' },
@@ -3395,3 +3404,4 @@ function wireAll() {
 
 wireAll();
 startAuth();
+
