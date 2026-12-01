@@ -1974,7 +1974,7 @@ function onMediaLoad() {
  * @param {*} bubble - Input used by this function.
  */
 function openMenu(m, bubble, trigger = null) {
-  if (!m || typeof m.id !== 'number' || m.deleted_at) return;   // not saved yet / unsent
+  if (!m || typeof m.id !== 'number' || m.deleted_at) return;
   closeTrays();
   state.menuMsg = m;
   state.menuTrigger = trigger;
@@ -2001,6 +2001,43 @@ function openMenu(m, bubble, trigger = null) {
       pinMessageBtn.querySelector('span').textContent = data?.pinned ? 'Unpin message' : 'Pin message';
     });
 
+  let strip = el.menu.querySelector('.msg-quick-reactions');
+  if (!strip) {
+    strip = document.createElement('div');
+    strip.className = 'msg-quick-reactions';
+    el.menu.prepend(strip);
+  }
+  strip.replaceChildren();
+  getRecentReactionEmojis().slice(0, 5).forEach((emoji) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'msg-quick-emoji';
+    button.textContent = emoji;
+    button.setAttribute('aria-label', 'React with ' + emoji);
+    button.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const target = state.menuMsg;
+      if (!target) return;
+      closeMenu();
+      rememberReactionEmoji(emoji);
+      toggleReaction(target, emoji);
+    });
+    strip.append(button);
+  });
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.className = 'msg-quick-emoji msg-quick-add';
+  add.textContent = '+';
+  add.setAttribute('aria-label', 'Choose another emoji');
+  add.addEventListener('click', (event) => {
+    event.stopPropagation();
+    const target = state.menuMsg;
+    if (!target) return;
+    closeMenu();
+    openReactionPicker(target);
+  });
+  strip.append(add);
+
   el.menu.hidden = false;
   const r = bubble.getBoundingClientRect();
   const mw = el.menu.offsetWidth;
@@ -2012,7 +2049,6 @@ function openMenu(m, bubble, trigger = null) {
   left = Math.min(Math.max(8, left), innerWidth - mw - 8);
   el.menu.style.top = `${top}px`;
   el.menu.style.left = `${left}px`;
-  el.menu.querySelector('[data-act="react-custom"]')?.focus({ preventScroll: true });
 }
 
 /**
