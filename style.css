@@ -680,6 +680,7 @@ emoji-picker {
   text-align: left;
 }
 .msg-menu > button:hover { background: var(--slate); }
+.msg-menu > button[data-act="react-custom"] { display: none; }
 .msg-menu > button svg { width: 19px; height: 19px; color: var(--ash); }
 .msg-menu .danger, .msg-menu .danger svg { color: var(--pink-hi); }
 
