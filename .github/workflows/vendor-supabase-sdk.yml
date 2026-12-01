@@ -1,0 +1,51 @@
+name: Build local Supabase SDK
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "package.json"
+      - "supabase-sdk-entry.js"
+      - "scripts/build-supabase-vendor.mjs"
+      - ".github/workflows/vendor-supabase-sdk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lovers-vendor-supabase
+  cancel-in-progress: false
+
+jobs:
+  vendor:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build the local Supabase SDK
+        run: node scripts/build-supabase-vendor.mjs
+
+      - name: Commit the built SDK for GitHub Pages
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add supabase-sdk.js package-lock.json
+          if git diff --cached --quiet; then
+            echo "The vendored Supabase SDK is already up to date."
+          else
+            git commit -m "Vendor the Supabase browser SDK locally"
+            git push origin main
+          fi

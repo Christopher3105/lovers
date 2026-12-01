@@ -90,6 +90,18 @@ async function main() {
     await writeFile(bundledIndex, html, "utf8");
   }
 
+  // Bundle Supabase locally so the website does not rely on an external CDN at startup.
+  await build({
+    entryPoints: [path.join(projectRoot, "supabase-sdk-entry.js")],
+    bundle: true,
+    format: "esm",
+    platform: "browser",
+    target: ["es2022"],
+    minify: true,
+    legalComments: "inline",
+    outfile: path.join(webDirectory, "supabase-sdk.js"),
+  });
+
   // Bundle the native permission helper and its Capacitor bridge dependencies.
   // This generated module is included only in the APK's local web bundle.
   await build({
