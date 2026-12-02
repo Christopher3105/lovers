@@ -3830,34 +3830,11 @@ async function enableNotifications() {
  * @param {*} fromId - Profile ID used to open the conversation when tapped.
  */
 async function notify(title, body, fromId) {
-  if (window.Capacitor?.isNativePlatform?.()) return;
-  if (document.visibilityState === 'visible' || store.get('chat:notify') !== 'on' || !notificationsAllowed()) return;
-
-  const options = {
-    body,
-    tag: `chat-${fromId}`,
-    icon: new URL('./icons/icon-192.svg', import.meta.url).href,
-    badge: new URL('./icons/icon-192.svg', import.meta.url).href,
-    data: { peerId: fromId },
-  };
-
-  try {
-    const registration = await serviceWorkerReady;
-    if (registration) {
-      await registration.showNotification(title, options);
-      return;
-    }
-
-    // Desktop fallback for browsers that do not support service workers.
-    const notification = new Notification(title, options);
-    notification.onclick = () => {
-      window.focus();
-      openConvo(fromId);
-      notification.close();
-    };
-  } catch {
-    // The browser may block alerts when permission is disabled in system settings.
-  }
+  // Browser notifications now come only from the server Web Push event in
+  // service-worker.js. A page-local notification here would duplicate the
+  // service-worker alert when a hidden tab is still connected to Realtime.
+  // Keep this function because foreground message handling still calls it.
+  return;
 }
 
 // ============================================================ EVENTS
