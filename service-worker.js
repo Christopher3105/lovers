@@ -1,48 +1,59 @@
 /*
  * LOVERS SERVICE WORKER
- * This file runs separately from the page.
- * It can display persistent notifications and react to push messages
- * even when the website tab is not currently open.
- *
- * A push server and a saved Push subscription are still required before
- * the browser can receive messages while the app is fully closed.
+ * Handles real Web Push even after the website tab has been closed.
+ * The server sends encrypted push payloads to the browser subscription.
  */
 
 self.addEventListener('install', (event) => {
-  // Activate the new service worker as soon as it has installed.
   event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener('activate', (event) => {
-  // Allow this worker to control the Lovers pages under its scope.
   event.waitUntil(self.clients.claim());
 });
 
-// Show a notification sent by a Web Push server.
+// This event can wake the service worker even when no Lovers tab is open.
 self.addEventListener('push', (event) => {
-  let payload = {};
+  event.waitUntil((async () => {
+    let payload = {};
 
-  try {
-    payload = event.data ? event.data.json() : {};
-  } catch {
-    payload = { body: event.data ? event.data.text() : '' };
-  }
-
-  const peerId = payload.peerId || payload.data?.peerId || null;
-  const title = payload.title || 'lovers';
-  const options = {
-    body: payload.body || 'You have a new message.',
-    icon: new URL('icons/icon-192.svg?v=20261201-tab-icon-clean1', self.registration.scope).href,
-    badge: new URL('icons/icon-192.svg?v=20261201-tab-icon-clean1', self.registration.scope).href,
-    tag: payload.tag || (peerId ? `lovers-chat-${peerId}` : 'lovers-notification'),
-    renotify: Boolean(payload.renotify),
-    data: {
-      peerId,
-      url: payload.url || './'
+    try {
+      payload = event.data ? event.data.json() : {};
+    } catch {
+      payload = { body: event.data ? event.data.text() : '' };
     }
-  };
 
-  event.waitUntil(self.registration.showNotification(title, options));
+    const peerId = payload.peerId || payload.data?.peerId || null;
+    const title = payload.title || 'lovers';
+    const icon = new URL('icons/icon-192.svg?v=20261201-tab-icon-clean1', self.registration.scope).href;
+
+    const options = {
+      body: payload.body || 'You have a new message.',
+      icon,
+      badge: icon,
+      tag: payload.tag || (peerId ? `lovers-chat-${peerId}` : 'lovers-notification'),
+      renotify: Boolean(payload.renotify),
+      data: {
+        peerId,
+        url: payload.url || './',
+      },
+    };
+
+    // Avoid duplicate alerts when the signed-in website is already visible.
+    // When the tab is closed, clients is empty and the notification is shown.
+    const windows = await self.clients.matchAll({
+      type: 'window',
+      includeUncontrolled: true,
+    });
+    const visibleLoversWindow = windows.some((client) =>
+      client.url.startsWith(self.registration.scope) &&
+      client.visibilityState === 'visible'
+    );
+
+    if (!visibleLoversWindow) {
+      await self.registration.showNotification(title, options);
+    }
+  })());
 });
 
 // Open the relevant conversation when a notification is tapped.
@@ -56,7 +67,7 @@ self.addEventListener('notificationclick', (event) => {
 
     const windows = await self.clients.matchAll({
       type: 'window',
-      includeUncontrolled: true
+      includeUncontrolled: true,
     });
 
     for (const client of windows) {
