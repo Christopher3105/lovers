@@ -471,7 +471,7 @@ async function registerWebPushNotifications(requestPermission = false) {
     return true;
   } catch (error) {
     const message = String(error?.message || '');
-    const isBrave = Boolean(navigator.brave) || /\\bBrave\\//i.test(navigator.userAgent);
+    const isBrave = Boolean(navigator.brave) || navigator.userAgent.toLowerCase().includes('brave');
     if (isBrave && /push service error|push service not available|AbortError/i.test(message)) {
       webPushLastError = 'Brave has its push messaging service disabled. Open brave://settings/privacy, enable "Use Google services for push messaging", fully restart Brave, then try enabling notifications again.';
     } else {
