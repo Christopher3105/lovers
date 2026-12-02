@@ -3910,6 +3910,24 @@ function wireEvents() {
 
   // settings
   el.settingsBtn.addEventListener('click', openSettings);
+  // Ask for browser permission from the checkbox gesture itself, before Save
+  // performs uploads or network writes that could consume user activation.
+  el.setNotify.addEventListener('change', async () => {
+    if (!el.setNotify.checked || window.Capacitor?.isNativePlatform?.()) return;
+    if (!('Notification' in window)) {
+      el.setNotify.checked = false;
+      setSettingsMsg('This browser does not support notifications. Use a recent browser.');
+      return;
+    }
+    let permission = Notification.permission;
+    if (permission === 'default') permission = await Notification.requestPermission();
+    if (permission !== 'granted' && el.setNotify.checked) {
+      el.setNotify.checked = false;
+      setSettingsMsg('Allow notifications for Lovers in your browser settings, then try again.');
+    } else if (permission === 'granted') {
+      setSettingsMsg('Permission granted. Save changes to finish enabling background notifications.', true);
+    }
+  });
   el.settingsForm.addEventListener('submit', saveSettings);
   el.setCancel.addEventListener('click', () => el.settings.close());
   el.logout.addEventListener('click', async () => {
