@@ -127,9 +127,9 @@ async function sendBrowserPush(
     return { sent: 0, failed: 0, skipped: "VAPID_KEYS_JSON is not configured." };
   }
 
-  let exportedVapidKeys: unknown;
+  let exportedVapidKeys: webpush.ExportedVapidKeys;
   try {
-    exportedVapidKeys = JSON.parse(rawKeys);
+    exportedVapidKeys = JSON.parse(rawKeys) as webpush.ExportedVapidKeys;
   } catch {
     return { sent: 0, failed: rows.length, skipped: "VAPID_KEYS_JSON is not valid JSON." };
   }
