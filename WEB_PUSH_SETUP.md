@@ -1,30 +1,29 @@
 # Lovers browser push notifications
 
-Lovers uses the Web Push API for browser notifications and a service worker to display incoming notifications when a page is not open. The existing Capacitor Android app continues to use Firebase Cloud Messaging separately.
+Lovers uses standard browser Web Push with a service worker. A saved browser subscription lets the browser wake the worker and display a notification when the Lovers tab is closed.
 
-## Configure the server VAPID key
+## Server key
 
-1. Open the downloaded `Lovers-VAPID-Keys.json` file.
-2. In Supabase Dashboard, open project `hdldeqwaqgcffokbumvz`.
-3. Go to **Edge Functions → Secrets**.
-4. Create a secret named `VAPID_KEYS_JSON`.
-5. Paste the complete JSON object from the downloaded file as the secret value. Keep it private. Do not commit it to GitHub or add it to browser code.
-6. The optional `VAPID_SUBJECT` secret may be set to `https://christopher3105.github.io/lovers/`. The function already uses that value by default.
+The Supabase Edge Function uses the private `VAPID_KEYS_JSON` secret. Keep the private key in Supabase Edge Function Secrets only. Never commit it to GitHub or place it in `config.js` or browser JavaScript.
 
-## Enable a browser or PWA
+The public VAPID key is already included in `app.js`; it is safe to expose to browsers.
 
-1. Open `https://christopher3105.github.io/lovers/` in a supported browser.
-2. Sign in to Lovers.
-3. Open profile/settings, enable **Show new-message notifications**, then save.
-4. Choose **Allow** when the browser asks for notification permission.
-5. Repeat on each browser/device that should receive notifications.
+## Enable notifications
 
-When enabled, the browser's push service can wake the service worker and display new-message alerts even if the Lovers tab is closed. Notification permission, an active subscription, internet access and operating-system notification settings are required.
+1. Open `https://christopher3105.github.io/lovers/` in your browser.
+2. Sign in to the account that should receive notifications.
+3. Open Settings, enable **Show new-message notifications**, and save.
+4. Allow the browser's notification permission prompt.
 
-## Important limits
+Repeat this for every browser/device that should receive messages.
 
-- The tab can be closed, but desktop browsers such as Chrome generally need the browser process to remain running; closing every browser window or fully exiting the browser can stop delivery until it is reopened.
-- Android Chrome can deliver Web Push while the tab is closed, subject to Android notification and battery settings.
-- The installed Capacitor Android APK is a separate native app and uses Firebase Cloud Messaging, not browser Web Push. Its Firebase configuration still needs to be completed as documented in `ANDROID_BUILD.md`.
-- Battery saver, Do Not Disturb, revoked permission, offline devices and browser/OS policies can delay or suppress alerts. No web app can guarantee delivery every second.
-- The table `relationship_web_push_subscriptions` is protected by row-level security. Signed-in users can manage only their own subscriptions. The private VAPID key is used only by the Supabase Edge Function.
+## Brave troubleshooting
+
+If Brave reports `push service error`, open `brave://settings/privacy`, enable **Use Google services for push messaging**, fully restart Brave, then enable notifications again in Lovers.
+
+## Delivery limits
+
+- The tab can be closed after the subscription has been saved.
+- Desktop browsers generally need the browser process to remain running; fully exiting the browser may stop delivery.
+- Battery saver, Do Not Disturb, revoked permission, offline devices and browser policies can delay or suppress notifications.
+- Tapping a notification opens Lovers and the conversation with the sender.

@@ -1191,21 +1191,6 @@ emoji-picker {
   }
 }
 
-/* Profile notification help text */
-.notify-help {
-  margin: -4px 0 14px 56px;
-  max-width: 420px;
-  color: var(--ash);
-  font-size: 11px;
-  line-height: 1.5;
-}
-@media (max-width: 420px) {
-  .notify-help {
-    margin-left: 0;
-  }
-}
-
-
 /* Compact overflow for messages with several reaction types. */
 .reacts-more {
   min-width: 28px;

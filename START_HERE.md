@@ -5,7 +5,7 @@ This guide is for learning the project. The code is written in browser JavaScrip
 ## 1. Read the project in this order
 
 1. **`index.html`** — the page structure. It contains the buttons, forms, panels and element IDs used by JavaScript.
-2. **`config.js`** — project settings such as the Supabase URL, publishable key, bucket names and app labels.
+2. **`config.js`** — project settings such as the Supabase URL, publishable key, bucket names and site labels.
 3. **`app.js`** — login, profiles, contacts, conversations, messages, attachments, reactions and voice messages.
 4. **`features.js`** — the pages outside the chat: home, calendar, tasks, gallery, storage, voice library, notes, saved messages, search and export.
 5. **`style.css`** — the chat design and mobile layout.
@@ -110,24 +110,13 @@ Do not recreate them. The older `relationship-space.sql` file is kept as a histo
 
 These are setup/history scripts, not a single script to run on an already working database. They overlap in places. Do not paste all of them into the SQL Editor in random order. Back up the project first and check which objects already exist.
 
-## 8. Install Lovers on Android
+## 8. Browser notifications
 
-Lovers is prepared as an installable **Progressive Web App (PWA)**. It opens in its own app window and uses the icon declared in `manifest.webmanifest`.
+Lovers uses the browser's Web Push API and `service-worker.js` to show new-message notifications even when the website tab is closed. Each browser must have permission and its own saved push subscription.
 
-1. Open `https://christopher3105.github.io/lovers/` in Chrome on Android.
-2. Sign in.
-3. Open Chrome's three-dot menu and choose **Install app** (the wording can vary; some phones show **Add to Home screen**).
-4. Confirm the installation and open Lovers from the new home-screen icon.
+To enable notifications, open Lovers in your browser, sign in, enable **Show new-message notifications** in Settings, save, and allow the browser permission prompt. Brave may also require **Use Google services for push messaging** in `brave://settings/privacy`; fully restart Brave after changing it.
 
-This installs the website as an app-like experience. It is not yet a separately signed APK or a Play Store release.
-
-### Notification status
-
-The site now registers `service-worker.js` and uses persistent service-worker notifications when the page is running in the background. The service worker also has a handler for incoming Web Push messages.
-
-**Notifications while Lovers is fully closed are not finished yet.** That requires the app to create and save a Push subscription for each device, plus a secure server-side sender (for example, a Supabase Edge Function connected to a push service). The service worker alone cannot invent or send new messages to a closed app.
-
-On Android, allow notifications for the site in Chrome and enable the notification option in Lovers settings. If you reinstall the app later, check the permission again.
+See `WEB_PUSH_SETUP.md` for the VAPID secret and troubleshooting details. Browser and operating-system settings can still delay or suppress notifications.
 
 ## 9. Security rules to remember
 

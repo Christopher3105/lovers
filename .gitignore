@@ -1,12 +1,6 @@
-# JavaScript dependencies
+# JavaScript build dependencies
 node_modules/
 
-# Generated Android packaging files
-www/
-android/
-
-# Local Android SDK configuration and build output
-.gradle/
-local.properties
-*.jks
-*.keystore
+# Local editor and operating-system files
+.DS_Store
+Thumbs.db
