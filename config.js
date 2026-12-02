@@ -1,6 +1,6 @@
 /*
  * BEGINNER GUIDE — CONFIGURATION
- * This file contains the public settings needed by the browser app: Supabase project URL, publishable key, application labels, Storage bucket names and built-in sticker paths.
+ * This file contains the public settings for the Lovers website: Supabase project URL, publishable key, site labels, Storage bucket names and built-in sticker paths.
  * Only a publishable/anon key belongs here. Never add a service-role or secret key to a file served by GitHub Pages.
  */
 
@@ -23,8 +23,8 @@ export const SUPABASE_KEY = 'sb_publishable_ngKWdz6Za5pQCxPK28Yw1w_3SMcu5KW';
 //   "ember"  ->  ember@example.com
 export const EMAIL_DOMAIN = 'example.com';
 
-// Your app name is rendered as a lowercase typographic wordmark in the interface.
-// Keep the name and short_name in manifest.webmanifest in sync for phone home screens.
+// Site name is rendered as a lowercase typographic wordmark in the interface.
+// APP_NAME remains the export name used by the browser code.
 export const APP_NAME = 'lovers';
 export const APP_TAGLINE = 'A Private space for two Lovers and their 3 cats';
 
