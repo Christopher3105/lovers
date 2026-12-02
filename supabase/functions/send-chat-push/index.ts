@@ -1,4 +1,5 @@
 import { withSupabase } from "npm:@supabase/server@^1";
+import * as webpush from "jsr:@negrel/webpush@0.5.0";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -103,6 +104,96 @@ function notificationBody(message: {
   return plain.length > 140 ? plain.slice(0, 137) + "..." : plain;
 }
 
+async function sendBrowserPush(
+  context: any,
+  receiverId: string,
+  senderId: string,
+  title: string,
+  body: string,
+  messageId: number,
+) {
+  const { data: rows, error } = await context.supabaseAdmin
+    .from("relationship_web_push_subscriptions")
+    .select("endpoint, subscription")
+    .eq("user_id", receiverId);
+
+  if (error) throw new Error("Could not load browser push subscriptions.");
+  if (!rows?.length) {
+    return { sent: 0, failed: 0, skipped: "No browser subscriptions are registered." };
+  }
+
+  const rawKeys = Deno.env.get("VAPID_KEYS_JSON");
+  if (!rawKeys) {
+    return { sent: 0, failed: 0, skipped: "VAPID_KEYS_JSON is not configured." };
+  }
+
+  let exportedVapidKeys: unknown;
+  try {
+    exportedVapidKeys = JSON.parse(rawKeys);
+  } catch {
+    return { sent: 0, failed: rows.length, skipped: "VAPID_KEYS_JSON is not valid JSON." };
+  }
+
+  const vapidKeys = await webpush.importVapidKeys(exportedVapidKeys, {
+    extractable: false,
+  });
+  const appServer = await webpush.ApplicationServer.new({
+    contactInformation: Deno.env.get("VAPID_SUBJECT") ||
+      "https://christopher3105.github.io/lovers/",
+    vapidKeys,
+  });
+
+  const payload = JSON.stringify({
+    title,
+    body,
+    peerId: senderId,
+    messageId: String(messageId),
+    tag: "lovers-chat-" + senderId,
+    url: "./",
+  });
+
+  const results = await Promise.all(rows.map(async (row: {
+    endpoint: string;
+    subscription: webpush.PushSubscription;
+  }) => {
+    try {
+      if (!row.subscription?.endpoint || !row.subscription?.keys?.p256dh ||
+          !row.subscription?.keys?.auth || row.subscription.endpoint !== row.endpoint) {
+        throw new Error("Invalid browser push subscription.");
+      }
+
+      const subscriber = appServer.subscribe(row.subscription);
+      await subscriber.pushTextMessage(payload, {
+        ttl: 3600,
+        urgency: webpush.Urgency.High,
+      });
+      return { endpoint: row.endpoint, ok: true, stale: false };
+    } catch (error) {
+      const status = (error as { response?: Response })?.response?.status;
+      return {
+        endpoint: row.endpoint,
+        ok: false,
+        stale: status === 404 || status === 410,
+      };
+    }
+  }));
+
+  const staleEndpoints = results.filter((result) => result.stale).map((result) => result.endpoint);
+  if (staleEndpoints.length) {
+    await context.supabaseAdmin
+      .from("relationship_web_push_subscriptions")
+      .delete()
+      .eq("user_id", receiverId)
+      .in("endpoint", staleEndpoints);
+  }
+
+  return {
+    sent: results.filter((result) => result.ok).length,
+    failed: results.filter((result) => !result.ok).length,
+    skipped: null,
+  };
+}
+
 const authenticatedHandler = withSupabase(
   { auth: "user" },
   async (request, context) => {
@@ -110,8 +201,6 @@ const authenticatedHandler = withSupabase(
       return jsonResponse({ error: "Method not allowed." }, 405);
     }
 
-    // @supabase/server exposes the authenticated user ID as userClaims.id.
-    // jwtClaims.sub is the underlying JWT subject and is kept as a fallback.
     const senderId = context.userClaims?.id || context.jwtClaims?.sub || context.userClaims?.sub;
     if (!senderId) {
       console.warn("Push request had no authenticated user identity.");
@@ -130,121 +219,154 @@ const authenticatedHandler = withSupabase(
       return jsonResponse({ error: "A valid message_id is required." }, 400);
     }
 
-    // Read through the caller's own RLS context. The caller can only notify
-    // for a message they actually sent.
+    // Confirm through the caller's own RLS context that they sent this message.
     const { data: message, error: messageError } = await context.supabase
       .from("messages")
       .select("id, sender_id, receiver_id, kind, body, deleted_at")
       .eq("id", messageId)
       .maybeSingle();
 
-    if (messageError) {
-      return jsonResponse({ error: "Could not verify the message." }, 500);
-    }
+    if (messageError) return jsonResponse({ error: "Could not verify the message." }, 500);
     if (!message) return jsonResponse({ error: "Message not found." }, 404);
     if (message.sender_id !== senderId) {
       return jsonResponse({ error: "You can only notify for your own messages." }, 403);
     }
     if (message.deleted_at) return jsonResponse({ ok: true, skipped: "deleted" });
 
-    const { data: devices, error: devicesError } = await context.supabaseAdmin
-      .from("relationship_push_tokens")
-      .select("token")
-      .eq("user_id", message.receiver_id)
-      .eq("platform", "android");
+    const [deviceResult, senderResult] = await Promise.all([
+      context.supabaseAdmin
+        .from("relationship_push_tokens")
+        .select("token")
+        .eq("user_id", message.receiver_id)
+        .eq("platform", "android"),
+      context.supabaseAdmin
+        .from("profiles")
+        .select("display_name, username")
+        .eq("id", message.sender_id)
+        .maybeSingle(),
+    ]);
 
-    if (devicesError) {
-      return jsonResponse({ error: "Could not load notification devices." }, 500);
-    }
-    if (!devices?.length) return jsonResponse({ ok: true, sent: 0 });
-
-    const rawServiceAccount = Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON");
-    if (!rawServiceAccount) {
-      return jsonResponse({
-        error: "Firebase is not configured yet. Add FIREBASE_SERVICE_ACCOUNT_JSON to Supabase Edge Function secrets.",
-      }, 503);
-    }
-
-    let serviceAccount: {
-      project_id: string;
-      client_email: string;
-      private_key: string;
-    };
-    try {
-      serviceAccount = JSON.parse(rawServiceAccount);
-    } catch {
-      return jsonResponse({ error: "FIREBASE_SERVICE_ACCOUNT_JSON is not valid JSON." }, 500);
+    if (deviceResult.error) {
+      return jsonResponse({ error: "Could not load Android notification devices." }, 500);
     }
 
-    if (!serviceAccount.project_id || !serviceAccount.client_email || !serviceAccount.private_key) {
-      return jsonResponse({ error: "Firebase service account JSON is missing required fields." }, 500);
-    }
+    const preview = notificationBody(message);
+    const senderProfile = senderResult.data;
+    const senderName = senderProfile?.display_name?.trim() ||
+      senderProfile?.username?.trim() || "New message";
 
-    try {
-      const accessToken = await getFirebaseAccessToken(serviceAccount);
-      const endpoint = "https://fcm.googleapis.com/v1/projects/" +
-        encodeURIComponent(serviceAccount.project_id) + "/messages:send";
-      const preview = notificationBody(message);
-      const results = await Promise.all(devices.map(async (device: { token: string }) => {
-        const response = await fetch(endpoint, {
-          method: "POST",
-          headers: {
-            "Authorization": "Bearer " + accessToken,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            message: {
-              token: device.token,
-              notification: {
-                title: "My Partner",
-                body: preview,
+    let android = { sent: 0, failed: 0, skipped: null as string | null };
+    const devices = deviceResult.data || [];
+
+    if (devices.length) {
+      const rawServiceAccount = Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON");
+      if (!rawServiceAccount) {
+        android.skipped = "FIREBASE_SERVICE_ACCOUNT_JSON is not configured.";
+      } else {
+        try {
+          const serviceAccount = JSON.parse(rawServiceAccount) as {
+            project_id: string;
+            client_email: string;
+            private_key: string;
+          };
+
+          if (!serviceAccount.project_id || !serviceAccount.client_email || !serviceAccount.private_key) {
+            throw new Error("Firebase service-account JSON is missing required fields.");
+          }
+
+          const accessToken = await getFirebaseAccessToken(serviceAccount);
+          const endpoint = "https://fcm.googleapis.com/v1/projects/" +
+            encodeURIComponent(serviceAccount.project_id) + "/messages:send";
+
+          const results = await Promise.all(devices.map(async (device: { token: string }) => {
+            const response = await fetch(endpoint, {
+              method: "POST",
+              headers: {
+                "Authorization": "Bearer " + accessToken,
+                "Content-Type": "application/json",
               },
-              data: {
-                peerId: String(message.sender_id),
-                messageId: String(message.id),
-              },
-              android: {
-                priority: "HIGH",
-                notification: {
-                  channel_id: "lovers-messages",
-                  sound: "default",
-                  tag: "lovers-chat-" + String(message.sender_id),
+              body: JSON.stringify({
+                message: {
+                  token: device.token,
+                  notification: { title: senderName, body: preview },
+                  data: {
+                    peerId: String(message.sender_id),
+                    messageId: String(message.id),
+                  },
+                  android: {
+                    priority: "HIGH",
+                    notification: {
+                      channel_id: "lovers-messages",
+                      sound: "default",
+                      tag: "lovers-chat-" + String(message.sender_id),
+                    },
+                  },
                 },
-              },
-            },
-          }),
-        });
+              }),
+            });
 
-        const result = await response.json().catch(() => ({}));
-        const errorCode = result?.error?.details?.find(
-          (detail: { errorCode?: string }) => detail?.errorCode,
-        )?.errorCode;
+            const result = await response.json().catch(() => ({}));
+            const errorCode = result?.error?.details?.find(
+              (detail: { errorCode?: string }) => detail?.errorCode,
+            )?.errorCode;
 
-        return {
-          token: device.token,
-          ok: response.ok,
-          stale: errorCode === "UNREGISTERED",
-        };
-      }));
+            return {
+              token: device.token,
+              ok: response.ok,
+              stale: errorCode === "UNREGISTERED",
+            };
+          }));
 
-      const staleTokens = results.filter((result) => result.stale).map((result) => result.token);
-      if (staleTokens.length) {
-        await context.supabaseAdmin
-          .from("relationship_push_tokens")
-          .delete()
-          .eq("user_id", message.receiver_id)
-          .in("token", staleTokens);
+          const staleTokens = results.filter((result) => result.stale).map((result) => result.token);
+          if (staleTokens.length) {
+            await context.supabaseAdmin
+              .from("relationship_push_tokens")
+              .delete()
+              .eq("user_id", message.receiver_id)
+              .in("token", staleTokens);
+          }
+
+          android = {
+            sent: results.filter((result) => result.ok).length,
+            failed: results.filter((result) => !result.ok).length,
+            skipped: null,
+          };
+        } catch (error) {
+          console.error("Android push delivery failed:", error);
+          android = {
+            sent: 0,
+            failed: devices.length,
+            skipped: "Android Firebase delivery failed; check its server configuration.",
+          };
+        }
       }
-
-      return jsonResponse({
-        ok: true,
-        sent: results.filter((result) => result.ok).length,
-        failed: results.filter((result) => !result.ok).length,
-      });
-    } catch (error) {
-      console.error("Push delivery failed:", error);
-      return jsonResponse({ error: "Push delivery failed. Check Firebase configuration." }, 502);
     }
+
+    let browser = { sent: 0, failed: 0, skipped: null as string | null };
+    try {
+      browser = await sendBrowserPush(
+        context,
+        message.receiver_id,
+        message.sender_id,
+        senderName,
+        preview,
+        message.id,
+      );
+    } catch (error) {
+      console.error("Browser push delivery failed:", error);
+      browser = {
+        sent: 0,
+        failed: 0,
+        skipped: "Browser push delivery failed; check VAPID configuration.",
+      };
+    }
+
+    return jsonResponse({
+      ok: true,
+      sent: android.sent + browser.sent,
+      android,
+      browser,
+    });
   },
 );
 
