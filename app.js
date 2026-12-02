@@ -470,7 +470,13 @@ async function registerWebPushNotifications(requestPermission = false) {
     store.set('chat:notify', 'on');
     return true;
   } catch (error) {
-    webPushLastError = error?.message || 'Browser background notifications could not be enabled.';
+    const message = String(error?.message || '');
+    const isBrave = Boolean(navigator.brave) || /\\bBrave\\//i.test(navigator.userAgent);
+    if (isBrave && /push service error|push service not available|AbortError/i.test(message)) {
+      webPushLastError = 'Brave has its push messaging service disabled. Open brave://settings/privacy, enable "Use Google services for push messaging", fully restart Brave, then try enabling notifications again.';
+    } else {
+      webPushLastError = message || 'Browser background notifications could not be enabled.';
+    }
     console.warn('Lovers Web Push registration failed:', error);
     return false;
   }
