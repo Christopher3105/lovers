@@ -1214,3 +1214,28 @@ emoji-picker {
   font-size: 11px;
   font-weight: 700;
 }
+
+
+/* ---------- Sticker tray scrolling: keep the header and collections fixed. ---------- */
+#sticker-tray {
+  min-height: 0;
+  overflow: hidden;
+}
+
+#sticker-tray .tray-head,
+#sticker-tray .sticker-collections {
+  flex: 0 0 auto;
+}
+
+#sticker-tray .sticker-grid {
+  flex: 1 1 0;
+  height: 0;
+  min-height: 0;
+  max-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+}
