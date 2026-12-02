@@ -43,6 +43,8 @@ const EMOJI_ONLY = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional
 const segmenter = 'Segmenter' in Intl ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
 const MAX_VOICE_SECONDS = 120;
 const MAX_SONG_MB = 20;
+// Public VAPID key: safe to expose; the matching private key stays in Supabase Edge Function secrets.
+const WEB_PUSH_APPLICATION_SERVER_KEY = 'BAmJbNeppk4w_3WpAsT5NNKZ5BKciVsv7CdM5RrQFoICL6EVKkkFcGZeIfR7zXfR_D-5wZGcqPNl_wy_jMuroLQ';
 const EMOJI_PICKER_URL = 'https://cdn.jsdelivr.net/npm/emoji-picker-element@1/index.js';
 
 // The single Supabase client is created in supabase-client.js and shared by both modules.
@@ -402,6 +404,104 @@ async function disableNativePushNotifications() {
   store.set('chat:push-token', '');
 }
 
+
+let webPushLastError = '';
+
+/** Convert the public VAPID key to the byte format required by PushManager. */
+function webPushKeyBytes(value) {
+  const padding = '='.repeat((4 - (value.length % 4)) % 4);
+  const base64 = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const binary = atob(base64);
+  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+}
+
+/**
+ * Subscribe this browser to Web Push and save the private subscription under
+ * the signed-in user. The subscription is what lets the service worker wake
+ * up and display a notification after the tab has closed.
+ */
+async function registerWebPushNotifications(requestPermission = false) {
+  if (window.Capacitor?.isNativePlatform?.() || !state.me?.id) return false;
+
+  try {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      webPushLastError = 'This browser does not support background Web Push notifications. Use a recent Chrome, Edge, Firefox or Safari browser.';
+      return false;
+    }
+
+    let permission = Notification.permission;
+    if (permission === 'default' && requestPermission) {
+      permission = await Notification.requestPermission();
+    }
+    if (permission !== 'granted') {
+      webPushLastError = 'Notification permission was not granted. Allow notifications for Lovers in your browser settings.';
+      return false;
+    }
+
+    const registration = await serviceWorkerReady;
+    if (!registration?.pushManager) {
+      webPushLastError = 'Lovers could not start its background service worker. Reload the website and try again.';
+      return false;
+    }
+
+    let subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: webPushKeyBytes(WEB_PUSH_APPLICATION_SERVER_KEY),
+      });
+    }
+
+    const savedSubscription = subscription.toJSON();
+    if (!savedSubscription?.endpoint || !savedSubscription.keys?.p256dh || !savedSubscription.keys?.auth) {
+      throw new Error('The browser returned an incomplete push subscription. Remove Lovers site data and subscribe again.');
+    }
+
+    const { error } = await sb.from('relationship_web_push_subscriptions').upsert({
+      user_id: state.me.id,
+      endpoint: savedSubscription.endpoint,
+      subscription: savedSubscription,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'endpoint' });
+
+    if (error) throw error;
+
+    webPushLastError = '';
+    store.set('chat:notify', 'on');
+    return true;
+  } catch (error) {
+    webPushLastError = error?.message || 'Browser background notifications could not be enabled.';
+    console.warn('Lovers Web Push registration failed:', error);
+    return false;
+  }
+}
+
+/** Remove this browser's server-side subscription before signing out or disabling alerts. */
+async function disableWebPushNotifications() {
+  if (window.Capacitor?.isNativePlatform?.()) return;
+
+  const userId = state.me?.id;
+  store.set('chat:notify', 'off');
+
+  try {
+    const registration = await serviceWorkerReady;
+    const subscription = await registration?.pushManager?.getSubscription();
+    if (!subscription) return;
+
+    if (userId) {
+      const { error } = await sb.from('relationship_web_push_subscriptions')
+        .delete()
+        .eq('user_id', userId)
+        .eq('endpoint', subscription.endpoint);
+      if (error) console.warn('Lovers could not remove the browser push subscription:', error);
+    }
+
+    await subscription.unsubscribe();
+  } catch (error) {
+    console.warn('Lovers could not disable browser push notifications:', error);
+  }
+}
+
 /**
  * Purpose: Starts the application after checking Supabase configuration and the current login session.
  */
@@ -572,6 +672,9 @@ async function boot(user) {
   // Refresh native push registration only when this account previously enabled it.
   if (window.Capacitor?.isNativePlatform?.() && store.get('chat:notify') === 'on') {
     registerNativePushNotifications(false);
+  } else if (store.get('chat:notify') === 'on' && 'Notification' in window && Notification.permission === 'granted') {
+    // Re-save the existing browser subscription on login; do not prompt again.
+    registerWebPushNotifications(false);
   }
 }
 
@@ -3262,11 +3365,12 @@ async function saveSettings(e) {
         const nativeApp = window.Capacitor?.isNativePlatform?.();
         throw new Error(nativeApp
           ? (nativePushLastError || 'Android could not register notifications. Check Android permission and Firebase setup.')
-          : 'This browser blocked notifications. Allow them in the site settings, then try again.');
+          : (webPushLastError || 'This browser could not register background notifications. Allow notifications for Lovers and try again.'));
       }
     } else {
       store.set('chat:notify', 'off');
       await disableNativePushNotifications();
+      await disableWebPushNotifications();
     }
     el.settings.close();
     toast(p1 ? 'Saved. Use your new password next time you log in.' : 'Profile saved.');
@@ -3710,19 +3814,10 @@ async function enableNotifications() {
       return true;
     }
 
-    if (!('Notification' in window)) return false;
-
-    // Ask only after the user enables the notification setting.
-    let perm = Notification.permission;
-    if (perm === 'default') perm = await Notification.requestPermission();
-    if (perm !== 'granted') return false;
-
-    // Android needs a service worker for persistent notifications.
-    if ('serviceWorker' in navigator && !(await serviceWorkerReady)) return false;
-
-    store.set('chat:notify', 'on');
-    return true;
-  } catch {
+    // Website/PWA notifications require a persistent service worker subscription.
+    return await registerWebPushNotifications(true);
+  } catch (error) {
+    webPushLastError = error?.message || 'Browser background notifications could not be enabled.';
     return false;
   }
 }
@@ -3843,6 +3938,7 @@ function wireEvents() {
   el.logout.addEventListener('click', async () => {
     el.settings.close();
     await disableNativePushNotifications();
+    await disableWebPushNotifications();
     sb?.auth.signOut();
   });
 
