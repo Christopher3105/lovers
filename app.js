@@ -488,11 +488,13 @@ async function boot(user) {
       ? queryChat
       : (state.contacts.has(pushedChat) ? pushedChat : null);
     const saved = store.get('chat:last-chat');
-    const first = requestedChat || (state.contacts.has(saved) ? saved : sortedContacts()[0]?.id);
+    const onlyPartnerId = state.contacts.size === 1 ? state.contacts.keys().next().value : null;
+    const first = requestedChat || (state.contacts.has(saved) ? saved : onlyPartnerId);
 
     if (queryChat) history.replaceState(null, '', location.pathname);
     if (pushedChat && state.contacts.has(pushedChat)) store.set('chat:open-after-push', '');
-    if (first && (requestedChat || state.contacts.size === 1 || !isNarrow())) openConvo(first);
+    // Always open the single private conversation, on desktop and mobile.
+    if (first) openConvo(first);
 
     await loadPreviews();
   }).catch((contactError) => {
@@ -567,18 +569,29 @@ async function loadContacts() {
   }
 
   const request = (async () => {
+    // Lovers is a private two-account space: load at most one counterpart.
+    // If more than one other profile exists, stop rather than expose a directory
+    // or silently choose the wrong person for a private conversation.
     const { data, error } = await sb.from('profiles')
       .select('*')
       .neq('id', userId)
-      .order('username');
+      .order('created_at', { ascending: true })
+      .limit(2);
 
     if (error) {
-      toast(`Can't load contacts: ${error.message}`);
+      toast(`Can't load your partner profile: ${error.message}`);
       return;
     }
-    // Do not let a request from a previous login replace the new account's list.
+    // Do not let a request from a previous login replace the current account.
     if (state.me?.id !== userId) return;
-    state.contacts = new Map((data || []).map((profile) => [profile.id, profile]));
+
+    const partnerProfiles = data || [];
+    if (partnerProfiles.length > 1) {
+      state.contacts = new Map();
+      toast('Lovers is designed for two accounts only. Chat is paused because more than one partner profile was found.');
+      return;
+    }
+    state.contacts = new Map(partnerProfiles.map((profile) => [profile.id, profile]));
   })();
 
   const entry = { userId, promise: request };
