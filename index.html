@@ -18,10 +18,10 @@
 <link rel="apple-touch-icon" href="icons/icon-512.svg?v=20261201-tab-icon-clean1">
   <link rel="stylesheet" href="style.css?v=20261202-sticker-scroll1">
   <link rel="stylesheet" href="features.css?v=20261201-layout-fill2">
-  <link rel="stylesheet" href="theme.css?v=20261201-login-card-spacing1">
-  <link rel="stylesheet" href="theme-v2.css?v=20261204-after-hours-dark1">
+  <link rel="stylesheet" href="after-hours-v3.css?v=20261204-dark-dashboard-v3">
+
   <script type="module" src="app.js?v=20261204-gallery-album-save2" onerror="window.__loversShowBootError?.('The main website script could not load. Check your connection and reload Lovers.');"></script>
-  <script type="module" src="features.js?v=20261204-gallery-unsorted1" onerror="console.error('Lovers private-space features failed to load; chat can still work.');"></script>
+  <script type="module" src="features.js?v=20261204-dashboard-v3" onerror="console.error('Lovers private-space features failed to load; chat can still work.');"></script>
 </head>
 <body>
 
@@ -115,17 +115,26 @@
       </header>
 
       <nav class="space-nav" aria-label="Your shared space">
-        <p class="space-nav-label">YOUR SPACE</p>
-        <button class="space-nav-button" type="button" data-space="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg> Our corner</button>
-        <button class="space-nav-button" type="button" data-space="bucket"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 .8.8 1.7-1.7M3.5 12l.8.8L6 11M3.5 18l.8.8L6 17"/></svg> Shared Bucket List</button>
-        <button class="space-nav-button" type="button" data-space="gallery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg> Gallery</button>
-        <button class="space-nav-button" type="button" data-space="voices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4m-4 0h8"/></svg> Voice library</button>
-        <button class="space-nav-button active" type="button" data-space="chat" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l-1-4.5A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8 11h8M8 14h5"/></svg> Chat</button>
-        <button class="space-nav-button" type="button" data-space="saved"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-4-6 4z"/></svg> Saved messages</button>
-        <button class="space-nav-button" type="button" data-space="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg> Shared notes</button>
-        <button class="space-nav-button" type="button" data-space="export"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M4 17v3h16v-3"/></svg> Export data</button>
-
-      </nav>
+  <div class="nav-section">
+    <p class="space-nav-label">YOUR SPACE</p>
+    <button class="space-nav-button active" type="button" data-space="home" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg> Our corner</button>
+    <button class="space-nav-button" type="button" data-space="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l-1-4.5A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8 11h8M8 14h5"/></svg> Private chat</button>
+    <button class="space-nav-button" type="button" data-space="gallery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg> Gallery</button>
+    <button class="space-nav-button" type="button" data-space="calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg> Calendar</button>
+    <button class="space-nav-button" type="button" data-space="bucket"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 .8.8L6 5.2M3.5 12l.8.8L6 11M3.5 18l.8.8L6 17"/></svg> Bucket list</button>
+  </div>
+  <div class="nav-section">
+    <p class="space-nav-caption">KEEP CLOSE</p>
+    <button class="space-nav-button" type="button" data-space="voices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4m-4 0h8"/></svg> Voice library</button>
+    <button class="space-nav-button" id="nav-stickers" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 12.5V7a3.5 3.5 0 0 0-3.5-3.5H7A3.5 3.5 0 0 0 3.5 7v10A3.5 3.5 0 0 0 7 20.5h5.5z"/><path d="M20.5 12.5h-5a3 3 0 0 0-3 3v5"/></svg> Stickers</button>
+    <button class="space-nav-button" type="button" data-space="saved"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-4-6 4z"/></svg> Saved messages</button>
+    <button class="space-nav-button" type="button" data-space="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg> Shared notes</button>
+  </div>
+  <div class="nav-section nav-section-bottom">
+    <button class="space-nav-button" type="button" data-space="storage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5m0 14h16"/><path d="M7 15l4-4 3 2 5-7"/></svg> Storage</button>
+    <button class="space-nav-button" type="button" data-space="export"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M4 17v3h16v-3"/></svg> Export backup</button>
+  </div>
+</nav>
 
       <ul id="contact-list" class="contacts" hidden aria-hidden="true"></ul>
 
@@ -242,55 +251,100 @@
 
     <main id="couple-space" class="couple-space" hidden>
       <header class="space-topbar">
-        <div>
-          <span class="space-kicker">A PRIVATE LITTLE WORLD · JUST THE TWO OF YOU</span>
-          <h1 id="space-page-title" class="space-title">Our little universe</h1>
-          <p id="space-page-subtitle" class="space-subtitle">A small place for the dates, photos, and ordinary moments you want to keep.</p>
-        </div>
-        <div class="space-top-actions">
-          <button id="global-search-open" class="top-search-button" type="button" aria-label="Search everything" title="Search everything"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button>
-        </div>
-      </header>
+  <div class="space-heading-group">
+    <span class="space-kicker">A LITTLE PLACE FOR US</span>
+    <h1 id="space-page-title" class="space-title">Our corner</h1>
+    <p id="space-page-subtitle" class="space-subtitle">A quiet corner for your conversations, memories and plans.</p>
+  </div>
+  <div class="space-top-actions">
+    <span class="privacy-pill"><span aria-hidden="true"></span> Private space</span>
+    <button id="global-search-open" class="top-search-button" type="button" aria-label="Search everything" title="Search everything"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button>
+    <button id="space-profile-open" class="space-profile-button" type="button" aria-label="Open your profile and settings"><span id="space-profile-initial">Y</span></button>
+  </div>
+</header>
 
       <div class="space-body">
         <section id="space-home" class="space-view" hidden>
-  <div class="home-dashboard">
-    <div class="home-dashboard-grid">
-      <div class="home-overview-column">
-      <article class="space-card anniversary-card">
-              <p class="space-eyebrow">OUR CORNER</p>
-              <h2>Our shared life,<br>all in one place.</h2>
-              <p class="anniversary-date">Counting from 22 November 2026</p>
-              <div class="timer-grid" aria-live="off">
-                <div class="timer-unit"><strong id="timer-years">0</strong><span>Years</span></div>
-                <div class="timer-unit"><strong id="timer-days">0</strong><span>Days</span></div>
-                <div class="timer-unit"><strong id="timer-hours">00</strong><span>Hours</span></div>
-                <div class="timer-unit"><strong id="timer-minutes">00</strong><span>Minutes</span></div>
-                <div class="timer-unit"><strong id="timer-seconds">00</strong><span>Seconds</span></div>
-              </div>
-              <p class="timer-note">A live counter that keeps moving, even when this page is closed.</p>
-            </article>
-      <article class="home-storage-usage-card" aria-label="Shared storage usage">
-        <div id="storage-ring" class="storage-ring home-storage-usage-ring" role="progressbar" aria-label="Shared storage used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-          <div><strong id="storage-ring-percent">—</strong><small>used</small></div>
-        </div>
-        <div class="anniversary-storage-copy home-storage-usage-copy">
-          <span class="space-eyebrow">SHARED STORAGE</span>
-          <p><strong id="storage-total-used">—</strong> <span id="storage-total-limit">of 1.0 GB</span></p>
-          <span id="storage-total-available">Loading available space…</span>
-          <small id="storage-file-count">Loading stored files…</small>
-        </div>
-      </article>
-      <article class="space-card home-stats-card">
-        <p class="space-eyebrow">SHARED AT A GLANCE</p><h2>What we've shared</h2>
-        <div class="home-stats-grid">
-          <div class="home-stat"><strong id="home-message-count">—</strong><span>Messages sent</span></div>
-          <div class="home-stat"><strong id="home-media-count">—</strong><span>Media shared</span></div>
-        </div>
-        <p id="home-stats-updated" class="home-stats-note">Counting your shared messages and media…</p>
-      </article>
+  <div class="home-dashboard-v3">
+    <div class="dashboard-intro">
+      <div>
+        <p class="dashboard-kicker">JUST THE TWO OF YOU</p>
+        <h2>Every little thing, <span>in one place.</span></h2>
+        <p>A calm space for your conversations, memories and plans.</p>
       </div>
-      <section id="space-calendar" class="home-calendar-panel">
+      <time id="home-current-date" class="dashboard-current-date"></time>
+    </div>
+
+    <div class="dashboard-main-row">
+      <article class="anniversary-card dashboard-timer-card">
+        <div class="timer-card-decoration" aria-hidden="true">✦</div>
+        <p class="dashboard-card-overline">SINCE THE BEGINNING</p>
+        <h3>You &amp; My Partner</h3>
+        <div class="timer-grid" aria-live="off">
+          <div class="timer-unit"><strong id="timer-years">0</strong><span>Years</span></div>
+          <div class="timer-unit"><strong id="timer-days">0</strong><span>Days</span></div>
+          <div class="timer-unit"><strong id="timer-hours">00</strong><span>Hours</span></div>
+          <div class="timer-unit"><strong id="timer-minutes">00</strong><span>Minutes</span></div>
+          <div class="timer-unit"><strong id="timer-seconds">00</strong><span>Seconds</span></div>
+        </div>
+        <p class="anniversary-date">Since 22 November 2026</p>
+      </article>
+
+      <article class="home-storage-usage-card dashboard-storage-card" aria-label="Shared storage usage">
+        <div class="dashboard-storage-heading">
+          <p class="dashboard-card-overline">YOUR LITTLE ARCHIVE</p>
+          <h3>Storage at a glance</h3>
+          <button class="dashboard-text-link" type="button" data-space="storage">Details <span aria-hidden="true">↗</span></button>
+        </div>
+        <div class="dashboard-storage-content">
+          <div id="storage-ring" class="storage-ring home-storage-usage-ring" role="progressbar" aria-label="Shared storage used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div><strong id="storage-ring-percent">—</strong><small>used</small></div>
+          </div>
+          <div class="dashboard-storage-copy">
+            <p class="dashboard-storage-total"><strong id="storage-total-used">—</strong> <span id="storage-total-limit">of 1.0 GB</span></p>
+            <span id="storage-total-available">Loading available space…</span>
+            <small id="storage-file-count">Loading stored files…</small>
+          </div>
+        </div>
+        <div class="home-storage-progress-track" aria-hidden="true"><span id="home-storage-bar"></span></div>
+        <div class="dashboard-storage-tags"><span>Photos &amp; videos</span><span>Voice &amp; other files</span></div>
+      </article>
+    </div>
+
+    <div class="dashboard-stats-grid" aria-label="Your shared totals">
+      <article class="dashboard-stat-card"><span class="dashboard-stat-icon memory-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></span><span class="dashboard-stat-copy"><strong id="home-media-count">—</strong><small>Memories saved</small></span></article>
+      <article class="dashboard-stat-card"><span class="dashboard-stat-icon message-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l-1-4.5A7.5 7.5 0 1 1 20 11.5Z"/></svg></span><span class="dashboard-stat-copy"><strong id="home-message-count">—</strong><small>Messages shared</small></span></article>
+      <article class="dashboard-stat-card"><span class="dashboard-stat-icon voice-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/></svg></span><span class="dashboard-stat-copy"><strong id="home-voice-count">—</strong><small>Voices kept close</small></span></article>
+      <article class="dashboard-stat-card"><span class="dashboard-stat-icon date-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></span><span class="dashboard-stat-copy"><strong id="home-dates-count">—</strong><small>Dates to remember</small></span></article>
+    </div>
+    <p id="home-stats-updated" class="home-stats-note dashboard-updated-note">Updating your shared totals…</p>
+
+    <section class="dashboard-shortcut-section">
+      <div class="dashboard-section-heading"><div><p class="dashboard-section-kicker">PICK UP WHERE YOU LEFT OFF</p><h3>Your space</h3></div><span>Everything stays between you two.</span></div>
+      <div class="dashboard-shortcut-grid">
+        <button class="dashboard-shortcut" type="button" data-space="gallery"><span class="shortcut-icon memory-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></span><span><strong>Our gallery</strong><small>Little moments, kept forever</small></span><b aria-hidden="true">›</b></button>
+        <button class="dashboard-shortcut" type="button" data-space="chat"><span class="shortcut-icon message-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l-1-4.5A7.5 7.5 0 1 1 20 11.5Z"/></svg></span><span><strong>Private chat</strong><small>A place for the everyday</small></span><b aria-hidden="true">›</b></button>
+        <button class="dashboard-shortcut" type="button" data-space="calendar"><span class="shortcut-icon date-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></span><span><strong>Calendar</strong><small>Days worth remembering</small></span><b aria-hidden="true">›</b></button>
+        <button class="dashboard-shortcut" type="button" data-space="notes"><span class="shortcut-icon notes-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></span><span><strong>Shared notes</strong><small>Plans, ideas and small things</small></span><b aria-hidden="true">›</b></button>
+      </div>
+    </section>
+
+    <div class="dashboard-bottom-grid">
+      <section class="dashboard-content-card dates-preview-card">
+        <div class="dashboard-card-heading"><div><p class="dashboard-section-kicker">UP NEXT</p><h3>Dates to remember</h3></div><button class="dashboard-text-link" type="button" data-space="calendar">Open calendar <span aria-hidden="true">↗</span></button></div>
+        <div id="home-upcoming-events" class="home-upcoming-list"><div class="dashboard-empty">Your next special dates will appear here.</div></div>
+        <button id="home-add-event" class="dashboard-add-link" type="button">＋ Add a date</button>
+      </section>
+
+      <section class="dashboard-content-card bucket-preview-card">
+        <div class="dashboard-card-heading"><div><p class="dashboard-section-kicker">A LITTLE TO LOOK FORWARD TO</p><h3>Bucket list</h3></div><button class="dashboard-text-link" type="button" data-space="bucket">See all <span aria-hidden="true">↗</span></button></div>
+        <div id="home-bucket-preview" class="home-bucket-preview"><div class="dashboard-empty">Your shared ideas will appear here.</div></div>
+      </section>
+    </div>
+  </div>
+</section>
+
+<section id="space-calendar" class="space-view calendar-page" hidden>
           <div class="calendar-toolbar">
             <div>
               <p class="space-eyebrow">YOUR DATES, ALL IN ONE PLACE</p>
@@ -317,8 +371,8 @@
             </aside>
           </div>
         </section>
-    </div>
-    <section id="space-storage" class="home-storage-dashboard">
+
+<section id="space-storage" class="space-view home-storage-dashboard" hidden>
           <div class="storage-welcome">
             <div>
               <p class="storage-eyebrow">SHARED STORAGE</p>
@@ -371,8 +425,8 @@
             </aside>
           </div>
         </section>
-  </div>
-</section>
+
+
 
 
         <section id="space-bucket" class="space-view" hidden>
@@ -730,12 +784,15 @@
       </div>
 
       <div id="mobile-more-menu" class="mobile-more-menu" hidden>
-  <button type="button" data-space="voices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3m-4 0h8"/></svg> Voice library</button>
-  <button type="button" data-space="bucket"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 .8.8L6 5M3.5 12l.8.8L6 11M3.5 18l.8.8L6 17"/></svg> Shared Bucket List</button>
-  <button type="button" data-space="saved"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 4h12v17l-6-4-6 4z"/></svg> Saved messages</button>
-  <button type="button" data-space="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 3h7l5 5v13H7zM14 3v5h5M9 13h6M9 17h6"/></svg> Shared notes</button>
-  <button type="button" data-space="export"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M4 17v3h16v-3"/></svg> Export data</button>
-</div>
+    <button type="button" data-space="calendar">Calendar</button>
+    <button type="button" data-space="bucket">Bucket list</button>
+    <button type="button" data-space="voices">Voice library</button>
+    <button type="button" id="mobile-stickers-open">Stickers</button>
+    <button type="button" data-space="saved">Saved messages</button>
+    <button type="button" data-space="notes">Shared notes</button>
+    <button type="button" data-space="storage">Storage</button>
+    <button type="button" data-space="export">Export backup</button>
+  </div>
 <nav class="mobile-space-nav" aria-label="Shared space pages">
   <button type="button" data-space="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
   <button type="button" data-space="gallery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg><span>Gallery</span></button>
