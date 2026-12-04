@@ -330,7 +330,7 @@ function wireStickerPage() {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-    if (!/^image\\/(png|jpeg|gif|webp)$/i.test(file.type)) {
+    if (!/^image\/(png|jpeg|gif|webp)$/i.test(file.type)) {
       toast('Choose a PNG, JPG, GIF or WEBP image.');
       return;
     }
@@ -357,6 +357,11 @@ function wireStickerPage() {
     renderStickerPage();
   });
   $('stickers-page-grid')?.addEventListener('click', (event) => {
+    const addButton = event.target.closest('[data-empty-sticker-add]');
+    if (addButton) {
+      $('stickers-file-input')?.click();
+      return;
+    }
     const button = event.target.closest('[data-remove-sticker]');
     if (!button) return;
     const item = state.stickerItems.find((sticker) => String(sticker.id) === button.dataset.removeSticker);
