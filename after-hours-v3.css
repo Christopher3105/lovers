@@ -1353,3 +1353,7 @@ button, input, textarea, select { color-scheme: dark; }
   .dashboard-content-card { padding:14px 13px 12px; }
   .calendar-page .calendar-toolbar { padding:14px; }
 }
+
+/* Heading groups keep the kicker and title stacked inside each card. */
+.dashboard-storage-heading > div { display:grid; gap:5px; min-width:0; }
+.dashboard-storage-heading h3 { margin:0; }
