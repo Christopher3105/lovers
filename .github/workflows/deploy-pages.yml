@@ -44,7 +44,7 @@ jobs:
           mkdir -p _site/icons
           cp index.html app.js features.js config.js supabase-client.js supabase-sdk.js service-worker.js _site/
           cp style.css features.css after-hours-v3.css after-hours-polish-v4.css _site/
-          cp favicon.svg logo.svg _site/
+          cp favicon.svg _site/
           cp icons/icon-192.png _site/icons/
 
       - name: Upload the website artifact
