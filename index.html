@@ -21,8 +21,8 @@
   <link rel="stylesheet" href="style.css?v=20261202-sticker-scroll1">
   <link rel="stylesheet" href="features.css?v=20261201-layout-fill2">
   <link rel="stylesheet" href="theme.css?v=20261201-login-card-spacing1">
-  <script type="module" src="app.js?v=20261202-website-send-retry2" onerror="window.__loversShowBootError?.('The main website script could not load. Check your connection and reload Lovers.');"></script>
-  <script type="module" src="features.js?v=20261201-local-sdk3" onerror="console.error('Lovers private-space features failed to load; chat can still work.');"></script>
+  <script type="module" src="app.js?v=20261204-gallery-album-save1" onerror="window.__loversShowBootError?.('The main website script could not load. Check your connection and reload Lovers.');"></script>
+  <script type="module" src="features.js?v=20261204-gallery-unsorted1" onerror="console.error('Lovers private-space features failed to load; chat can still work.');"></script>
 </head>
 <body>
 
@@ -816,6 +816,22 @@
         <button id="gallery-album-delete" class="space-button ghost danger" type="button" hidden>Delete album</button>
         <button id="gallery-album-cancel" class="space-button ghost" type="button">Cancel</button>
         <button class="space-button" type="submit">Save album</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="chat-photo-album-dialog" class="space-dialog" aria-labelledby="chat-photo-album-title">
+    <form id="chat-photo-album-form">
+      <h2 id="chat-photo-album-title">Save photo to an album</h2>
+      <p class="space-muted">Choose where this photo belongs before saving it to the shared gallery.</p>
+      <label class="space-field">Album
+        <select id="chat-photo-album-select" required>
+          <option value="">Choose an album</option>
+        </select>
+      </label>
+      <div class="space-dialog-actions">
+        <button id="chat-photo-album-cancel" class="space-button ghost" type="button">Cancel</button>
+        <button class="space-button" type="submit">Save to album</button>
       </div>
     </form>
   </dialog>
