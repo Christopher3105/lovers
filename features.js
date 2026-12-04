@@ -12,6 +12,7 @@ const BUCKET = 'relationship-gallery';
 const MAX_PHOTO_BYTES = 12 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 const GALLERY_PAGE_SIZE = 4;
+const UNASSIGNED_ALBUM_ID = '__unassigned__';
 const STORAGE_LIMITS = {
   storage: 1024 * 1024 * 1024,
   database: 500 * 1024 * 1024,
@@ -1500,7 +1501,10 @@ function filteredPhotos() {
     const matchesYear = !year || media.photo_date.startsWith(year + '-');
     const matchesMonth = !month || media.photo_date.slice(5, 7) === month;
     const matchesType = state.galleryFilter === 'all' || media.media_type === state.galleryFilter;
-    return matchesQuery && matchesYear && matchesMonth && matchesType && media.album_id === state.selectedAlbumId;
+    const matchesAlbum = state.selectedAlbumId === UNASSIGNED_ALBUM_ID
+      ? !media.album_id
+      : media.album_id === state.selectedAlbumId;
+    return matchesQuery && matchesYear && matchesMonth && matchesType && matchesAlbum;
   });
 }
 
@@ -1532,9 +1536,11 @@ async function loadPhotos() {
     thumbnail_path: thumbnailMap.get(photo.id) || null,
   }));
   if (thumbnailsResult.error) toast(`Photo previews: ${thumbnailsResult.error.message}`);
-  if (state.selectedAlbumId && !state.albums.some((album) => album.id === state.selectedAlbumId)) state.selectedAlbumId = null;
+  if (state.selectedAlbumId && state.selectedAlbumId !== UNASSIGNED_ALBUM_ID &&
+      !state.albums.some((album) => album.id === state.selectedAlbumId)) state.selectedAlbumId = null;
   populateGalleryYears();
-  if (state.selectedAlbumId) openGalleryAlbum(state.selectedAlbumId);
+  if (state.selectedAlbumId === UNASSIGNED_ALBUM_ID) openUnassignedGallery();
+  else if (state.selectedAlbumId) openGalleryAlbum(state.selectedAlbumId);
   else showGalleryAlbumOverview();
 }
 
@@ -1571,6 +1577,7 @@ function openGalleryAlbum(albumId) {
   $('gallery-album-overview').hidden = true;
   $('gallery-album-detail').hidden = false;
   $('gallery-upload').hidden = true;
+  $('gallery-add-photos').hidden = false;
   $('gallery-detail-title').textContent = album.name;
   $('gallery-detail-description').textContent = album.description || 'A little collection of moments, kept together.';
   $('gallery-detail-edit').hidden = album.created_by !== state.user?.id;
@@ -1587,12 +1594,85 @@ function openGalleryAlbum(albumId) {
 }
 
 /**
+ * Opens the virtual folder containing photos and videos that have no album yet.
+ */
+function openUnassignedGallery() {
+  state.selectedAlbumId = UNASSIGNED_ALBUM_ID;
+  state.galleryVisibleCount = GALLERY_PAGE_SIZE;
+  state.galleryImageObserver?.disconnect();
+  state.galleryImageObserver = null;
+  $('gallery-album-overview').hidden = true;
+  $('gallery-album-detail').hidden = false;
+  $('gallery-upload').hidden = true;
+  $('gallery-detail-title').textContent = 'Unsorted memories';
+  $('gallery-detail-description').textContent = 'These memories have not been placed in an album yet. Choose an album below to organize each one.';
+  $('gallery-detail-edit').hidden = true;
+  $('gallery-add-photos').hidden = true;
+  state.galleryFilter = 'all';
+  document.querySelectorAll('[data-gallery-filter]').forEach((button) => {
+    const active = button.dataset.galleryFilter === 'all';
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
+  $('gallery-search').value = '';
+  $('gallery-year').value = '';
+  $('gallery-month').value = '';
+  renderGallery();
+}
+
+/**
  * Purpose: Changes the gallery upload between its available states.
  */
 function toggleGalleryUpload(show = true) {
-  if (!state.selectedAlbumId) return;
+  if (!state.selectedAlbumId || state.selectedAlbumId === UNASSIGNED_ALBUM_ID) return;
   $('gallery-upload').hidden = !show;
   if (show) $('gallery-date').focus();
+}
+
+/**
+ * Displays old gallery entries that were saved before an album was selected.
+ * They stay available here until someone moves them into a real album.
+ */
+function renderUnassignedAlbumCard(container, media) {
+  if (!media.length) return;
+
+  const photos = media.filter((item) => item.media_type === 'image');
+  const videos = media.filter((item) => item.media_type === 'video');
+  const card = document.createElement('article');
+  card.className = 'gallery-album-card gallery-album-unsorted-card';
+
+  const open = document.createElement('button');
+  open.type = 'button';
+  open.className = 'gallery-album-pick';
+  open.setAttribute('aria-label', 'Open unsorted memories');
+
+  const cover = document.createElement('span');
+  cover.className = 'gallery-album-cover';
+  const placeholder = document.createElement('span');
+  placeholder.className = 'gallery-album-cover-placeholder';
+  placeholder.innerHTML = '<span class="album-vinyl-disc"></span><span class="album-cover-star">✳</span>';
+  cover.append(placeholder);
+
+  const label = document.createElement('span');
+  label.className = 'gallery-album-kicker';
+  label.textContent = 'NEEDS A PLACE';
+  const title = document.createElement('strong');
+  title.className = 'gallery-album-title';
+  title.textContent = 'Unsorted memories';
+  const meta = document.createElement('small');
+  meta.className = 'gallery-album-meta';
+  meta.textContent = media.length + ' MEMORIES  ·  ' + photos.length + ' PHOTOS  ·  ' + videos.length + ' VIDEOS';
+  const note = document.createElement('span');
+  note.className = 'gallery-album-description';
+  note.textContent = 'Choose an album for these saved memories.';
+  const enter = document.createElement('span');
+  enter.className = 'gallery-album-enter';
+  enter.textContent = 'ORGANIZE MEMORIES  ↗';
+
+  open.append(cover, label, title, meta, note, enter);
+  open.addEventListener('click', openUnassignedGallery);
+  card.append(open);
+  container.append(card);
 }
 
 /**
@@ -1607,6 +1687,8 @@ async function renderGalleryAlbums() {
     album,
     media: state.photos.filter((item) => item.album_id === album.id),
   }));
+  const unassignedMedia = state.photos.filter((item) => !item.album_id);
+  renderUnassignedAlbumCard(container, unassignedMedia);
   const coverByAlbum = albums.map(({ media }) =>
     media.find((item) => item.thumbnail_path || item.media_type !== 'video') || null
   );
@@ -1616,7 +1698,7 @@ async function renderGalleryAlbums() {
 
   const { urlMap } = await getSignedUrlMap(BUCKET, paths, 3600);
 
-  if (!albums.length) {
+  if (!albums.length && !unassignedMedia.length) {
     const empty = document.createElement('div');
     empty.className = 'gallery-album-empty-card';
     empty.innerHTML = '<span class="gallery-album-empty-mark">✳</span><strong>Your memory story starts here.</strong><p>Create your first album, then add photos or videos from any date.</p>';
@@ -1711,13 +1793,17 @@ async function renderGallery() {
   const mediaItems = filteredPhotos();
   const visibleMedia = mediaItems.slice(0, state.galleryVisibleCount);
   const selectedAlbum = state.albums.find((album) => album.id === state.selectedAlbumId);
+  const viewingUnassigned = state.selectedAlbumId === UNASSIGNED_ALBUM_ID;
   const albumMedia = selectedAlbum
     ? state.photos.filter((item) => item.album_id === selectedAlbum.id)
-    : [];
+    : viewingUnassigned
+      ? state.photos.filter((item) => !item.album_id)
+      : [];
   const albumPhotos = albumMedia.filter((item) => item.media_type === 'image');
   const albumVideos = albumMedia.filter((item) => item.media_type === 'video');
+  const hasGalleryFolder = Boolean(selectedAlbum) || viewingUnassigned;
 
-  if (selectedAlbum) {
+  if (hasGalleryFolder) {
     $('gallery-detail-count').textContent =
       albumMedia.length + ' MEMORIES  ·  ' + albumPhotos.length + ' PHOTOS  ·  ' +
       albumVideos.length + ' VIDEOS  ·  ' + new Set(albumMedia.map((item) => item.photo_date)).size + ' DAYS';
@@ -1730,13 +1816,15 @@ async function renderGallery() {
   grid.replaceChildren();
   const loadMore = $('gallery-load-more');
   if (!mediaItems.length) {
-    const emptyMessage = selectedAlbum
-      ? (state.galleryFilter === 'video'
-        ? 'No videos in this album yet. Add a video to keep a little moment here.'
-        : state.galleryFilter === 'image'
-          ? 'No photos in this album yet. Add a photo to keep a little moment here.'
-          : 'This album is ready for its first memory.')
-      : 'Your gallery is waiting for its first memory.';
+    const emptyMessage = viewingUnassigned
+      ? 'All saved memories have been placed in albums.'
+      : selectedAlbum
+        ? (state.galleryFilter === 'video'
+          ? 'No videos in this album yet. Add a video to keep a little moment here.'
+          : state.galleryFilter === 'image'
+            ? 'No photos in this album yet. Add a photo to keep a little moment here.'
+            : 'This album is ready for its first memory.')
+        : 'Your gallery is waiting for its first memory.';
     grid.append(makeEmpty(emptyMessage));
     if (loadMore) loadMore.hidden = true;
     return;
@@ -1842,6 +1930,7 @@ async function renderGallery() {
       albumSelect.className = 'gallery-item-album-select';
       albumSelect.setAttribute('aria-label', 'Move memory to an album');
       albumSelect.title = 'Move memory to an album';
+      albumSelect.add(new Option('Choose an album', ''));
       for (const album of state.albums) albumSelect.add(new Option(album.name, album.id));
       albumSelect.value = media.album_id || '';
       albumSelect.addEventListener('change', () => movePhotoToAlbum(media, albumSelect.value));
@@ -2362,7 +2451,7 @@ async function uploadPhotos() {
   const files = [...(input.files || [])];
   if (!files.length || !state.user) return;
   const albumId = state.selectedAlbumId;
-  if (!albumId) return toast('Open an album before adding memories.');
+  if (!albumId || albumId === UNASSIGNED_ALBUM_ID) return toast('Open an album before adding memories.');
 
   const caption = $('gallery-caption').value.trim();
   const defaultDate = $('gallery-date').value || dateISO(new Date());
