@@ -206,7 +206,7 @@ function setActiveNavigation(page) {
     if (active) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   });
-  $('mobile-more-toggle')?.classList.toggle('active', ['voices', 'bucket', 'saved', 'notes', 'export'].includes(page));
+  $('mobile-more-toggle')?.classList.toggle('active', ['voices', 'bucket', 'calendar', 'storage', 'saved', 'notes', 'export'].includes(page));
 }
 
 const pageCopy = {
@@ -269,6 +269,7 @@ function showPage(page) {
     renderHome();
     loadHomeStats();
     loadStorageDashboard();
+    loadTasks();
   }
   if (page === 'saved') loadSavedMessages();
   if (page === 'notes') loadNotes();
@@ -282,6 +283,13 @@ function wireNavigation() {
   document.querySelectorAll('[data-space]').forEach((button) => {
     button.addEventListener('click', () => showPage(button.dataset.space));
   });
+  const openStickers = () => {
+    showPage('chat');
+    $('sticker-btn')?.click();
+  };
+  $('nav-stickers')?.addEventListener('click', openStickers);
+  $('mobile-stickers-open')?.addEventListener('click', openStickers);
+  $('space-profile-open')?.addEventListener('click', () => $('settings-btn')?.click());
   $('global-search-open')?.addEventListener('click', openGlobalSearch);
   $('chat-search-open')?.addEventListener('click', openGlobalSearch);
   $('global-search-close')?.addEventListener('click', () => showPage(state.searchReturnPage || 'home'));
@@ -335,7 +343,10 @@ function setupRealtime() {
       clearTimeout(state.refreshTimer);
       state.refreshTimer = setTimeout(async () => {
         await loadBaseData();
-        if (state.page === 'home') await loadHomeStats();
+        if (state.page === 'home') {
+          await loadHomeStats();
+          await loadTasks();
+        }
         if (state.page === 'bucket') await loadTasks();
         if (state.page === 'gallery') await loadPhotos();
         if (state.page === 'voices') await loadVoices();
@@ -497,6 +508,95 @@ function nextOccurrence(event, today) {
  */
 function renderHome() {
   renderCalendar();
+  renderHomeUpcomingEvents();
+  renderHomeBucketPreview();
+  const dateLabel = $('home-current-date');
+  if (dateLabel) {
+    dateLabel.textContent = new Intl.DateTimeFormat('en-US', {
+      weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
+    }).format(new Date());
+  }
+  const profileName = $('me-name')?.textContent?.trim();
+  const profileInitial = $('space-profile-initial');
+  if (profileInitial) profileInitial.textContent = profileName ? profileName.charAt(0).toUpperCase() : 'Y';
+}
+
+function renderHomeUpcomingEvents() {
+  const list = $('home-upcoming-events');
+  if (!list) return;
+  list.replaceChildren();
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const upcoming = state.events
+    .map((event) => ({ event, date: nextOccurrence(event, today) }))
+    .filter((item) => item.date)
+    .sort((a, b) => a.date - b.date)
+    .slice(0, 4);
+
+  if (!upcoming.length) {
+    list.append(makeEmpty('No dates saved yet. Add a birthday or a day worth remembering.'));
+    return;
+  }
+
+  for (const item of upcoming) {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'home-date-item';
+    const badge = document.createElement('span');
+    badge.className = 'home-date-badge' + (item.event.color === '#ff2e9a' || item.event.color === 'pink' ? ' pink' : '');
+    const day = document.createElement('strong');
+    day.textContent = String(item.date.getDate());
+    const month = document.createElement('span');
+    month.textContent = new Intl.DateTimeFormat('en-US', { month: 'short' }).format(item.date);
+    badge.append(day, month);
+
+    const copy = document.createElement('span');
+    copy.className = 'home-date-copy';
+    const title = document.createElement('strong');
+    title.textContent = item.event.title || 'A special date';
+    const description = document.createElement('small');
+    description.textContent = item.event.description || (item.event.repeat_yearly ? 'Every year' : formatDate(dateISO(item.date)));
+    copy.append(title, description);
+    row.append(badge, copy);
+    row.addEventListener('click', () => {
+      state.selectedDate = dateISO(item.date);
+      state.month = new Date(item.date.getFullYear(), item.date.getMonth(), 1);
+      showPage('calendar');
+      renderCalendar();
+    });
+    list.append(row);
+  }
+}
+
+function renderHomeBucketPreview() {
+  const list = $('home-bucket-preview');
+  if (!list) return;
+  list.replaceChildren();
+  const active = state.tasks.filter((task) => !task.done).slice(0, 3);
+  if (!active.length) {
+    list.append(makeEmpty(state.tasks.length ? 'You have finished everything on your list.' : 'Your shared ideas will appear here.'));
+    return;
+  }
+  for (const task of active) {
+    const row = document.createElement('div');
+    row.className = 'home-task-preview-item';
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'home-task-toggle';
+    toggle.setAttribute('aria-label', 'Mark ' + task.title + ' as done');
+    toggle.setAttribute('aria-pressed', 'false');
+    toggle.innerHTML = icons.check;
+    toggle.addEventListener('click', () => toggleTask(task));
+    const copy = document.createElement('span');
+    copy.className = 'home-task-preview-copy';
+    const title = document.createElement('strong');
+    title.textContent = task.title;
+    const note = document.createElement('small');
+    note.textContent = 'A little plan for another day';
+    copy.append(title, note);
+    row.append(toggle, copy);
+    list.append(row);
+  }
 }
 
 
@@ -527,6 +627,8 @@ async function loadHomeStats() {
     }
     $('home-message-count').textContent = Number(messagesResult.count || 0).toLocaleString();
     $('home-media-count').textContent = mediaKeys.size.toLocaleString();
+    $('home-voice-count').textContent = (voiceResult.data || []).length.toLocaleString();
+    $('home-dates-count').textContent = state.events.length.toLocaleString();
     if (status) status.textContent = 'Live shared totals · UPDATED ' +
       new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   } catch (error) {
@@ -786,6 +888,7 @@ function wireCalendar() {
     renderCalendar();
   });
   $('calendar-add-event').addEventListener('click', () => openEventDialog());
+  $('home-add-event')?.addEventListener('click', () => openEventDialog());
   $('event-close').addEventListener('click', () => $('event-dialog').close());
   $('event-form').addEventListener('submit', saveEvent);
 }
@@ -1343,6 +1446,7 @@ async function loadTasks() {
   }
   state.tasks = data || [];
   renderTasks();
+  renderHomeBucketPreview();
 }
 
 /**
@@ -1415,6 +1519,7 @@ function renderTasks() {
 
   if (!completed.length) completedList.append(makeEmpty('Completed items will collect here.'));
   else completed.forEach((task) => completedList.append(taskNode(task)));
+  renderHomeBucketPreview();
 }
 
 /**
@@ -2748,6 +2853,8 @@ function renderStorageDashboard(rows, photoCount, thumbnailCount, videoCount) {
   $('storage-ring').style.setProperty('--storage-progress', (storagePercent * 3.6) + 'deg');
   $('storage-ring').setAttribute('aria-valuenow', storagePercent.toFixed(1));
   $('storage-ring').setAttribute('aria-valuetext', `${storagePercent.toFixed(1)}% of shared file storage used`);
+  const homeStorageBar = $('home-storage-bar');
+  if (homeStorageBar) homeStorageBar.style.width = storagePercent + '%';
 
   $('storage-db-used').textContent = database ? formatStorageBytes(databaseBytes) : 'Unavailable';
   $('storage-db-limit').textContent = 'of ' + formatStorageBytes(STORAGE_LIMITS.database);
