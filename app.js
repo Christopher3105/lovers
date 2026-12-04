@@ -2334,8 +2334,55 @@ function closeReactionPicker() {
 }
 
 /**
- * Purpose: Validates and saves the message photo to gallery data.
- * @param {*} m - Input used by this function.
+ * Opens the album picker used when saving a chat photo to the gallery.
+ * Returns the chosen album id, or null when the user cancels.
+ */
+function chooseGalleryAlbumForMessage(albums) {
+  const dialog = document.getElementById('chat-photo-album-dialog');
+  const form = document.getElementById('chat-photo-album-form');
+  const select = document.getElementById('chat-photo-album-select');
+  const cancel = document.getElementById('chat-photo-album-cancel');
+  if (!dialog || !form || !select || !cancel || dialog.open) {
+    toast('The album chooser is unavailable. Open Gallery and try again.');
+    return Promise.resolve(null);
+  }
+
+  select.replaceChildren(new Option('Choose an album', ''));
+  for (const album of albums) select.add(new Option(album.name, album.id));
+  select.value = '';
+
+  return new Promise((resolve) => {
+    let chosenAlbumId = null;
+
+    const onSubmit = (event) => {
+      event.preventDefault();
+      if (!select.value) {
+        select.reportValidity();
+        return;
+      }
+      chosenAlbumId = select.value;
+      dialog.close('save');
+    };
+
+    const onCancel = () => dialog.close('cancel');
+    const onClose = () => {
+      form.removeEventListener('submit', onSubmit);
+      cancel.removeEventListener('click', onCancel);
+      dialog.removeEventListener('close', onClose);
+      select.value = '';
+      resolve(chosenAlbumId);
+    };
+
+    form.addEventListener('submit', onSubmit);
+    cancel.addEventListener('click', onCancel);
+    dialog.addEventListener('close', onClose);
+    dialog.showModal();
+  });
+}
+
+/**
+ * Saves a chat photo to the album selected by the user.
+ * @param {*} m - The chat image message being saved.
  */
 async function saveMessagePhotoToGallery(m) {
   if (!m?.image_path || !state.me) return;
@@ -2344,6 +2391,17 @@ async function saveMessagePhotoToGallery(m) {
       .select('id').eq('source_message_id', m.id).maybeSingle();
     if (checkError) throw checkError;
     if (existing) return toast('This photo is already in your gallery.');
+
+    const { data: albums, error: albumsError } = await sb.from('relationship_photo_albums')
+      .select('id, name').order('name', { ascending: true });
+    if (albumsError) throw albumsError;
+    if (!albums?.length) {
+      toast('Create an album in Gallery first, then save this photo.');
+      return;
+    }
+
+    const albumId = await chooseGalleryAlbumForMessage(albums);
+    if (!albumId) return;
 
     const { data: blob, error: downloadError } = await sb.storage.from(IMAGE_BUCKET).download(m.image_path);
     if (downloadError) throw downloadError;
@@ -2367,13 +2425,14 @@ async function saveMessagePhotoToGallery(m) {
       photo_date: photoDate,
       uploaded_by: state.me.id,
       source_message_id: m.id,
+      album_id: albumId,
     });
     if (rowError) {
       await sb.storage.from('relationship-gallery').remove([path]);
       if (/duplicate key/i.test(rowError.message)) return toast('This photo is already in your gallery.');
       throw rowError;
     }
-    toast('Photo saved to your shared gallery.');
+    toast('Photo saved to the selected album.');
   } catch (error) {
     toast(`Couldn't save photo: ${error.message || 'Unknown error'}`);
   }
