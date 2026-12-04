@@ -2343,7 +2343,7 @@ function chooseGalleryAlbumForMessage(albums) {
   const select = document.getElementById('chat-photo-album-select');
   const cancel = document.getElementById('chat-photo-album-cancel');
   if (!dialog || !form || !select || !cancel || dialog.open) {
-    toast('The album chooser is unavailable. Open Gallery and try again.');
+    toast('The album chooser is unavailable. Close other dialogs and try again.');
     return Promise.resolve(null);
   }
 
@@ -2353,7 +2353,20 @@ function chooseGalleryAlbumForMessage(albums) {
 
   return new Promise((resolve) => {
     let chosenAlbumId = null;
+    let settled = false;
 
+    const cleanup = () => {
+      form.removeEventListener('submit', onSubmit);
+      cancel.removeEventListener('click', onCancel);
+      dialog.removeEventListener('close', onClose);
+      select.value = '';
+    };
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(value);
+    };
     const onSubmit = (event) => {
       event.preventDefault();
       if (!select.value) {
@@ -2363,35 +2376,62 @@ function chooseGalleryAlbumForMessage(albums) {
       chosenAlbumId = select.value;
       dialog.close('save');
     };
-
     const onCancel = () => dialog.close('cancel');
-    const onClose = () => {
-      form.removeEventListener('submit', onSubmit);
-      cancel.removeEventListener('click', onCancel);
-      dialog.removeEventListener('close', onClose);
-      select.value = '';
-      resolve(chosenAlbumId);
-    };
+    const onClose = () => finish(chosenAlbumId);
 
     form.addEventListener('submit', onSubmit);
     cancel.addEventListener('click', onCancel);
     dialog.addEventListener('close', onClose);
-    dialog.showModal();
+    try {
+      dialog.showModal();
+      select.focus();
+    } catch (error) {
+      finish(null);
+      toast("Couldn't open the album chooser. Please try again.");
+    }
   });
 }
 
 /**
- * Saves a chat photo to the album selected by the user.
+ * Creates a small WebP preview for chat photos so album browsing stays lightweight.
+ * Animated GIFs are left untouched; the original is always kept.
+ */
+async function createChatGalleryThumbnail(blob, contentType) {
+  if (contentType === 'image/gif' || typeof createImageBitmap !== 'function') return null;
+  let bitmap = null;
+  try {
+    bitmap = await createImageBitmap(blob);
+    const longestSide = Math.max(bitmap.width, bitmap.height);
+    if (!longestSide) return null;
+    const scale = Math.min(1, 520 / longestSide);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext('2d', { alpha: true });
+    if (!context) return null;
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.68));
+  } catch {
+    return null;
+  } finally {
+    bitmap?.close?.();
+  }
+}
+
+/**
+ * Saves a chat photo to an album selected by the user.
+ * If it is already in the gallery, the selected album is updated instead of making a duplicate.
  * @param {*} m - The chat image message being saved.
  */
 async function saveMessagePhotoToGallery(m) {
-  if (!m?.image_path || !state.me) return;
-  try {
-    const { data: existing, error: checkError } = await sb.from('relationship_photos')
-      .select('id').eq('source_message_id', m.id).maybeSingle();
-    if (checkError) throw checkError;
-    if (existing) return toast('This photo is already in your gallery.');
+  if (!m?.image_path || !state.me || !m.id) return;
 
+  let uploadedPath = null;
+  let photoRowCreated = false;
+  let previewPath = null;
+
+  try {
+    // Load albums before changing anything, so the user always chooses the destination first.
     const { data: albums, error: albumsError } = await sb.from('relationship_photo_albums')
       .select('id, name').order('name', { ascending: true });
     if (albumsError) throw albumsError;
@@ -2403,38 +2443,105 @@ async function saveMessagePhotoToGallery(m) {
     const albumId = await chooseGalleryAlbumForMessage(albums);
     if (!albumId) return;
 
+    const { data: existingRows, error: checkError } = await sb.from('relationship_photos')
+      .select('id, album_id')
+      .eq('source_message_id', m.id)
+      .limit(1);
+    if (checkError) throw checkError;
+
+    const existing = existingRows?.[0];
+    if (existing) {
+      const { error: moveError } = await sb.from('relationship_photos')
+        .update({ album_id: albumId })
+        .eq('id', existing.id);
+      if (moveError) throw moveError;
+      const selectedAlbum = albums.find((album) => album.id === albumId);
+      toast(existing.album_id === albumId
+        ? 'This photo is already saved in ' + (selectedAlbum?.name || 'that album') + '.'
+        : 'Photo moved to ' + (selectedAlbum?.name || 'the selected album') + '.');
+      return;
+    }
+
     const { data: blob, error: downloadError } = await sb.storage.from(IMAGE_BUCKET).download(m.image_path);
     if (downloadError) throw downloadError;
+    if (!blob || !blob.size) throw new Error('The original chat photo is empty or unavailable.');
 
-    const extension = (m.image_path.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
-    const types = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp' };
-    const contentType = blob.type?.startsWith('image/') ? blob.type : (types[extension] || 'image/jpeg');
-    const path = `${state.me.id}/chat-${m.id}-${crypto.randomUUID()}.${extension || 'jpg'}`;
+    const extensionFromPath = (m.image_path.split('.').pop() || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const types = {
+      jpg: 'image/jpeg',
+      jpeg: 'image/jpeg',
+      png: 'image/png',
+      gif: 'image/gif',
+      webp: 'image/webp',
+    };
+    const contentType = blob.type?.startsWith('image/')
+      ? blob.type
+      : (types[extensionFromPath] || 'image/jpeg');
+    const extension = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp' })[contentType]
+      || (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(extensionFromPath) ? extensionFromPath : 'jpg');
+    const uniqueId = globalThis.crypto?.randomUUID?.()
+      || (Date.now() + '-' + Math.random().toString(16).slice(2));
+    const path = state.me.id + '/chat-' + m.id + '-' + uniqueId + '.' + extension;
+
     const { error: uploadError } = await sb.storage.from('relationship-gallery').upload(path, blob, {
       contentType,
-      cacheControl: '3600',
+      cacheControl: '31536000',
       upsert: false,
     });
     if (uploadError) throw uploadError;
+    uploadedPath = path;
 
-    const date = new Date(m.created_at);
-    const photoDate = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-    const { error: rowError } = await sb.from('relationship_photos').insert({
+    const createdAt = m.created_at ? new Date(m.created_at) : new Date();
+    const date = Number.isNaN(createdAt.getTime()) ? new Date() : createdAt;
+    const photoDate = date.getFullYear() + '-' +
+      String(date.getMonth() + 1).padStart(2, '0') + '-' +
+      String(date.getDate()).padStart(2, '0');
+
+    const { data: photo, error: rowError } = await sb.from('relationship_photos').insert({
       storage_path: path,
       caption: 'Saved from chat',
       photo_date: photoDate,
       uploaded_by: state.me.id,
       source_message_id: m.id,
       album_id: albumId,
-    });
-    if (rowError) {
-      await sb.storage.from('relationship-gallery').remove([path]);
-      if (/duplicate key/i.test(rowError.message)) return toast('This photo is already in your gallery.');
-      throw rowError;
+      media_type: 'image',
+    }).select('id').single();
+    if (rowError) throw rowError;
+    photoRowCreated = true;
+
+    const previewBlob = await createChatGalleryThumbnail(blob, contentType);
+    if (previewBlob?.size) {
+      previewPath = state.me.id + '/_thumbnails/' + photo.id + '-' + uniqueId + '.webp';
+      const { error: previewUploadError } = await sb.storage.from('relationship-gallery').upload(previewPath, previewBlob, {
+        cacheControl: '31536000',
+        contentType: 'image/webp',
+        upsert: false,
+      });
+      if (!previewUploadError) {
+        const { error: previewRowError } = await sb.from('relationship_photo_thumbnails').insert({
+          photo_id: photo.id,
+          thumbnail_path: previewPath,
+          created_by: state.me.id,
+        });
+        if (previewRowError) {
+          await sb.storage.from('relationship-gallery').remove([previewPath]);
+          previewPath = null;
+          toast('Photo saved, but its small preview could not be registered: ' + previewRowError.message);
+        }
+      } else {
+        previewPath = null;
+        toast('Photo saved, but its small preview could not be uploaded: ' + previewUploadError.message);
+      }
     }
-    toast('Photo saved to the selected album.');
+
+    const selectedAlbum = albums.find((album) => album.id === albumId);
+    toast('Photo saved to ' + (selectedAlbum?.name || 'the selected album') + '.');
   } catch (error) {
-    toast(`Couldn't save photo: ${error.message || 'Unknown error'}`);
+    // Never leave an orphaned file behind if the gallery row could not be created.
+    if (uploadedPath && !photoRowCreated) {
+      await sb.storage.from('relationship-gallery').remove([uploadedPath]).catch(() => {});
+    }
+    toast("Couldn't save photo: " + (error?.message || 'Unknown error'));
   }
 }
 
