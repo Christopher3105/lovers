@@ -1,6 +1,6 @@
 /*
  * LOVERS — unified reference theme
- * Based on support login.html: dark ink surfaces, soft blue/pink light,
+ * Based on the supplied Our Corner reference: dark ink surfaces, soft blue/pink light,
  * Bricolage Grotesque typography, rounded controls and quiet borders.
  * Presentation only: app.js/features.js retain all existing data behavior.
  */
@@ -45,7 +45,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .login-copy h2 { margin: 0; color: var(--bone); font: 800 clamp(36px, 4.4vw, 58px)/1.02 var(--font); letter-spacing: -.045em; text-shadow: none; }
 .login-copy p { max-width: 34ch; margin: 18px auto 0; color: #e6dcf7; font-size: 15px; line-height: 1.65; }
 .login-card { width: min(380px, calc(100% - 48px)); justify-self: center; align-self: center; margin: 0; padding: 0; }
-.login-brand { margin: 0 0 20px; font-size: 44px; }
+.login-brand { margin: 0 0 20px; font-size: 44px; text-transform: none; }
 .login-title { margin: 0 0 5px; color: var(--bone); font-size: 34px; font-weight: 800; letter-spacing: -.04em; line-height: 1.1; }
 .lede { margin: 0 0 26px; color: var(--ash); font-size: 14px; }
 .field { display: block; margin-bottom: 16px; }
@@ -75,10 +75,6 @@ button { -webkit-tap-highlight-color: transparent; }
 .space-nav-button:hover { background: rgb(255 255 255 / .045); color: var(--bone); }
 .space-nav-button.active { border-color: rgb(255 255 255 / .07); background: linear-gradient(105deg, rgb(47 107 255 / .16), rgb(255 46 154 / .13)); color: #fff; box-shadow: inset 3px 0 0 var(--pink); }
 .space-nav-button.active svg { color: var(--pink-hi); }
-.contacts { padding: 8px 10px; scrollbar-color: #493c60 transparent; }
-.contact { border-radius: 14px; }
-.contact:hover { background: rgb(255 255 255 / .045); }
-.contact.active { background: #1b1530; }
 .me-row { border-top-color: var(--line); }
 .me-btn { border-radius: 14px; }
 .chat { background: #07050d; }

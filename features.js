@@ -66,17 +66,9 @@ const state = {
 };
 
 const icons = {
-  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
-  calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>',
-  gallery: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>',
-  tasks: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="m8 9 1.5 1.5L12 8M14 9h2M8 16l1.5 1.5L12 15M14 16h2"/></svg>',
-  chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l-1-4.5A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8 11h8M8 14h5"/></svg>',
-  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12h10l1-12M9 7V4h6v3"/></svg>',
   edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14 5 5 5M4 20l4.5-1 10.8-10.8a2.1 2.1 0 0 0-3-3L5.5 16z"/><path d="M13 20h7"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>',
-  left: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>',
-  right: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>',
 };
 
 /**
@@ -313,7 +305,7 @@ function wireNavigation() {
  */
 async function loadBaseData() {
   const [eventsResult, profilesResult] = await Promise.all([
-    sb.from('relationship_events').select('*').order('event_date', { ascending: true }),
+    sb.from('relationship_events').select('*').eq('kind', 'event').order('event_date', { ascending: true }),
     sb.from('profiles').select('id, display_name, username'),
   ]);
   if (eventsResult.error) toast(`Calendar: ${eventsResult.error.message}`);
@@ -331,13 +323,11 @@ function setupRealtime() {
   if (state.channel) sb.removeChannel(state.channel);
   const channel = sb.channel(`relationship-space-${state.user.id}`);
   for (const table of [
-    'relationship_events',
-    'relationship_tasks',
+    'relationship_events', // calendar events and bucket-list items (kind column)
     'relationship_photos',
     'relationship_photo_albums',
     'relationship_voice_records',
     'relationship_notes',
-    'relationship_saved_messages',
   ]) {
     channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => {
       clearTimeout(state.refreshTimer);
@@ -355,6 +345,12 @@ function setupRealtime() {
       }, 250);
     });
   }
+  // Saved messages live in messages.saved_by; refresh the Saved page when one changes.
+  channel.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages' }, () => {
+    if (state.page !== 'saved') return;
+    clearTimeout(state.savedRefreshTimer);
+    state.savedRefreshTimer = setTimeout(() => loadSavedMessages(), 250);
+  });
   // Read receipts do not change either shared total. Refresh the dashboard only
   // for a new message or an unsent message, and batch rapid activity together.
   const scheduleHomeStatsRefresh = () => {
@@ -847,7 +843,7 @@ async function saveEvent(event) {
   // Reuse the existing Supabase table and update the event by its ID.
   const request = editingId
     ? sb.from('relationship_events').update(fields).eq('id', editingId)
-    : sb.from('relationship_events').insert({ ...fields, created_by: state.user.id });
+    : sb.from('relationship_events').insert({ ...fields, kind: 'event', created_by: state.user.id });
   const { data, error } = await request.select().single();
   if (error) return toast("Couldn't save event: " + error.message);
 
@@ -1436,8 +1432,9 @@ function wireVoices() {
 /* ----------------------------- Shared Bucket List ----------------------------- */
 async function loadTasks() {
   if (!state.user) return;
-  const { data, error } = await sb.from('relationship_tasks')
+  const { data, error } = await sb.from('relationship_events')
     .select('*')
+    .eq('kind', 'bucket_list')
     .order('done', { ascending: true })
     .order('created_at', { ascending: false });
   if (error) {
@@ -1532,8 +1529,8 @@ async function addTask(event) {
   const title = input.value.trim();
   if (!title || !state.user) return;
 
-  const { data, error } = await sb.from('relationship_tasks')
-    .insert({ title, created_by: state.user.id })
+  const { data, error } = await sb.from('relationship_events')
+    .insert({ kind: 'bucket_list', title, created_by: state.user.id })
     .select()
     .single();
   if (error) return toast(`Couldn't add item: ${error.message}`);
@@ -1551,9 +1548,10 @@ async function addTask(event) {
  */
 async function toggleTask(task) {
   const done = !task.done;
-  const { data, error } = await sb.from('relationship_tasks')
+  const { data, error } = await sb.from('relationship_events')
     .update({ done, completed_at: done ? new Date().toISOString() : null })
     .eq('id', task.id)
+    .eq('kind', 'bucket_list')
     .select()
     .single();
   if (error) return toast(`Couldn't update item: ${error.message}`);
@@ -1569,7 +1567,7 @@ async function toggleTask(task) {
  */
 async function deleteTask(task) {
   if (!confirm('Remove "' + task.title + '" from the shared list?')) return;
-  const { error } = await sb.from('relationship_tasks').delete().eq('id', task.id);
+  const { error } = await sb.from('relationship_events').delete().eq('id', task.id).eq('kind', 'bucket_list');
   if (error) return toast(`Couldn't remove item: ${error.message}`);
   state.tasks = state.tasks.filter((item) => item.id !== task.id);
   renderTasks();
@@ -1619,11 +1617,10 @@ function filteredPhotos() {
 async function loadPhotos() {
   if (!state.user || state.loadingPhotos) return;
   state.loadingPhotos = true;
-  const [photosResult, albumsResult, thumbnailsResult] = await Promise.all([
+  const [photosResult, albumsResult] = await Promise.all([
     sb.from('relationship_photos').select('*')
       .order('photo_date', { ascending: false }).order('created_at', { ascending: false }),
     sb.from('relationship_photo_albums').select('*').order('name', { ascending: true }),
-    sb.from('relationship_photo_thumbnails').select('photo_id, thumbnail_path'),
   ]);
   state.loadingPhotos = false;
   if (photosResult.error) {
@@ -1635,12 +1632,8 @@ async function loadPhotos() {
     toast(`Couldn't load photo albums: ${albumsResult.error.message}`);
   } else state.albums = albumsResult.data || [];
 
-  const thumbnailMap = new Map((thumbnailsResult.data || []).map((item) => [item.photo_id, item.thumbnail_path]));
-  state.photos = (photosResult.data || []).map((photo) => ({
-    ...photo,
-    thumbnail_path: thumbnailMap.get(photo.id) || null,
-  }));
-  if (thumbnailsResult.error) toast(`Photo previews: ${thumbnailsResult.error.message}`);
+  // thumbnail_path now lives directly on relationship_photos.
+  state.photos = photosResult.data || [];
   if (state.selectedAlbumId && state.selectedAlbumId !== UNASSIGNED_ALBUM_ID &&
       !state.albums.some((album) => album.id === state.selectedAlbumId)) state.selectedAlbumId = null;
   populateGalleryYears();
@@ -2309,8 +2302,8 @@ async function deleteGalleryMedia(media) {
   const isVideo = media.media_type === 'video';
   if (!confirm('Delete this ' + (isVideo ? 'video' : 'photo') + ' from your shared gallery?')) return;
 
-  const { data: thumbnail, error: thumbnailQueryError } = await sb.from('relationship_photo_thumbnails')
-    .select('thumbnail_path').eq('photo_id', media.id).maybeSingle();
+  const { data: thumbnail, error: thumbnailQueryError } = await sb.from('relationship_photos')
+    .select('thumbnail_path').eq('id', media.id).maybeSingle();
   if (thumbnailQueryError) return toast('Could not check memory preview: ' + thumbnailQueryError.message);
 
   const pathsToRemove = [media.storage_path, thumbnail?.thumbnail_path].filter(Boolean);
@@ -2650,10 +2643,9 @@ async function uploadPhotos() {
         upsert: false,
       });
       if (!previewUploadError) {
-        const { error: previewRowError } = await sb.from('relationship_photo_thumbnails').insert({
-          photo_id: mediaRow.id,
-          thumbnail_path: previewPath,
-          created_by: state.user.id,
+        const { error: previewRowError } = await sb.rpc('set_photo_thumbnail', {
+          p_photo_id: mediaRow.id,
+          p_path: previewPath,
         });
         if (previewRowError) {
           await sb.storage.from(BUCKET).remove([previewPath]);
@@ -2793,9 +2785,10 @@ async function loadStorageDashboard() {
       sb.rpc('get_lovers_storage_usage'),
       sb.from('relationship_photos').select('id', { count: 'exact', head: true }).eq('media_type', 'image'),
       sb.from('relationship_photos').select('id', { count: 'exact', head: true }).eq('media_type', 'video'),
-      sb.from('relationship_photo_thumbnails')
-        .select('photo_id, relationship_photos!inner(media_type)', { count: 'exact', head: true })
-        .eq('relationship_photos.media_type', 'image'),
+      sb.from('relationship_photos')
+        .select('id', { count: 'exact', head: true })
+        .eq('media_type', 'image')
+        .not('thumbnail_path', 'is', null),
     ]);
 
     if (usageResult.error) {
@@ -2924,17 +2917,14 @@ function renderStorageDashboard(rows, photoCount, thumbnailCount, videoCount) {
  */
 async function optimizeExistingGalleryPhotos() {
   if (!state.user || state.thumbnailJob) return;
-  const [photosResult, thumbnailsResult] = await Promise.all([
-    sb.from('relationship_photos').select('id, storage_path').eq('media_type', 'image').order('created_at', { ascending: true }),
-    sb.from('relationship_photo_thumbnails').select('photo_id'),
-  ]);
-  if (photosResult.error || thumbnailsResult.error) {
-    toast(`Couldn't prepare gallery optimization: ${photosResult.error?.message || thumbnailsResult.error?.message}`);
+  const photosResult = await sb.from('relationship_photos')
+    .select('id, storage_path, thumbnail_path').eq('media_type', 'image').order('created_at', { ascending: true });
+  if (photosResult.error) {
+    toast(`Couldn't prepare gallery optimization: ${photosResult.error.message}`);
     return;
   }
 
-  const existing = new Set((thumbnailsResult.data || []).map((item) => item.photo_id));
-  const pending = (photosResult.data || []).filter((photo) => !existing.has(photo.id));
+  const pending = (photosResult.data || []).filter((photo) => !photo.thumbnail_path);
   if (!pending.length) {
     toast('All gallery photos already have lightweight previews.');
     await loadStorageDashboard();
@@ -2971,8 +2961,8 @@ async function optimizeExistingGalleryPhotos() {
         if (uploadError) {
           failed += 1;
         } else {
-          const { error: rowError } = await sb.from('relationship_photo_thumbnails').insert({
-            photo_id: photo.id, thumbnail_path: previewPath, created_by: state.user.id,
+          const { error: rowError } = await sb.rpc('set_photo_thumbnail', {
+            p_photo_id: photo.id, p_path: previewPath,
           });
           if (rowError) {
             await sb.storage.from(BUCKET).remove([previewPath]);
@@ -3008,7 +2998,6 @@ async function optimizeExistingGalleryPhotos() {
  */
 function wireStorageDashboard() {
   $('storage-refresh')?.addEventListener('click', loadStorageDashboard);
-  $('home-storage-refresh')?.addEventListener('click', loadStorageDashboard);
   $('storage-optimize-button')?.addEventListener('click', optimizeExistingGalleryPhotos);
   $('storage-stop-optimization')?.addEventListener('click', () => {
     if (state.thumbnailJob) {
@@ -3157,10 +3146,18 @@ function wireNotes() {
 async function loadSavedMessages() {
   if (!state.user) return;
   $('saved-message-count').textContent = 'Loading saved messages…';
-  const { data: saved, error } = await sb.from('relationship_saved_messages')
-    .select('id,message_id,pinned,created_at')
-    .order('pinned', { ascending: false })
-    .order('created_at', { ascending: false });
+  // Saved messages are stored per user inside messages.saved_by.
+  const me = state.user.id;
+  const { data: savedMessages, error } = await sb.from('messages')
+    .select('id,sender_id,receiver_id,kind,body,created_at,deleted_at,saved_by')
+    .contains('saved_by', { [me]: {} });
+  const saved = (savedMessages || []).map((msg) => ({
+    id: msg.id,
+    message_id: msg.id,
+    pinned: Boolean(msg.saved_by?.[me]?.pinned),
+    created_at: msg.saved_by?.[me]?.saved_at || msg.created_at,
+    message: msg,
+  }));
   if (error) {
     $('saved-message-count').textContent = 'Saved messages could not be loaded.';
     toast(`Saved messages: ${error.message}`);
@@ -3171,16 +3168,7 @@ async function loadSavedMessages() {
     renderSavedMessages();
     return;
   }
-  const { data: messages, error: messageError } = await sb.from('messages')
-    .select('id,sender_id,receiver_id,kind,body,created_at,deleted_at')
-    .in('id', saved.map((item) => item.message_id));
-  if (messageError) {
-    toast(`Saved messages: ${messageError.message}`);
-    return;
-  }
-  const byId = new Map((messages || []).map((item) => [item.id, item]));
   state.savedMessages = saved
-    .map((item) => ({ ...item, message: byId.get(item.message_id) }))
     .filter((item) => item.message && !item.message.deleted_at)
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.created_at.localeCompare(a.created_at));
   renderSavedMessages();
@@ -3251,8 +3239,9 @@ function renderSavedMessages() {
  * @param {*} saved - Input used by this function.
  */
 async function toggleSavedPin(saved) {
-  const { error } = await sb.from('relationship_saved_messages')
-    .update({ pinned: !saved.pinned }).eq('id', saved.id);
+  const { error } = await sb.rpc('set_message_saved', {
+    p_message_id: saved.message_id, p_saved: true, p_pinned: !saved.pinned,
+  });
   if (error) return toast(`Couldn't update pin: ${error.message}`);
   await loadSavedMessages();
   window.dispatchEvent(new CustomEvent('lovers:saved-changed'));
@@ -3263,7 +3252,9 @@ async function toggleSavedPin(saved) {
  * @param {*} saved - Input used by this function.
  */
 async function removeSavedMessage(saved) {
-  const { error } = await sb.from('relationship_saved_messages').delete().eq('id', saved.id);
+  const { error } = await sb.rpc('set_message_saved', {
+    p_message_id: saved.message_id, p_saved: false, p_pinned: false,
+  });
   if (error) return toast(`Couldn't remove saved message: ${error.message}`);
   state.savedMessages = state.savedMessages.filter((item) => item.id !== saved.id);
   renderSavedMessages();
@@ -3333,9 +3324,11 @@ async function runGlobalSearch(event) {
   if (kind === 'all' || kind === 'dates') {
     add('date-title', 'calendar', sb.from('relationship_events')
       .select('id,title,description,event_date')
+      .eq('kind', 'event')
       .ilike('title', pattern).order('event_date', { ascending: false }).limit(8));
     add('date-description', 'calendar', sb.from('relationship_events')
       .select('id,title,description,event_date')
+      .eq('kind', 'event')
       .ilike('description', pattern).order('event_date', { ascending: false }).limit(8));
   }
 
@@ -3459,8 +3452,8 @@ const EXPORT_CATEGORIES = [
     id: 'account',
     label: 'Account & profiles',
     tables: [
-      { name: 'profiles', keys: ['id'] },
-      { name: 'relationship_members', keys: ['user_id'] },
+      // push_subscriptions holds private device keys, so it is deliberately not exported.
+      { name: 'profiles', keys: ['id'], columns: 'id,username,display_name,bio,avatar_path,song_path,song_title,last_seen,created_at,relationship_id,member_since' },
     ],
     files: [{ table: 'profiles', bucket: PROFILE_BUCKET, columns: ['avatar_path', 'song_path'] }],
   },
@@ -3477,8 +3470,8 @@ const EXPORT_CATEGORIES = [
     id: 'calendar',
     label: 'Calendar & Bucket List',
     tables: [
-      { name: 'relationship_events', keys: ['id'], dateColumn: 'event_date', dateType: 'date' },
-      { name: 'relationship_tasks', keys: ['id'], dateColumn: 'created_at', dateType: 'timestamp' },
+      { name: 'relationship_events', label: 'relationship_events', filter: { kind: 'event' }, keys: ['id'], dateColumn: 'event_date', dateType: 'date' },
+      { name: 'relationship_events', label: 'bucket_list', filter: { kind: 'bucket_list' }, keys: ['id'], dateColumn: 'created_at', dateType: 'timestamp' },
     ],
     files: [],
   },
@@ -3511,7 +3504,7 @@ const EXPORT_CATEGORIES = [
     id: 'saved',
     label: 'Saved messages',
     tables: [
-      { name: 'relationship_saved_messages', keys: ['id'], dateColumn: 'created_at', dateType: 'timestamp' },
+      { name: 'messages', label: 'saved_messages', savedOnly: true, keys: ['id'] },
     ],
     files: [],
   },
@@ -3544,10 +3537,12 @@ function exportDateBoundary(value, endOfDay) {
  * @param {*} range - Input used by this function.
  */
 async function exportTableRows(table, range) {
+  if (table.savedOnly) return exportMySavedMessageRows(range);
   const rows = [];
   const pageSize = 500;
   for (let offset = 0; ; offset += pageSize) {
-    let query = sb.from(table.name).select('*');
+    let query = sb.from(table.name).select(table.columns || '*');
+    for (const [column, value] of Object.entries(table.filter || {})) query = query.eq(column, value);
 
     if (table.dateColumn && range.from) {
       const fromValue = table.dateType === 'date' ? range.from : exportDateBoundary(range.from, false);
@@ -3620,6 +3615,26 @@ function addExportMediaRequest(list, seen, bucket, rawPath) {
  * @param {*} db - Input used by this function.
  * @param {*} report - Input used by this function.
  */
+/** Saved messages for the signed-in user only, read from messages.saved_by. */
+async function exportMySavedMessageRows(range) {
+  const me = state.user.id;
+  const rows = [];
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await sb.from('messages').select('id,saved_by')
+      .contains('saved_by', { [me]: {} }).order('id', { ascending: true }).range(offset, offset + pageSize - 1);
+    if (error) throw new Error('saved_messages: ' + error.message);
+    for (const row of data || []) {
+      const entry = row.saved_by?.[me] || {};
+      rows.push({ message_id: row.id, pinned: Boolean(entry.pinned), created_at: entry.saved_at || null });
+    }
+    if (!data || data.length < pageSize) break;
+  }
+  const from = range?.from ? exportDateBoundary(range.from, false) : null;
+  const to = range?.to ? exportDateBoundary(range.to, true) : null;
+  return rows.filter((row) => (!from || !row.created_at || row.created_at >= from) && (!to || !row.created_at || row.created_at <= to));
+}
+
 async function exportSavedMessageDetails(savedRows, db, report) {
   const ids = [...new Set((savedRows || []).map((row) => row.message_id).filter((id) => id !== null && id !== undefined))];
   const details = [];
@@ -3699,18 +3714,19 @@ async function downloadLoversExport(event) {
     for (let index = 0; index < tablePlans.length; index += 1) {
       const table = tablePlans[index];
       const progress = 4 + Math.round(((index + 1) / Math.max(1, tablePlans.length)) * 48);
-      setExportStatus(progress, 'Exporting ' + table.name + '…');
+      const label = table.label || table.name;
+      setExportStatus(progress, 'Exporting ' + label + '…');
       const rows = await exportTableRows(table, range);
-      rowsByTable.set(table.name, rows);
-      report.tables[table.name] = rows.length;
-      db.file(table.name + '.json', JSON.stringify(rows, null, 2));
+      rowsByTable.set(label, rows);
+      report.tables[label] = rows.length;
+      db.file(label + '.json', JSON.stringify(rows, null, 2));
     }
 
     let savedMessageDetails = [];
     if (selectedIds.includes('saved')) {
       setExportStatus(55, 'Collecting the content of your saved messages…');
       savedMessageDetails = await exportSavedMessageDetails(
-        rowsByTable.get('relationship_saved_messages') || [], db, report
+        rowsByTable.get('saved_messages') || [], db, report
       );
     }
 

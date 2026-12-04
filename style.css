@@ -58,10 +58,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 :focus-visible { outline: 2px solid var(--blue-hi); outline-offset: 2px; }
 ::selection { background: var(--pink); color: var(--on-pink); }
 
-/* ---------- logo (logo.svg — swap the file to change it everywhere) ---------- */
-.logo { width: 30px; height: 30px; flex: none; display: block; object-fit: contain; transform: none; }
-.logo-lg { width: 76px; height: 76px; }
-
 .boot { position: fixed; inset: 0; display: grid; place-items: center; }
 .boot-fallback {
   width: min(420px, calc(100vw - 40px));
@@ -97,8 +93,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   font-weight: 750;
   cursor: pointer;
 }
-.boot .logo { animation: breathe 1.6s ease-in-out infinite; }
-@keyframes breathe { 50% { opacity: .45; } }
 
 /* =========================== LOGIN =========================== */
 .login {
@@ -194,34 +188,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .side-head { display: flex; align-items: center; gap: 10px; padding: max(22px, env(safe-area-inset-top)) 20px 14px; }
 .side-title { font-family: var(--display); font-size: 24px; font-weight: 400; color: var(--pink); text-shadow: 2px 2px 0 var(--blue-deep); }
 
-.contacts { flex: 1; margin: 0; padding: 4px 10px; list-style: none; overflow-y: auto; }
-.contact {
-  width: 100%;
-  display: grid;
-  grid-template-columns: 48px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  padding: 10px;
-  border-radius: 14px;
-  text-align: left;
-}
-.contact:hover { background: var(--raised); }
-.contact.active { background: var(--slate); }
-.c-main, .c-side { display: flex; flex-direction: column; min-width: 0; }
-.c-name { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.c-preview { font-size: 14px; color: var(--ash); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.c-preview.typing { color: var(--blue-hi); }
-.contact.has-unread .c-preview { color: var(--bone); }
-.c-side { align-items: flex-end; gap: 6px; font-size: 12px; color: var(--ash); }
-.badge {
-  min-width: 22px; height: 22px; padding: 0 7px;
-  display: grid; place-items: center;
-  border-radius: 11px;
-  background: var(--pink); color: var(--on-pink);
-  font-size: 12px; font-weight: 700;
-}
-.contacts-empty { padding: 16px 12px; color: var(--ash); font-size: 14px; }
-
 .me-row {
   padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
@@ -252,7 +218,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   font-size: 19px; font-weight: 720;
   text-transform: uppercase;
 }
-.contact.active .avatar { background: #383844; }
 .avatar-me { width: 36px; height: 36px; font-size: 15px; background: var(--pink); color: var(--on-pink); }
 .avatar > img {
   position: absolute; inset: 0;

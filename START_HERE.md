@@ -1,134 +1,101 @@
 # Start here — understand the Lovers website
 
-This guide is for learning the project. The code is written in browser JavaScript, HTML and CSS and connects to Supabase for login, database records, realtime updates and file storage.
+Lovers is a private website for two accounts. The chat is a single partner-to-partner conversation; it does not have a public people directory or a multi-user contact list. The site uses browser JavaScript, HTML and CSS, and Supabase for authentication, database records, realtime updates and file storage.
 
 ## 1. Read the project in this order
 
-1. **`index.html`** — the page structure. It contains the buttons, forms, panels and element IDs used by JavaScript.
-2. **`config.js`** — project settings such as the Supabase URL, publishable key, bucket names and site labels.
-3. **`app.js`** — login, profiles, contacts, conversations, messages, attachments, reactions and voice messages.
-4. **`features.js`** — the pages outside the chat: home, calendar, tasks, gallery, storage, voice library, notes, saved messages, search and export.
-5. **`style.css`** — the chat design and mobile layout.
-6. **`features.css`** — the design for the private-space pages.
-7. **The SQL files** — how database tables, indexes, permissions and Storage policies were created.
-
-The two JavaScript files now include plain-language comments above named functions and reusable arrow-function helpers. Start with the comment, then read the function body from top to bottom. Anonymous event callbacks are explained by the section around them.
+1. **`index.html`** — page structure, buttons, forms, panels and the element IDs used by JavaScript.
+2. **`config.js`** — Supabase URL, publishable key, bucket names and site labels.
+3. **`app.js`** — login, the partner profile, chat messages, attachments, reactions, voice messages, profile settings and notifications.
+4. **`features.js`** — Our Corner, calendar, bucket list, gallery, storage, voice library, notes, saved messages, search and export.
+5. **`style.css` + `features.css`** — base chat and private-space styling.
+6. **`after-hours-v3.css` + `after-hours-polish-v4.css` + `theme.css`** — dashboard layout, scroll behavior and the final dark Our Corner visual theme. `theme.css` is deliberately loaded last so its colors and typography override older style values.
+7. **The SQL files and `supabase/migrations/`** — database structure, permissions, data migrations and the message push function.
 
 ## 2. How the files work together
 
 ```text
 index.html
-  ├── loads app.js
+  ├── app.js
   │     ├── reads config.js
-  │     ├── signs the user in with Supabase Auth
-  │     ├── reads/writes public database tables
-  │     └── updates the chat interface
+  │     ├── shares the Supabase client from supabase-client.js
+  │     ├── handles login and the one partner conversation
+  │     └── updates chat, realtime state and notifications
   │
-  └── loads features.js
-        ├── reuses the authenticated Supabase client from app.js
-        ├── reads/writes private-space tables
+  └── features.js
+        ├── reuses the same authenticated Supabase client
+        ├── reads/writes the private-space tables
         ├── uploads/downloads files through Supabase Storage
-        └── updates the private-space interface
+        └── updates Our Corner, gallery and the other private pages
 
-style.css + features.css = how the interface looks
-SQL files                = the database structure and access rules
-icons/ + stickers/       = images used by the website
+CSS files = layout, responsive behavior, scrolling and visual theme
+SQL files = database structure, migration history and access rules
+icons/    = the valid notification / Apple touch icon
 ```
 
-A typical action follows this path:
+A typical action follows this path: a person clicks a control in `index.html`, a listener in `app.js` or `features.js` handles it, JavaScript calls Supabase, RLS policies check access, and the page updates with the result.
 
-1. A person clicks a button in `index.html`.
-2. A listener registered in `app.js` or `features.js` handles the click.
-3. The JavaScript checks the input and calls Supabase.
-4. Supabase checks the table permissions and its Row Level Security (RLS) policies.
-5. The JavaScript updates the page with the result. Realtime subscriptions can notify the other signed-in device.
+## 3. Database: final nine-table model
 
-## 3. Useful JavaScript words
+The website code is written for the consolidated nine-table model **after the database cutover has been completed**:
 
-| Word | Meaning |
-|---|---|
-| `const` | Creates a variable that cannot be reassigned. |
-| `async` | Marks a function that can wait for an asynchronous operation. |
-| `await` | Waits for an asynchronous result, such as a database request. |
-| `return` | Sends a result back to the code that called the function. |
-| `if` | Runs code only when a condition is true. |
-| `for` | Repeats code for a list or a number of steps. |
-| `try / catch` | Handles an error without letting it unexpectedly stop the whole operation. |
-| `supabase.from('table')` | Selects a Supabase table for a query. |
-| `.select()` | Reads rows. |
-| `.insert()` | Adds rows. |
-| `.update()` | Changes rows. |
-| `.delete()` | Removes rows. |
-| `.eq('column', value)` | Filters rows where a column equals a value. |
-| `.storage.from('bucket')` | Selects a Supabase Storage bucket for file operations. |
-
-## 4. Database records and files are different
-
-- **Database tables** store structured information such as message text, dates, captions, user IDs and file paths.
-- **Supabase Storage** stores the actual photo, video, voice or profile file.
-- A row in a media table usually contains a path that points to the actual file in Storage.
-
-Do not manually insert, update or delete rows in Supabase's internal `storage` schema. Upload, move and delete files through the Supabase Storage API. The Storage tables are metadata, not the actual file store.
-
-## 5. Current live database tables
-
-The current public schema contains 13 application tables:
-
-- `profiles` — profile details connected to Supabase Auth.
-- `relationship_members` — the two accounts allowed into the shared private space.
-- `messages` — chat messages and their media references.
+- `profiles` — account profile details, shared relationship ID and per-device Web Push subscriptions.
+- `messages` — chat text/media, sender/receiver, read state and the per-user `saved_by` map.
 - `reactions` — emoji reactions attached to messages.
-- `custom_stickers` — sticker paths added by the members.
-- `relationship_events` — dates and events shown in the calendar.
-- `relationship_tasks` — shared tasks.
-- `relationship_photos` — gallery image/video metadata, captions, dates and album links.
-- `relationship_photo_albums` — gallery album names and descriptions.
-- `relationship_photo_thumbnails` — paths to smaller gallery previews.
-- `relationship_voice_records` — saved voice-library recordings.
+- `custom_stickers` — private sticker paths, owner and collection category.
+- `relationship_events` — calendar events and bucket-list entries (`kind = 'event'` or `kind = 'bucket_list'`).
+- `relationship_photos` — gallery photos/videos, captions, dates, albums and thumbnail metadata.
+- `relationship_photo_albums` — album names, descriptions and creators.
+- `relationship_voice_records` — saved voice-library recordings and their `voice_owner` category.
 - `relationship_notes` — shared notes.
-- `relationship_saved_messages` — messages saved or pinned by a member.
 
-The tables use Row Level Security. Read the policies before changing access rules. A table being reachable through the API does not mean every user should be allowed to read or edit every row.
+The consolidation migration moves old data before the old tables are dropped:
 
-## 6. Retired features
+| Old table | New location |
+|---|---|
+| `relationship_members` | `profiles.relationship_id` and the membership helper used by RLS policies |
+| `relationship_tasks` | `relationship_events` rows with `kind = 'bucket_list'` |
+| `relationship_saved_messages` | `messages.saved_by` |
+| `relationship_photo_thumbnails` | thumbnail columns on `relationship_photos` |
+| `relationship_web_push_subscriptions` | `profiles.push_subscriptions` |
 
-These tables were removed from the live database and from the website's export selection:
+The application code no longer queries the five old tables directly. Their names remain in migration history because the migration needs them to copy existing data. Do not remove those migration references just because they are absent from the running JavaScript.
 
-- `relationship_timeline_entries`
-- `relationship_date_ideas`
-- `relationship_daily_checkins`
+## 4. Important database migration warning
 
-Do not recreate them. The older `relationship-space.sql` file is kept as a historical bootstrap reference and still contains SQL for those retired features. **Do not run that entire legacy file against the current project.** It can recreate retired tables and contains old setup steps.
+- `20261204180000_consolidation_step2_cutover.sql` is intended to copy data and switch RLS/storage policies without dropping the old tables.
+- `20261204181000_consolidation_step3_drop_old_tables.sql` is destructive. It drops five old tables and must only be run after the new website has been tested successfully with both accounts and a fresh database backup exists.
+- **This ZIP does not include a migration named Step 1.** Step 2 assumes the new columns and `public.is_relationship_member()` helper already exist. Verify those prerequisites in Supabase before running Step 2 or Step 3. Do not guess or run the destructive migration just to reduce the table count.
+- The older standalone SQL scripts still contain policies that refer to `relationship_members`. They are historical setup/reference scripts, not scripts to rerun after the cutover.
 
-## 7. SQL file map
+## 5. SQL file map
 
-- `relationship-space.sql` — older, historical bootstrap script; not a current migration.
-- `relationship-tools.sql` — SQL for shared notes and saved-message tools. The live project already has these tables.
-- `gallery-albums.sql` — album table, album relationship and album policies.
-- `gallery-thumbnails-and-storage.sql` — thumbnail metadata, access policies and storage-usage SQL function.
-- `gallery-videos.sql` — video-related columns and indexes for the gallery.
+- `relationship-space.sql` — legacy bootstrap reference. It includes retired/old table definitions; do not run it against the consolidated database.
+- `relationship-tools.sql` — older setup for notes and saved messages; it references the old membership table.
+- `gallery-albums.sql` — older album setup; it references the old membership table.
+- `gallery-thumbnails-and-storage.sql` — older thumbnail-table setup and storage usage function; thumbnail data is consolidated into `relationship_photos` by the newer cutover.
+- `gallery-videos.sql` — gallery video columns/indexes.
+- `voice-library-categories.sql` — older voice-category setup; it references the old membership table.
+- `supabase/migrations/` — ordered migration history. Do not rewrite or delete historical migrations after they have been applied.
+- `supabase/functions/send-chat-push/index.ts` — server-side Web Push delivery. Its private VAPID secret belongs in Supabase Edge Function secrets, never in browser code.
 
-These are setup/history scripts, not a single script to run on an already working database. They overlap in places. Do not paste all of them into the SQL Editor in random order. Back up the project first and check which objects already exist.
+These SQL files are not one combined setup script. Back up first, inspect the live schema and migration history, and apply only the migration that matches the current database state.
 
-## 8. Browser notifications
+## 6. Browser notifications
 
-Lovers uses the browser's Web Push API and `service-worker.js` to show new-message notifications even when the website tab is closed. Each browser must have permission and its own saved push subscription.
+Lovers uses the browser Web Push API and `service-worker.js` to show new-message notifications when the website tab is closed. Each browser has its own subscription, saved on the user's profile after cutover. To enable it, sign in, turn on **Show new-message notifications** in Settings, save, and allow the browser permission prompt.
 
-To enable notifications, open Lovers in your browser, sign in, enable **Show new-message notifications** in Settings, save, and allow the browser permission prompt. Brave may also require **Use Google services for push messaging** in `brave://settings/privacy`; fully restart Brave after changing it.
+See `WEB_PUSH_SETUP.md` for VAPID setup and troubleshooting. Browser and operating-system settings can still delay or suppress notifications.
 
-See `WEB_PUSH_SETUP.md` for the VAPID secret and troubleshooting details. Browser and operating-system settings can still delay or suppress notifications.
-
-## 9. Security rules to remember
+## 7. Security rules
 
 - `config.js` may contain the Supabase project URL and the **publishable** browser key.
-- Never place a Supabase `service_role` key or secret key in browser JavaScript, HTML or CSS.
-- Do not weaken RLS just to make an error disappear. Find the exact table and operation first.
-- An UPDATE policy needs a matching SELECT policy so the row can be found.
-- Storage access is controlled by policies on `storage.objects`; use the Storage API for file operations.
+- Never put a Supabase `service_role` key or secret key in browser JavaScript, HTML or CSS.
+- Do not weaken RLS to hide an error. Identify the exact table, operation and policy first.
+- An UPDATE policy generally needs a matching SELECT policy so the row can be found.
+- Use the Supabase Storage API to upload or delete files. Do not edit Supabase's internal `storage.objects` metadata directly.
 - Keep real personal content out of test data and public code examples.
 
-## 10. How to learn safely
+## 8. Safe code changes
 
-Start with small changes. Read one function, identify its input, its Supabase call (if any), and the part of the page it updates. Change one thing at a time and test on both PC and phone. Avoid renaming table columns, element IDs or CSS classes without searching all files for their existing uses.
-
-For database changes, make a backup first and use a clearly named SQL migration. Afterward, verify the table structure and test the relevant website feature on both devices.
+Start with small changes. Search for every use of an element ID, CSS class, table or column before renaming it. Test both accounts, desktop and mobile. For a database change, back up first, use a clearly named migration and verify the resulting rows and RLS behavior after it runs.

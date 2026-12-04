@@ -25,7 +25,7 @@ self.addEventListener('push', (event) => {
 
     const peerId = payload.peerId || payload.data?.peerId || null;
     const title = payload.title || 'lovers';
-    const icon = new URL('icons/icon-192.png?v=20261202-notification-icon1', self.registration.scope).href;
+    const icon = new URL('icons/icon-192.png?v=20261204-corner-mark1', self.registration.scope).href;
 
     const options = {
       body: payload.body || 'You have a new message.',

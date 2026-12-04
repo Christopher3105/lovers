@@ -313,7 +313,6 @@ body::after {
   box-shadow: inset 3px 0 0 #91b3ff, 0 7px 20px rgb(0 0 0 / .12);
 }
 .space-nav-button.active svg { color: #ff9acb; }
-#contact-list, #contact-list[hidden] { display: none !important; }
 .me-row {
   flex: 0 0 auto;
   padding: 13px 12px max(13px, env(safe-area-inset-bottom));

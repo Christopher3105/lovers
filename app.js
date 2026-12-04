@@ -1,6 +1,6 @@
 /*
  * BEGINNER GUIDE — CHAT MODULE
- * This file runs the sign-in flow, chat list, conversations, message sending, attachments, reactions, voice messages and profile settings.
+ * This file runs the sign-in flow, single private conversation, message sending, attachments, reactions, voice messages and profile settings.
  * Start at start(). The state object stores the current user and temporary UI data. Functions beginning with load/fetch read data; render/build functions update the page; wireEvents connects controls to actions.
  * Keep database table names and message fields aligned with the current Supabase schema. The browser uses the publishable key from config.js; never put a service-role key in this file.
  */
@@ -54,7 +54,7 @@ const EMOJI_PICKER_URL = 'https://cdn.jsdelivr.net/npm/emoji-picker-element@1/in
  * Its scope is calculated from this file so it works under GitHub Pages /lovers/.
  */
 const serviceWorkerReady = ('serviceWorker' in navigator)
-  ? navigator.serviceWorker.register(new URL('./service-worker.js?v=20261202-browser-only-icon1', import.meta.url), {
+  ? navigator.serviceWorker.register(new URL('./service-worker.js?v=20261204-corner-mark1', import.meta.url), {
       scope: new URL('./', import.meta.url).pathname,
       updateViaCache: 'none',
     })
@@ -86,7 +86,7 @@ const el = {
   boot: $('#boot'),
   login: $('#login'), loginForm: $('#login-form'), loginUser: $('#login-user'),
   loginPass: $('#login-pass'), loginError: $('#login-error'), loginBtn: $('#login-btn'),
-  app: $('#app'), contacts: $('#contact-list'), meAvatar: $('#me-avatar'), meName: $('#me-name'),
+  app: $('#app'), meAvatar: $('#me-avatar'), meName: $('#me-name'),
   settingsBtn: $('#settings-btn'),
   chatEmpty: $('#chat-empty'),
   chatHead: $('#chat-head'), pinnedBanner: $('#pinned-banner'), pinnedOpen: $('#pinned-banner-open'),
@@ -130,8 +130,8 @@ const ICON = {
 // -------------------------------------------------------------- STATE
 const state = {
   me: null,                 // my profile row
-  contacts: new Map(),      // id -> profile
-  activeId: null,           // who I'm chatting with
+  activeId: null,           // the partner profile ID for the private conversation
+  partnerProfiles: new Map(), // contains the one permitted partner profile
   convos: new Map(),        // id -> conversation cache (see convo())
   unread: new Map(),        // id -> unread count
   previews: new Map(),      // id -> latest message
@@ -301,12 +301,8 @@ async function registerWebPushNotifications(requestPermission = false) {
       throw new Error('The browser returned an incomplete push subscription. Remove Lovers site data and subscribe again.');
     }
 
-    const { error } = await sb.from('relationship_web_push_subscriptions').upsert({
-      user_id: state.me.id,
-      endpoint: savedSubscription.endpoint,
-      subscription: savedSubscription,
-      updated_at: new Date().toISOString(),
-    }, { onConflict: 'endpoint' });
+    // Stored on this user's profile (profiles.push_subscriptions); one entry per device.
+    const { error } = await sb.rpc('register_push_subscription', { p_subscription: savedSubscription });
 
     if (error) throw error;
 
@@ -337,10 +333,7 @@ async function disableWebPushNotifications() {
     if (!subscription) return;
 
     if (userId) {
-      const { error } = await sb.from('relationship_web_push_subscriptions')
-        .delete()
-        .eq('user_id', userId)
-        .eq('endpoint', subscription.endpoint);
+      const { error } = await sb.rpc('remove_push_subscription', { p_endpoint: subscription.endpoint });
       if (error) console.warn('Lovers could not remove the browser push subscription:', error);
     }
 
@@ -476,29 +469,27 @@ async function boot(user) {
 
   state.me = me;
 
-  // Start loading contacts, but do not keep the user behind a full-screen loader.
-  // The sidebar and first conversation are prepared as soon as this request returns.
-  const contactsTask = loadContacts().then(async () => {
+  // Load the partner profile without keeping the user behind a full-screen loader.
+  // The private conversation is opened as soon as the partner profile returns.
+  const partnerProfileTask = loadPartnerProfile().then(async () => {
     if (state.me?.id !== user.id) return;
-    renderContacts();
-
     const queryChat = new URLSearchParams(location.search).get('openChat');
     const pushedChat = store.get('chat:open-after-push');
-    const requestedChat = state.contacts.has(queryChat)
+    const requestedChat = state.partnerProfiles.has(queryChat)
       ? queryChat
-      : (state.contacts.has(pushedChat) ? pushedChat : null);
+      : (state.partnerProfiles.has(pushedChat) ? pushedChat : null);
     const saved = store.get('chat:last-chat');
-    const onlyPartnerId = state.contacts.size === 1 ? state.contacts.keys().next().value : null;
-    const first = requestedChat || (state.contacts.has(saved) ? saved : onlyPartnerId);
+    const onlyPartnerId = state.partnerProfiles.size === 1 ? state.partnerProfiles.keys().next().value : null;
+    const first = requestedChat || (state.partnerProfiles.has(saved) ? saved : onlyPartnerId);
 
     if (queryChat) history.replaceState(null, '', location.pathname);
-    if (pushedChat && state.contacts.has(pushedChat)) store.set('chat:open-after-push', '');
+    if (pushedChat && state.partnerProfiles.has(pushedChat)) store.set('chat:open-after-push', '');
     // Always open the single private conversation, on desktop and mobile.
     if (first) openConvo(first);
 
     await loadPreviews();
-  }).catch((contactError) => {
-    console.warn('Lovers could not finish loading contacts:', contactError);
+  }).catch((partnerError) => {
+    console.warn('Lovers could not finish loading the partner profile:', partnerError);
   });
 
   // Open the application immediately after the essential profile is ready.
@@ -507,17 +498,14 @@ async function boot(user) {
   el.app.hidden = false;
   window.__loversMarkBootReady?.();
   renderMe();
-  renderContacts();
   updateTitle();
   subscribe();
   startMessagePolling();
   startHeartbeat();
 
   // Other startup data is deliberately non-blocking.
-  Promise.allSettled([contactsTask, loadUnread(), loadCustomStickers()])
-    .then(() => {
-      if (state.me?.id === user.id) renderContacts();
-    });
+  // Unread counts and stickers can load independently of the chat opening.
+  Promise.allSettled([partnerProfileTask, loadUnread(), loadCustomStickers()]);
 
   // Restore the saved browser subscription after login without prompting again.
   if (store.get('chat:notify') === 'on' && 'Notification' in window && Notification.permission === 'granted') {
@@ -537,7 +525,7 @@ function teardown() {
     me: null, activeId: null, room: null, inbox: null, heartbeat: null, messagePoll: null,
     pollingMessages: false, syncingMissed: false, seenIncoming: new Set(), seenOutgoing: new Set(),
     lastOutgoingMessageId: 0, replyTo: null, menuMsg: null,
-    contacts: new Map(), convos: new Map(), unread: new Map(), previews: new Map(),
+    partnerProfiles: new Map(), convos: new Map(), unread: new Map(), previews: new Map(),
     online: new Set(), typing: new Map(), reactions: new Map(), quoteCache: new Map(),
     customStickers: [], selectedStickerCategory: 'husband', stickerEdit: false,
   });
@@ -547,7 +535,6 @@ function teardown() {
   if (el.settings.open) el.settings.close();
   if (el.profileView.open) el.profileView.close();
   el.messages.replaceChildren();
-  el.contacts.replaceChildren();
   el.app.classList.remove('chat-open');
   showChatPane(false);
   document.title = APP_NAME;
@@ -555,25 +542,35 @@ function teardown() {
 
 // ============================================================ LOADING
 /**
- * Purpose: Loads the other members' profiles so the chat list can be displayed.
+ * Purpose: Loads the one partner profile used by the private conversation.
  */
-// Share an in-flight contact request between startup, Realtime and message handlers.
-let contactsLoadRequest = null;
+// Share an in-flight partner-profile request between startup and message handlers.
+let partnerProfileLoadRequest = null;
 
-async function loadContacts() {
+async function loadPartnerProfile() {
   const userId = state.me?.id;
   if (!userId) return;
 
-  if (contactsLoadRequest?.userId === userId) {
-    return contactsLoadRequest.promise;
+  if (partnerProfileLoadRequest?.userId === userId) {
+    return partnerProfileLoadRequest.promise;
   }
 
   const request = (async () => {
-    // Lovers is a private two-account space: load at most one counterpart.
-    // If more than one other profile exists, stop rather than expose a directory
-    // or silently choose the wrong person for a private conversation.
+    // Only look inside this account's shared relationship. Never search every
+    // profile in the Supabase project for a chat partner.
+    const relationshipId = state.me?.relationship_id;
+    if (!relationshipId) {
+      state.partnerProfiles = new Map();
+      toast('This account is not linked to a shared space yet. Check the relationship membership setup in Supabase.');
+      return;
+    }
+
+    // Lovers is a private two-account space: load at most one partner profile.
+    // If the same relationship contains more than two profiles, stop rather
+    // than silently choosing the wrong person for a private conversation.
     const { data, error } = await sb.from('profiles')
       .select('*')
+      .eq('relationship_id', relationshipId)
       .neq('id', userId)
       .order('created_at', { ascending: true })
       .limit(2);
@@ -587,25 +584,25 @@ async function loadContacts() {
 
     const partnerProfiles = data || [];
     if (partnerProfiles.length > 1) {
-      state.contacts = new Map();
+      state.partnerProfiles = new Map();
       toast('Lovers is designed for two accounts only. Chat is paused because more than one partner profile was found.');
       return;
     }
-    state.contacts = new Map(partnerProfiles.map((profile) => [profile.id, profile]));
+    state.partnerProfiles = new Map(partnerProfiles.map((profile) => [profile.id, profile]));
   })();
 
   const entry = { userId, promise: request };
-  contactsLoadRequest = entry;
+  partnerProfileLoadRequest = entry;
   try {
     return await request;
   } finally {
-    if (contactsLoadRequest === entry) contactsLoadRequest = null;
+    if (partnerProfileLoadRequest === entry) partnerProfileLoadRequest = null;
   }
 }
 
-function ensureContactsLoaded() {
-  if (!state.me || contactsLoadRequest?.userId === state.me.id) return;
-  loadContacts().then(renderContacts);
+function ensurePartnerProfileLoaded() {
+  if (!state.me || partnerProfileLoadRequest?.userId === state.me.id) return;
+  loadPartnerProfile().catch((error) => console.warn('Partner profile refresh failed:', error));
 }
 
 /**
@@ -623,7 +620,7 @@ async function loadUnread() {
  * Purpose: Loads the latest message for each conversation to show a chat preview.
  */
 async function loadPreviews() {
-  await Promise.all([...state.contacts.keys()].map(async (id) => {
+  await Promise.all([...state.partnerProfiles.keys()].map(async (id) => {
     const { data } = await conversationQuery(id).order('id', { ascending: false }).limit(1);
     if (data?.[0]) state.previews.set(id, data[0]);
   }));
@@ -803,7 +800,7 @@ async function pollIncomingMessages() {
       blip();
       for (const [other, message] of notifications) {
         notify(
-          displayName(state.contacts.get(other) || { username: 'New message' }),
+          displayName(state.partnerProfiles.get(other) || { username: 'New message' }),
           snippet(message),
           other,
         );
@@ -811,7 +808,6 @@ async function pollIncomingMessages() {
     }
 
     if (incomingChanged || outgoingChanged || (!incomingResult.error && incomingResult.data?.length)) {
-      renderContacts();
       renderHeader();
       updateTitle();
     }
@@ -887,16 +883,15 @@ function subscribe() {
   room
     .on('presence', { event: 'sync' }, () => {
       state.online = new Set(Object.keys(room.presenceState()).filter((k) => k !== me));
-      renderContacts();
       renderHeader();
     })
     .on('presence', { event: 'leave' }, ({ key }) => {
-      const p = state.contacts.get(key);
+      const p = state.partnerProfiles.get(key);
       if (p) p.last_seen = new Date().toISOString();
       clearTyping(key);
     })
     .on('broadcast', { event: 'typing' }, ({ payload }) => {
-      if (payload?.to === me && state.contacts.has(payload.from)) showTyping(payload.from);
+      if (payload?.to === me && state.partnerProfiles.has(payload.from)) showTyping(payload.from);
     })
     .subscribe(async (status) => {
       if (status === 'SUBSCRIBED') await room.track({ since: new Date().toISOString() });
@@ -918,7 +913,7 @@ function onSentFromOtherDevice(m, { deferUI = false } = {}) {
   state.lastOutgoingMessageId = Math.max(state.lastOutgoingMessageId, Number(m.id) || 0);
 
   const other = m.receiver_id;
-  if (!state.contacts.has(other)) ensureContactsLoaded();
+  if (!state.partnerProfiles.has(other)) ensurePartnerProfileLoaded();
   setPreview(other, m);
 
   const c = convo(other);
@@ -931,7 +926,6 @@ function onSentFromOtherDevice(m, { deferUI = false } = {}) {
     else el.jump.hidden = false;
   }
   if (!deferUI) {
-    renderContacts();
     renderHeader();
   }
   return { other, isOpen };
@@ -950,7 +944,7 @@ function onIncoming(m, { deferUI = false } = {}) {
   }
 
   const other = m.sender_id;
-  if (!state.contacts.has(other)) ensureContactsLoaded();
+  if (!state.partnerProfiles.has(other)) ensurePartnerProfileLoaded();
   clearTyping(other);
   setPreview(other, m);
 
@@ -971,11 +965,10 @@ function onIncoming(m, { deferUI = false } = {}) {
     state.unread.set(other, (state.unread.get(other) || 0) + 1);
     if (!deferUI) {
       blip();
-      notify(displayName(state.contacts.get(other) || { username: 'New message' }), snippet(m), other);
+      notify(displayName(state.partnerProfiles.get(other) || { username: 'New message' }), snippet(m), other);
     }
   }
   if (!deferUI) {
-    renderContacts();
     renderHeader();
     updateTitle();
   }
@@ -1005,7 +998,6 @@ function applyUpdate(m) {
   const prev = state.previews.get(other);
   if (prev?.id === m.id && prev !== c.byId.get(m.id)) Object.assign(prev, m);
   if (state.activeId === other && c.loaded && m.deleted_at) renderMessages();
-  renderContacts();
 }
 
 /**
@@ -1019,13 +1011,12 @@ function onProfileChange(row) {
     renderMe();
     return;
   }
-  const p = state.contacts.get(row.id);
-  if (!p) { ensureContactsLoaded(); return; }
+  const p = state.partnerProfiles.get(row.id);
+  if (!p) { ensurePartnerProfileLoaded(); return; }
   const visible = ['display_name', 'avatar_path', 'bio', 'song_path', 'song_title']
     .some((k) => (p[k] ?? null) !== (row[k] ?? null));
   Object.assign(p, row);
   if (!visible) return;                 // just a "last seen" heartbeat
-  renderContacts();
   renderHeader();
   if (state.profileViewId === p.id && el.profileView.open) openProfile(p.id);
 }
@@ -1042,7 +1033,7 @@ function onReactionChange(p) {
   const r = p.new;
   setReaction(r.message_id, r.user_id, r.emoji, true);
   if (r.user_id !== state.me.id) {
-    notify(displayName(state.contacts.get(r.user_id) || { username: 'Someone' }),
+    notify(displayName(state.partnerProfiles.get(r.user_id) || { username: 'Someone' }),
       `Reacted ${r.emoji} to your message`, r.user_id);
   }
 }
@@ -1066,7 +1057,6 @@ function showTyping(id) {
   clearTimeout(state.typing.get(id));
   state.typing.set(id, setTimeout(() => clearTyping(id), 3500));
   renderHeader();
-  renderContacts();
   updateTypingRow();
 }
 
@@ -1079,7 +1069,6 @@ function clearTyping(id) {
   clearTimeout(state.typing.get(id));
   state.typing.delete(id);
   renderHeader();
-  renderContacts();
   updateTypingRow();
 }
 
@@ -1184,7 +1173,6 @@ async function send(payload) {
   upsert(c, temp);
   setPreview(to, temp);
   if (state.activeId === to) { renderMessages(); scrollToBottom(true); }
-  renderContacts();
   await deliver(c, temp);
 }
 
@@ -1260,8 +1248,6 @@ async function deliver(c, temp) {
     }
     setPreview(data.receiver_id, data);
     if (state.activeId === data.receiver_id) renderMessages();
-    renderContacts();
-
     // This is intentionally best-effort: push failures must never undo a sent message.
     sb.functions.invoke('send-chat-push', { body: { message_id: data.id } })
       .then(({ error: pushError }) => {
@@ -1304,7 +1290,6 @@ async function markRead(id, { deferUI = false } = {}) {
   if (!changed) return;
   state.unread.set(id, 0);
   if (!deferUI) {
-    renderContacts();
     updateTitle();
   }
   const { error } = await sb.from('messages').update({ read_at: now })
@@ -1591,82 +1576,6 @@ function fillAvatar(span, p, { dot = false, localUrl = null } = {}) {
 }
 
 /**
- * Purpose: Handles the sorted contacts operation. Read the steps in the function body to see how the operation is performed.
- */
-function sortedContacts() {
-  /**
-   * Purpose: Handles the time operation. Read the steps in the function body to see how the operation is performed.
-   * @param {*} id - Input used by this function.
-   */
-  const time = (id) => state.previews.get(id)?.created_at || '';
-  return [...state.contacts.values()].sort((a, b) =>
-    time(b.id).localeCompare(time(a.id)) || a.username.localeCompare(b.username));
-}
-
-/**
- * Purpose: Builds the conversation list shown in the chat sidebar.
- */
-function renderContacts() {
-  if (!state.me) return;
-  const items = sortedContacts().map((p) => {
-    const li = document.createElement('li');
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'contact';
-    btn.classList.toggle('active', p.id === state.activeId);
-    btn.addEventListener('click', () => openConvo(p.id));
-
-    const unread = state.unread.get(p.id) || 0;
-    btn.classList.toggle('has-unread', unread > 0);
-
-    const preview = document.createElement('span');
-    preview.className = 'c-preview';
-    if (state.typing.has(p.id)) {
-      preview.textContent = 'typing…';
-      preview.classList.add('typing');
-    } else {
-      const last = state.previews.get(p.id);
-      preview.textContent = last ? (last.sender_id === state.me.id ? 'You: ' : '') + snippet(last) : 'Say hi';
-    }
-
-    const name = document.createElement('span');
-    name.className = 'c-name';
-    name.textContent = displayName(p);
-    const main = document.createElement('span');
-    main.className = 'c-main';
-    main.append(name, preview);
-
-    const side = document.createElement('span');
-    side.className = 'c-side';
-    const last = state.previews.get(p.id);
-    if (last) {
-      const t = document.createElement('time');
-      t.textContent = shortWhen(last.created_at);
-      side.append(t);
-    }
-    if (unread) {
-      const badge = document.createElement('span');
-      badge.className = 'badge';
-      badge.textContent = unread > 99 ? '99+' : unread;
-      badge.setAttribute('aria-label', `${unread} unread`);
-      side.append(badge);
-    }
-
-    btn.append(avatarEl(p), main, side);
-    li.append(btn);
-    return li;
-  });
-
-  if (!items.length) {
-    const li = document.createElement('li');
-    li.className = 'contacts-empty';
-    li.textContent = 'No one else has an account yet. Add a second user in Supabase.';
-    items.push(li);
-  }
-  el.contacts.replaceChildren(...items);
-}
-
-/**
  * Purpose: Handles the snippet operation. Read the steps in the function body to see how the operation is performed.
  * @param {*} m - Input used by this function.
  */
@@ -1720,7 +1629,7 @@ function showChatPane(open) {
  * @param {*} id - Input used by this function.
  */
 async function openConvo(id) {
-  if (!state.contacts.has(id)) return;
+  if (!state.partnerProfiles.has(id)) return;
   if (state.activeId !== id) cancelReply();
   state.activeId = id;
   store.set('chat:last-chat', id);
@@ -1730,8 +1639,6 @@ async function openConvo(id) {
   closeMenu();
   el.jump.hidden = true;
   renderHeader();
-  renderContacts();
-
   const c = convo(id);
   if (!c.loaded) {
     el.messages.replaceChildren(note('Loading messages…'));
@@ -1768,7 +1675,7 @@ async function openConvo(id) {
  * Purpose: Builds or updates the header interface using the latest data.
  */
 function renderHeader() {
-  const p = state.contacts.get(state.activeId);
+  const p = state.partnerProfiles.get(state.activeId);
   if (!p) return;
   el.peerName.textContent = 'My Partner';
   const key = `${p.id}|${p.avatar_path}|${displayName(p)}`;
@@ -2096,7 +2003,7 @@ function buildQuote(id) {
    */
   const fill = (src) => {
     if (!src) { who.textContent = ''; text.textContent = 'Original message not available'; return; }
-    who.textContent = src.sender_id === state.me.id ? 'You' : displayName(state.contacts.get(src.sender_id) || { username: 'Them' });
+    who.textContent = src.sender_id === state.me.id ? 'You' : displayName(state.partnerProfiles.get(src.sender_id) || { username: 'Them' });
     text.textContent = snippet(src);
   };
   const known = findMsg(id);
@@ -2199,10 +2106,10 @@ function openMenu(m, bubble, trigger = null) {
   const pinMessageBtn = el.menu.querySelector('[data-act="pin-message"]');
   saveMessageBtn.querySelector('span').textContent = 'Save message';
   pinMessageBtn.querySelector('span').textContent = 'Pin message';
-  sb.from('relationship_saved_messages').select('id,pinned')
-    .eq('user_id', state.me.id).eq('message_id', m.id).maybeSingle()
-    .then(({ data, error }) => {
+  sb.from('messages').select('saved_by').eq('id', m.id).maybeSingle()
+    .then(({ data: row, error }) => {
       if (error || state.menuMsg?.id !== m.id || el.menu.hidden) return;
+      const data = row?.saved_by?.[state.me.id] || null;
       saveMessageBtn.querySelector('span').textContent = data ? 'Remove from saved' : 'Save message';
       pinMessageBtn.querySelector('span').textContent = data?.pinned ? 'Unpin message' : 'Pin message';
     });
@@ -2540,10 +2447,9 @@ async function saveMessagePhotoToGallery(m) {
         upsert: false,
       });
       if (!previewUploadError) {
-        const { error: previewRowError } = await sb.from('relationship_photo_thumbnails').insert({
-          photo_id: photo.id,
-          thumbnail_path: previewPath,
-          created_by: state.me.id,
+        const { error: previewRowError } = await sb.rpc('set_photo_thumbnail', {
+          p_photo_id: photo.id,
+          p_path: previewPath,
         });
         if (previewRowError) {
           await sb.storage.from('relationship-gallery').remove([previewPath]);
@@ -2677,21 +2583,11 @@ async function refreshPinnedBanner(peerId = state.activeId) {
     if (el.pinnedBanner) el.pinnedBanner.hidden = true;
     return;
   }
-  const { data: savedRows, error: savedError } = await sb.from('relationship_saved_messages')
-    .select('message_id').eq('user_id', state.me.id).eq('pinned', true);
-  if (savedError) {
-    el.pinnedBanner.hidden = true;
-    return;
-  }
-  const ids = (savedRows || []).map((row) => row.message_id);
-  if (!ids.length) {
-    el.pinnedBanner.hidden = true;
-    return;
-  }
   const me = state.me.id;
+  // Pinned state is per user: messages.saved_by -> { "<user id>": { pinned: true, saved_at } }
   const { data: messages, error } = await sb.from('messages')
     .select('id,sender_id,receiver_id,kind,body,created_at,deleted_at')
-    .in('id', ids)
+    .contains('saved_by', { [me]: { pinned: true } })
     .or(`and(sender_id.eq.${me},receiver_id.eq.${peerId}),and(sender_id.eq.${peerId},receiver_id.eq.${me})`)
     .is('deleted_at', null)
     .order('created_at', { ascending: false });
@@ -2718,36 +2614,29 @@ async function refreshPinnedBanner(peerId = state.activeId) {
  */
 async function changeMessageBookmark(m, action) {
   if (!state.me || !m || typeof m.id !== 'number') return;
-  const { data: saved, error: lookupError } = await sb.from('relationship_saved_messages')
-    .select('id,pinned').eq('user_id', state.me.id).eq('message_id', m.id).maybeSingle();
+  const { data: row, error: lookupError } = await sb.from('messages')
+    .select('saved_by').eq('id', m.id).maybeSingle();
   if (lookupError) return toast(`Couldn't check saved message: ${lookupError.message}`);
+  const saved = row?.saved_by?.[state.me.id] || null;
 
+  let wantSaved; let wantPinned; let okText; let failText;
   if (action === 'save') {
-    if (saved) {
-      const { error } = await sb.from('relationship_saved_messages').delete().eq('id', saved.id);
-      if (error) return toast(`Couldn't remove saved message: ${error.message}`);
-      toast('Removed from your saved messages.');
-    } else {
-      const { error } = await sb.from('relationship_saved_messages').insert({
-        user_id: state.me.id, message_id: m.id, pinned: false,
-      });
-      if (error) return toast(`Couldn't save message: ${error.message}`);
-      toast('Message saved.');
-    }
+    wantSaved = !saved; wantPinned = false;
+    okText = saved ? 'Removed from your saved messages.' : 'Message saved.';
+    failText = saved ? "Couldn't remove saved message" : "Couldn't save message";
   } else if (action === 'pin') {
-    if (saved) {
-      const { error } = await sb.from('relationship_saved_messages')
-        .update({ pinned: !saved.pinned }).eq('id', saved.id);
-      if (error) return toast(`Couldn't update pin: ${error.message}`);
-      toast(saved.pinned ? 'Message unpinned.' : 'Message pinned.');
-    } else {
-      const { error } = await sb.from('relationship_saved_messages').insert({
-        user_id: state.me.id, message_id: m.id, pinned: true,
-      });
-      if (error) return toast(`Couldn't pin message: ${error.message}`);
-      toast('Message saved and pinned.');
-    }
-  }
+    wantSaved = true; wantPinned = !(saved && saved.pinned);
+    okText = saved ? (saved.pinned ? 'Message unpinned.' : 'Message pinned.') : 'Message saved and pinned.';
+    failText = saved ? "Couldn't update pin" : "Couldn't pin message";
+  } else return;
+
+  // Saved state lives in messages.saved_by, keyed by the current user's id, so
+  // each person's saves and pins stay independent of the other's.
+  const { error } = await sb.rpc('set_message_saved', {
+    p_message_id: m.id, p_saved: wantSaved, p_pinned: wantPinned,
+  });
+  if (error) return toast(`${failText}: ${error.message}`);
+  toast(okText);
   window.dispatchEvent(new CustomEvent('lovers:saved-changed'));
 }
 
@@ -2759,8 +2648,8 @@ async function jumpToMessage(detail) {
   const messageId = Number(detail?.messageId);
   const peerId = detail?.peerId;
   if (!Number.isSafeInteger(messageId) || !peerId || !state.me) return;
-  await loadContacts();
-  if (!state.contacts.has(peerId)) return toast('That conversation is no longer available.');
+  await loadPartnerProfile();
+  if (!state.partnerProfiles.has(peerId)) return toast('That conversation is no longer available.');
   window.dispatchEvent(new CustomEvent('lovers:show-chat'));
   await openConvo(peerId);
   if (state.activeId !== peerId) return;
@@ -2832,7 +2721,7 @@ function onMenuAction(act, button) {
 function startReply(m) {
   state.replyTo = m;
   const mine = m.sender_id === state.me.id;
-  el.replyWho.textContent = mine ? 'Replying to yourself' : `Replying to ${displayName(state.contacts.get(m.sender_id))}`;
+  el.replyWho.textContent = mine ? 'Replying to yourself' : `Replying to ${displayName(state.partnerProfiles.get(m.sender_id))}`;
   el.replyText.textContent = snippet(m);
   const wasBottom = nearBottom();
   el.replyBar.hidden = false;
@@ -3445,7 +3334,7 @@ async function saveSettings(e) {
  */
 function openProfile(id) {
   const isMe = id === state.me.id;
-  const p = isMe ? state.me : state.contacts.get(id);
+  const p = isMe ? state.me : state.partnerProfiles.get(id);
   if (!p) return;
   closeMenu();
   state.profileViewId = id;
@@ -3894,7 +3783,7 @@ function wireEvents() {
   });
   window.addEventListener('lovers:open-conversation', (event) => {
     const peerId = event.detail?.peerId;
-    if (peerId && state.contacts.has(peerId)) {
+    if (peerId && state.partnerProfiles.has(peerId)) {
       window.dispatchEvent(new CustomEvent('lovers:show-chat'));
       openConvo(peerId);
     }
