@@ -15,12 +15,10 @@
   <title>lovers</title>
   <link rel="icon" href="favicon.svg?v=20261201-tab-icon-clean1" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-512.svg?v=20261201-tab-icon-clean1">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap">
   <link rel="stylesheet" href="style.css?v=20261202-sticker-scroll1">
   <link rel="stylesheet" href="features.css?v=20261201-layout-fill2">
   <link rel="stylesheet" href="theme.css?v=20261201-login-card-spacing1">
+  <link rel="stylesheet" href="theme-v2.css?v=20261204-light-private-space1">
   <script type="module" src="app.js?v=20261204-gallery-album-save2" onerror="window.__loversShowBootError?.('The main website script could not load. Check your connection and reload Lovers.');"></script>
   <script type="module" src="features.js?v=20261204-gallery-unsorted1" onerror="console.error('Lovers private-space features failed to load; chat can still work.');"></script>
 </head>
@@ -110,7 +108,7 @@
   <!-- ============ CHAT APP ============ -->
   <div id="app" class="app" hidden>
 
-    <aside class="sidebar" aria-label="Conversations">
+    <aside class="sidebar" aria-label="Your private space navigation">
       <header class="side-head">
         <span class="side-title app-name">lovers</span>
       </header>
@@ -128,7 +126,7 @@
 
       </nav>
 
-      <ul id="contact-list" class="contacts"></ul>
+      <ul id="contact-list" class="contacts" hidden aria-hidden="true"></ul>
 
       <footer class="me-row">
         <button id="settings-btn" class="me-btn" type="button" aria-label="Edit your profile and settings">
@@ -145,12 +143,12 @@
     <section id="chat" class="chat" aria-label="Chat">
       <div id="chat-empty" class="chat-empty">
         <span class="chat-empty-wordmark" aria-label="lovers">lovers</span>
-        <p>Pick a conversation to start.</p>
+        <p>Opening your private chat…</p>
       </div>
 
       <header id="chat-head" class="chat-head" hidden>
-        <button id="back-btn" class="icon-btn back-btn" type="button" aria-label="Back to conversations">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+        <button id="back-btn" class="icon-btn back-btn" type="button" aria-label="Open your space navigation" title="Open navigation">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
         <button id="peer-btn" class="peer-btn" type="button" aria-label="View profile">
           <span id="peer-avatar" class="avatar"></span>
