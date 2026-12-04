@@ -3909,12 +3909,13 @@ function wireEvents() {
   el.pinnedSaved?.addEventListener('click', () => window.dispatchEvent(new CustomEvent('lovers:show-saved')));
   el.loginForm.addEventListener('submit', login);
   el.back.addEventListener('click', () => {
+    // On mobile this button returns to the app navigation. Keep the private
+    // partner ID and loaded conversation cache so tapping Chat reopens the
+    // exact same one-to-one thread without losing the user's place.
     el.app.classList.remove('chat-open');
-    state.activeId = null;
     closeTrays();
     closeMenu();
     cancelReply();
-    renderContacts();
   });
 
   // voice messages
