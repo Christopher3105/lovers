@@ -6,30 +6,30 @@ on:
       - main
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
 concurrency:
   group: github-pages
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: write
     steps:
-      - name: Check out the published website
+      - name: Check out the website
         uses: actions/checkout@v6
 
-      - name: Verify the site files
+      - name: Verify site files and JavaScript
         run: |
           test -s index.html
           test -s app.js
           test -s features.js
+          test -s config.js
+          test -s supabase-client.js
+          test -s supabase-sdk.js
+          test -s style.css
+          test -s features.css
           test -s after-hours-v3.css
           test -s after-hours-polish-v4.css
           node --check app.js
@@ -37,13 +37,68 @@ jobs:
           node --check service-worker.js
 
       - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
 
-      - name: Upload the website
-        uses: actions/upload-pages-artifact@v4
+      - name: Prepare only the public website files
+        run: |
+          mkdir -p _site/icons
+          cp index.html app.js features.js config.js supabase-client.js supabase-sdk.js service-worker.js _site/
+          cp style.css features.css after-hours-v3.css after-hours-polish-v4.css _site/
+          cp favicon.svg logo.svg _site/
+          cp icons/icon-192.png _site/icons/
+
+      - name: Upload the website artifact
+        uses: actions/upload-pages-artifact@v5
         with:
-          path: .
+          path: _site
 
-      - name: Publish the website
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+      actions: read
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry_1.outputs.page_url || steps.deployment_retry_2.outputs.page_url || steps.deployment_retry_3.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5.0.1
+        continue-on-error: true
+
+      - name: Wait for the artifact listing to update
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 5
+
+      - name: Retry deployment (1)
+        id: deployment_retry_1
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v5.0.1
+        continue-on-error: true
+
+      - name: Wait before retrying again
+        if: steps.deployment_retry_1.outcome == 'failure'
+        run: sleep 20
+
+      - name: Retry deployment (2)
+        id: deployment_retry_2
+        if: steps.deployment_retry_1.outcome == 'failure'
+        uses: actions/deploy-pages@v5.0.1
+        continue-on-error: true
+
+      - name: Wait before the final retry
+        if: steps.deployment_retry_2.outcome == 'failure'
+        run: sleep 60
+
+      - name: Retry deployment (3)
+        id: deployment_retry_3
+        if: steps.deployment_retry_2.outcome == 'failure'
+        uses: actions/deploy-pages@v5.0.1
+        continue-on-error: true
+
+      - name: Fail if every deployment attempt failed
+        if: steps.deployment.outcome == 'failure' && steps.deployment_retry_1.outcome == 'failure' && steps.deployment_retry_2.outcome == 'failure' && steps.deployment_retry_3.outcome == 'failure'
+        run: exit 1
