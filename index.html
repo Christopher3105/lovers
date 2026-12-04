@@ -24,10 +24,10 @@
   <link rel="stylesheet" href="after-hours-v3.css?v=20261204-dark-dashboard-published2">
   <link rel="stylesheet" href="after-hours-polish-v4.css?v=20261204-scroll-published2">
   <link rel="stylesheet" href="theme.css?v=20261204-unified-corner-theme2">
-  <link rel="stylesheet" href="reference-design.css?v=20261204-preview-design1">
+  <link rel="stylesheet" href="reference-design.css?v=20261204-full-design-stickers1">
 
   <script type="module" src="app.js?v=20261204-single-chat-cleanup1" onerror="window.__loversShowBootError?.('The main website script could not load. Check your connection and reload Lovers.');"></script>
-  <script type="module" src="features.js?v=20261204-dashboard-v3" onerror="console.error('Lovers private-space features failed to load; chat can still work.');"></script>
+  <script type="module" src="features.js?v=20261204-full-design-stickers1" onerror="console.error('Lovers private-space features failed to load; chat can still work.');"></script>
 </head>
 <body>
 
@@ -132,7 +132,7 @@
   <div class="nav-section">
     <p class="space-nav-caption">KEEP CLOSE</p>
     <button class="space-nav-button" type="button" data-space="voices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4m-4 0h8"/></svg> Voice library</button>
-    <button class="space-nav-button" id="nav-stickers" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 12.5V7a3.5 3.5 0 0 0-3.5-3.5H7A3.5 3.5 0 0 0 3.5 7v10A3.5 3.5 0 0 0 7 20.5h5.5z"/><path d="M20.5 12.5h-5a3 3 0 0 0-3 3v5"/></svg> Stickers</button>
+    <button class="space-nav-button" type="button" data-space="stickers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 12.5V7a3.5 3.5 0 0 0-3.5-3.5H7A3.5 3.5 0 0 0 3.5 7v10A3.5 3.5 0 0 0 7 20.5h5.5z"/><path d="M20.5 12.5h-5a3 3 0 0 0-3 3v5"/></svg> Stickers</button>
     <button class="space-nav-button" type="button" data-space="saved"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-4-6 4z"/></svg> Saved messages</button>
     <button class="space-nav-button" type="button" data-space="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg> Shared notes</button>
   </div>
@@ -651,6 +651,24 @@
 
         
 
+
+        <section id="space-stickers" class="space-view stickers-page" hidden>
+          <div class="sticker-page-heading">
+            <div>
+              <p class="space-eyebrow">A LITTLE EXTRA PERSONALITY</p>
+              <h2>Our stickers</h2>
+              <p class="space-muted">Keep your favourites together and easy to find in chat.</p>
+            </div>
+            <div class="sticker-page-actions">
+              <button id="stickers-add" class="space-button" type="button">＋ Add sticker</button>
+              <input id="stickers-file-input" type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+            </div>
+          </div>
+          <div id="stickers-category-tabs" class="sticker-page-tabs" role="group" aria-label="Sticker collections"></div>
+          <p id="stickers-page-status" class="sticker-page-status" role="status" aria-live="polite">Your shared stickers will appear here.</p>
+          <div id="stickers-page-grid" class="sticker-page-grid" aria-live="polite"></div>
+        </section>
+
         <section id="space-search" class="space-view" hidden>
           <article class="space-card tool-search-card">
             <p class="space-eyebrow">FIND SOMETHING AGAIN</p>
@@ -793,7 +811,7 @@
     <button type="button" data-space="calendar">Calendar</button>
     <button type="button" data-space="bucket">Bucket list</button>
     <button type="button" data-space="voices">Voice library</button>
-    <button type="button" id="mobile-stickers-open">Stickers</button>
+    <button type="button" data-space="stickers">Stickers</button>
     <button type="button" data-space="saved">Saved messages</button>
     <button type="button" data-space="notes">Shared notes</button>
     <button type="button" data-space="storage">Storage</button>
@@ -912,6 +930,28 @@
       <div class="space-dialog-actions">
         <button id="voice-owner-dialog-cancel" class="space-button ghost" type="button">Cancel</button>
         <button class="space-button" type="submit">Save voice</button>
+      </div>
+    </form>
+  </dialog>
+
+
+  <dialog id="sticker-upload-dialog" class="space-dialog" aria-labelledby="sticker-upload-title">
+    <form id="sticker-upload-form">
+      <h2 id="sticker-upload-title">Add a sticker</h2>
+      <p class="space-muted">Choose which collection this sticker belongs to. It will be available to both of you in chat.</p>
+      <p id="sticker-upload-file-name" class="sticker-upload-file-name"></p>
+      <label class="space-field">Collection
+        <select id="sticker-upload-category" required>
+          <option value="">Choose a collection</option>
+          <option value="husband">The husband</option>
+          <option value="wife">The wife</option>
+          <option value="us">Us</option>
+          <option value="other">Other</option>
+        </select>
+      </label>
+      <div class="space-dialog-actions">
+        <button id="sticker-upload-cancel" class="space-button ghost" type="button">Cancel</button>
+        <button id="sticker-upload-submit" class="space-button" type="submit">Save sticker</button>
       </div>
     </form>
   </dialog>

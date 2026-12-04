@@ -793,3 +793,160 @@ input:focus, textarea:focus, select:focus {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+
+/* Dedicated sticker collection page — uses the same shared, private sticker records as chat. */
+.sticker-page-heading {
+  display: flex !important;
+  align-items: flex-end !important;
+  justify-content: space-between !important;
+  gap: 18px !important;
+  margin: 0 0 18px !important;
+}
+.sticker-page-heading h2 {
+  margin: 4px 0 7px !important;
+  color: #f1effb !important;
+  font-size: clamp(23px, 2.3vw, 30px) !important;
+  font-weight: 800 !important;
+  letter-spacing: -.65px !important;
+}
+.sticker-page-heading p:not(.space-eyebrow) { margin: 0 !important; color: #9b95ad !important; }
+.sticker-page-actions { display: flex; align-items: center; gap: 10px; }
+.sticker-page-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px !important; }
+.sticker-page-tab {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-height: 34px !important;
+  padding: 0 12px !important;
+  border: 1px solid #39344f !important;
+  border-radius: 999px !important;
+  background: #171526 !important;
+  color: #b6b0c7 !important;
+  font-size: 10px !important;
+  font-weight: 650 !important;
+}
+.sticker-page-tab span {
+  min-width: 19px;
+  padding: 2px 5px;
+  border-radius: 99px;
+  background: #252239;
+  color: #aaa3bb;
+  font-size: 9px;
+  text-align: center;
+}
+.sticker-page-tab.active {
+  border-color: rgb(137 150 255 / .45) !important;
+  background: linear-gradient(100deg, rgb(112 131 255 / .18), rgb(236 143 194 / .12)) !important;
+  color: #eceaff !important;
+}
+.sticker-page-tab.active span { background: #373452; color: #d8d2ec; }
+.sticker-page-status { min-height: 18px; margin: 0 0 12px !important; color: #8f89a4 !important; font-size: 10px !important; }
+.sticker-page-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)) !important;
+  gap: 13px !important;
+}
+.sticker-page-card {
+  min-width: 0;
+  padding: 11px !important;
+  border: 1px solid #343049 !important;
+  border-radius: 15px !important;
+  background: linear-gradient(145deg, rgb(255 255 255 / .035), transparent 55%), #191728 !important;
+  box-shadow: 0 8px 20px rgb(0 0 0 / .14) !important;
+}
+.sticker-page-art {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 11px;
+  border: 1px solid rgb(255 255 255 / .05);
+  background:
+    radial-gradient(circle at 50% 30%, rgb(132 148 255 / .12), transparent 54%),
+    linear-gradient(145deg, #211f37, #211927);
+}
+.sticker-page-art img { display: block; width: 100%; height: 100%; padding: 13px; object-fit: contain; }
+.sticker-page-art-missing::after { content: "Preview unavailable"; color: #8f89a4; font-size: 10px; }
+.sticker-page-card-copy { display: flex; flex-direction: column; gap: 3px; padding: 10px 2px 7px; }
+.sticker-page-card-copy strong { color: #eae6f5 !important; font-size: 11px !important; }
+.sticker-page-card-copy small { color: #928ca5 !important; font-size: 9px !important; }
+.sticker-page-remove {
+  min-height: 29px;
+  padding: 0 9px;
+  border: 1px solid #4a354b;
+  border-radius: 8px;
+  background: #2b1d30;
+  color: #e8b5d0;
+  font-size: 9px;
+  font-weight: 650;
+}
+.sticker-page-remove:hover { border-color: #8a5275; background: #382238; }
+.sticker-page-empty {
+  grid-column: 1 / -1;
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  padding: 44px 20px;
+  border: 1px dashed #39344f;
+  border-radius: 16px;
+  background: rgb(255 255 255 / .018);
+  text-align: center;
+}
+.sticker-page-empty > span { display: grid; place-items: center; width: 45px; height: 45px; border-radius: 14px; background: #28243d; color: #b7a9ef; font-size: 23px; }
+.sticker-page-empty strong { color: #eeeaf7; font-size: 13px; }
+.sticker-page-empty p { max-width: 390px; margin: 0; color: #9992aa; font-size: 10px; line-height: 1.6; }
+.sticker-upload-file-name { overflow-wrap: anywhere; color: #b5b0c8 !important; font-size: 10px !important; }
+
+/* Bring the authentication screen into the same dark blue / pink visual system. */
+.login {
+  color: #f1effb !important;
+  background:
+    radial-gradient(ellipse at 88% 0%, rgb(119 132 255 / .10), transparent 34%),
+    radial-gradient(ellipse at 4% 92%, rgb(232 125 181 / .07), transparent 30%),
+    #0b0a13 !important;
+}
+.login-art {
+  border-right: 1px solid #302b46 !important;
+  background:
+    radial-gradient(circle at 78% 22%, rgb(255 255 255 / .10), transparent 28%),
+    linear-gradient(140deg, #29375f, #3e3158 56%, #784566) !important;
+}
+.login-art .login-kicker { color: #d2d6ff !important; }
+.login-art h2 { color: #fff !important; }
+.login-art p { color: rgb(255 255 255 / .78) !important; }
+.login-card {
+  border: 1px solid #302b46 !important;
+  border-radius: 22px !important;
+  background: linear-gradient(145deg, rgb(255 255 255 / .035), transparent 55%), #171526 !important;
+  box-shadow: 0 24px 70px rgb(0 0 0 / .34) !important;
+}
+.login-brand { color: #f19acb !important; text-shadow: 2px 2px 0 rgb(94 118 255 / .42) !important; }
+.login-title { color: #f1effb !important; }
+.login-card .lede, .login-card .field > span { color: #aaa4bc !important; }
+.login-card .field input {
+  border: 1px solid #39344f !important;
+  border-radius: 10px !important;
+  background: #100e1c !important;
+  color: #f0edf9 !important;
+}
+.login-card .field input:focus { border-color: #8795ff !important; box-shadow: 0 0 0 3px rgb(135 149 255 / .13) !important; }
+.login-card .btn-primary {
+  border: 1px solid rgb(150 162 255 / .24) !important;
+  border-radius: 11px !important;
+  background: linear-gradient(110deg, #667be8, #8778c9 58%, #c06d9b) !important;
+  color: #fff !important;
+  box-shadow: 0 8px 20px rgb(95 105 196 / .18) !important;
+}
+.login-card .btn-primary:hover { filter: brightness(1.08); }
+
+@media (max-width: 760px) {
+  .sticker-page-heading { align-items: flex-start !important; flex-direction: column !important; }
+  .sticker-page-actions { width: 100%; }
+  .sticker-page-actions .space-button { width: 100%; }
+  .sticker-page-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 9px !important; }
+  .sticker-page-card { padding: 8px !important; }
+}
+@media (max-width: 360px) {
+  .sticker-page-grid { grid-template-columns: minmax(0, 1fr) !important; }
+}

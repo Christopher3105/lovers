@@ -63,6 +63,12 @@ const state = {
   refreshTimer: null,
   loadingPhotos: false,
   signedUrls: new Map(),
+  stickerItems: [],
+  stickerFilter: 'all',
+  stickerUrls: new Map(),
+  pendingStickerFile: null,
+  stickerUploading: false,
+  stickerPageWired: false,
 };
 
 const icons = {
@@ -198,7 +204,7 @@ function setActiveNavigation(page) {
     if (active) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   });
-  $('mobile-more-toggle')?.classList.toggle('active', ['voices', 'bucket', 'calendar', 'storage', 'saved', 'notes', 'export'].includes(page));
+  $('mobile-more-toggle')?.classList.toggle('active', ['voices', 'bucket', 'calendar', 'storage', 'saved', 'notes', 'export', 'stickers'].includes(page));
 }
 
 const pageCopy = {
@@ -207,6 +213,7 @@ const pageCopy = {
   bucket: ['Shared Bucket List', 'A shared list of things you would like to do, and the memories you have already ticked off.'],
   gallery: ['Our gallery', 'Your shared photos and videos — private, searchable, and saved with their dates.'],
   voices: ['Voice library', 'Two collections for the voices you want to keep: husband and princess.'],
+  stickers: ['Our stickers', 'Your shared sticker collections, ready to use in chat.'],
   search: ['Search everything', 'Find messages, photo captions, notes, calendar dates and people.'],
   saved: ['Saved messages', 'Your personal shelf for messages you want to find again.'],
   notes: ['Shared notes', 'A little notebook both of you can read and update.'],
@@ -257,6 +264,7 @@ function showPage(page) {
   if (page === 'bucket') loadTasks();
   if (page === 'gallery') loadPhotos();
   if (page === 'voices') loadVoices();
+  if (page === 'stickers') loadStickerPage();
   if (page === 'home') {
     renderHome();
     loadHomeStats();
@@ -275,12 +283,6 @@ function wireNavigation() {
   document.querySelectorAll('[data-space]').forEach((button) => {
     button.addEventListener('click', () => showPage(button.dataset.space));
   });
-  const openStickers = () => {
-    showPage('chat');
-    $('sticker-btn')?.click();
-  };
-  $('nav-stickers')?.addEventListener('click', openStickers);
-  $('mobile-stickers-open')?.addEventListener('click', openStickers);
   $('space-profile-open')?.addEventListener('click', () => $('settings-btn')?.click());
   $('global-search-open')?.addEventListener('click', openGlobalSearch);
   $('chat-search-open')?.addEventListener('click', openGlobalSearch);
@@ -298,6 +300,213 @@ function wireNavigation() {
       toggle?.setAttribute('aria-expanded', 'false');
     }
   });
+  wireStickerPage();
+}
+
+/**
+ * Purpose: Loads the shared sticker collection from Supabase for the dedicated Stickers page.
+ */
+async function loadStickerPage() {
+  if (!state.user) return;
+  const status = $('stickers-page-status');
+  if (status) status.textContent = 'Loading your shared stickers…';
+  const { data, error } = await sb.from('custom_stickers')
+    .select('id,owner_id,path,category,created_at')
+    .order('id', { ascending: false })
+    .limit(300);
+  if (error) {
+    if (status) status.textContent = 'Your stickers could not be loaded. Please try again.';
+    toast('Stickers: ' + error.message);
+    return;
+  }
+  state.stickerItems = data || [];
+  renderStickerPage();
+}
+
+function wireStickerPage() {
+  if (state.stickerPageWired) return;
+  $('stickers-add')?.addEventListener('click', () => $('stickers-file-input')?.click());
+  $('stickers-file-input')?.addEventListener('change', (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!/^image\\/(png|jpeg|gif|webp)$/i.test(file.type)) {
+      toast('Choose a PNG, JPG, GIF or WEBP image.');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast('That picture is too big for a sticker (10 MB maximum).');
+      return;
+    }
+    state.pendingStickerFile = file;
+    $('sticker-upload-file-name').textContent = file.name;
+    $('sticker-upload-category').value = state.stickerFilter === 'all' ? '' : state.stickerFilter;
+    const dialog = $('sticker-upload-dialog');
+    if (dialog && !dialog.open) dialog.showModal();
+  });
+  $('sticker-upload-cancel')?.addEventListener('click', () => $('sticker-upload-dialog')?.close());
+  $('sticker-upload-dialog')?.addEventListener('close', () => {
+    state.pendingStickerFile = null;
+    $('sticker-upload-form')?.reset();
+  });
+  $('sticker-upload-form')?.addEventListener('submit', uploadStickerFromPage);
+  $('stickers-category-tabs')?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-sticker-filter]');
+    if (!button) return;
+    state.stickerFilter = button.dataset.stickerFilter;
+    renderStickerPage();
+  });
+  $('stickers-page-grid')?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-remove-sticker]');
+    if (!button) return;
+    const item = state.stickerItems.find((sticker) => String(sticker.id) === button.dataset.removeSticker);
+    if (item) removeStickerFromPage(item);
+  });
+  state.stickerPageWired = true;
+}
+
+async function stickerPageSignedUrl(path) {
+  const cached = state.stickerUrls.get(path);
+  if (cached && cached.expiresAt > Date.now() + 60000) return cached.url;
+  const { data, error } = await sb.storage.from(PROFILE_BUCKET).createSignedUrl(path, 3600);
+  if (error) throw error;
+  state.stickerUrls.set(path, { url: data.signedUrl, expiresAt: Date.now() + 3300000 });
+  return data.signedUrl;
+}
+
+function renderStickerPage() {
+  const categories = [
+    { id: 'all', label: 'All' },
+    { id: 'husband', label: 'The husband' },
+    { id: 'wife', label: 'The wife' },
+    { id: 'us', label: 'Us' },
+    { id: 'other', label: 'Other' },
+  ];
+  const tabs = $('stickers-category-tabs');
+  const grid = $('stickers-page-grid');
+  const status = $('stickers-page-status');
+  if (!tabs || !grid) return;
+  tabs.innerHTML = categories.map((category) => {
+    const count = category.id === 'all'
+      ? state.stickerItems.length
+      : state.stickerItems.filter((item) => (item.category || 'husband') === category.id).length;
+    return '<button type="button" class="sticker-page-tab' + (state.stickerFilter === category.id ? ' active' : '') + '" data-sticker-filter="' + category.id + '" aria-pressed="' + (state.stickerFilter === category.id) + '">' + category.label + '<span>' + count + '</span></button>';
+  }).join('');
+  const visible = state.stickerItems.filter((item) => state.stickerFilter === 'all' || (item.category || 'husband') === state.stickerFilter);
+  if (status) status.textContent = visible.length + (visible.length === 1 ? ' sticker in this collection' : ' stickers in this collection');
+  if (!visible.length) {
+    grid.innerHTML = '<div class="sticker-page-empty"><span>✳</span><strong>No stickers in this collection yet</strong><p>Add a sticker and choose where it belongs. You will both be able to use it in chat.</p><button class="space-button secondary" type="button" data-empty-sticker-add>＋ Add a sticker</button></div>';
+    return;
+  }
+  grid.innerHTML = visible.map((item) => {
+    const category = categories.find((entry) => entry.id === (item.category || 'husband'));
+    const ownerLabel = item.owner_id === state.user?.id ? 'Added by you' : 'Added by your partner';
+    const remove = item.owner_id === state.user?.id
+      ? '<button type="button" class="sticker-page-remove" data-remove-sticker="' + item.id + '">Remove</button>'
+      : '';
+    return '<article class="sticker-page-card"><div class="sticker-page-art"><img id="sticker-page-image-' + item.id + '" alt="Saved sticker" loading="lazy"></div><div class="sticker-page-card-copy"><strong>' + (category?.label || 'Other') + '</strong><small>' + ownerLabel + '</small></div>' + remove + '</article>';
+  }).join('');
+  for (const item of visible) {
+    const image = $('sticker-page-image-' + item.id);
+    if (!image) continue;
+    stickerPageSignedUrl(item.path).then((url) => {
+      if (image.isConnected) image.src = url;
+    }).catch(() => {
+      if (image.isConnected) {
+        image.hidden = true;
+        image.parentElement?.classList.add('sticker-page-art-missing');
+      }
+    });
+  }
+}
+
+async function prepareStickerPageFile(file) {
+  if (file.type === 'image/gif' && file.size <= 3 * 1024 * 1024) {
+    return { blob: file, ext: 'gif', type: 'image/gif' };
+  }
+  if (typeof createImageBitmap !== 'function') {
+    const ext = file.type === 'image/jpeg' ? 'jpg' : file.type.split('/')[1];
+    return { blob: file, ext, type: file.type };
+  }
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 512 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close?.();
+  const toBlob = (type, quality) => new Promise((resolve) => canvas.toBlob(resolve, type, quality));
+  let blob = await toBlob('image/webp', 0.9);
+  if (!blob || blob.type !== 'image/webp') blob = await toBlob('image/png');
+  if (!blob) throw new Error('The image could not be prepared.');
+  return { blob, ext: blob.type === 'image/webp' ? 'webp' : 'png', type: blob.type };
+}
+
+async function uploadStickerFromPage(event) {
+  event.preventDefault();
+  if (state.stickerUploading || !state.user || !state.pendingStickerFile) return;
+  const category = $('sticker-upload-category')?.value;
+  if (!['husband', 'wife', 'us', 'other'].includes(category)) {
+    toast('Choose a sticker collection first.');
+    return;
+  }
+  state.stickerUploading = true;
+  const submit = $('sticker-upload-submit');
+  if (submit) { submit.disabled = true; submit.textContent = 'Saving…'; }
+  let uploadedPath = null;
+  try {
+    const prepared = await prepareStickerPageFile(state.pendingStickerFile);
+    uploadedPath = state.user.id + '/sticker-' + crypto.randomUUID() + '.' + prepared.ext;
+    const { error: uploadError } = await sb.storage.from(PROFILE_BUCKET).upload(
+      uploadedPath, prepared.blob, { contentType: prepared.type, cacheControl: '31536000', upsert: false }
+    );
+    if (uploadError) throw uploadError;
+    const { data, error } = await sb.from('custom_stickers')
+      .insert({ owner_id: state.user.id, path: uploadedPath, category })
+      .select('id,owner_id,path,category,created_at').single();
+    if (error) throw error;
+    state.stickerItems.unshift(data);
+    state.pendingStickerFile = null;
+    $('sticker-upload-dialog')?.close();
+    state.stickerFilter = category;
+    renderStickerPage();
+    toast('Sticker added. You both can use it in chat.');
+  } catch (error) {
+    if (uploadedPath) await sb.storage.from(PROFILE_BUCKET).remove([uploadedPath]).catch(() => {});
+    toast('Could not add sticker: ' + (error?.message || 'Please try again.'));
+  } finally {
+    state.stickerUploading = false;
+    if (submit) { submit.disabled = false; submit.textContent = 'Save sticker'; }
+  }
+}
+
+async function removeStickerFromPage(sticker) {
+  if (sticker.owner_id !== state.user?.id) return;
+  if (!confirm('Remove this sticker from your shared collections?')) return;
+  const { count: messageCount, error: referenceError } = await sb.from('messages')
+    .select('id', { count: 'exact', head: true })
+    .eq('kind', 'sticker')
+    .eq('body', 'up:' + sticker.path);
+  if (referenceError) {
+    toast('Could not check sticker history: ' + referenceError.message);
+    return;
+  }
+  const { error } = await sb.from('custom_stickers').delete().eq('id', sticker.id).eq('owner_id', state.user.id);
+  if (error) {
+    toast('Could not remove sticker: ' + error.message);
+    return;
+  }
+  state.stickerItems = state.stickerItems.filter((item) => item.id !== sticker.id);
+  state.stickerUrls.delete(sticker.path);
+  let storageError = null;
+  if (!messageCount) {
+    const result = await sb.storage.from(PROFILE_BUCKET).remove([sticker.path]);
+    storageError = result.error;
+  }
+  renderStickerPage();
+  toast(messageCount
+    ? 'Sticker removed from the collection. Old chat messages keep their image.'
+    : storageError ? 'Sticker removed, but its stored image could not be cleaned up.' : 'Sticker removed.');
 }
 
 /**
@@ -342,6 +551,7 @@ function setupRealtime() {
         if (state.page === 'voices') await loadVoices();
         if (state.page === 'notes') await loadNotes();
         if (state.page === 'saved') await loadSavedMessages();
+        if (state.page === 'stickers') await loadStickerPage();
       }, 250);
     });
   }
@@ -416,6 +626,9 @@ function resetSpace() {
   state.voiceUrls.clear();
   state.notes = [];
   state.savedMessages = [];
+  state.stickerItems = [];
+  state.stickerUrls.clear();
+  state.pendingStickerFile = null;
   state.editingNoteId = null;
   state.names.clear();
   clearInterval(state.timer);
