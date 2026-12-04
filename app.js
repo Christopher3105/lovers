@@ -2444,18 +2444,27 @@ async function saveMessagePhotoToGallery(m) {
     if (!albumId) return;
 
     const { data: existingRows, error: checkError } = await sb.from('relationship_photos')
-      .select('id, album_id')
+      .select('id, album_id, uploaded_by')
       .eq('source_message_id', m.id)
       .limit(1);
     if (checkError) throw checkError;
 
     const existing = existingRows?.[0];
     if (existing) {
+      const selectedAlbum = albums.find((album) => album.id === albumId);
+      if (existing.uploaded_by !== state.me.id) {
+        const currentAlbum = albums.find((album) => album.id === existing.album_id);
+        toast(existing.album_id === albumId
+          ? 'This photo is already saved in ' + (selectedAlbum?.name || 'that album') + '.'
+          : 'This photo is already in ' + (currentAlbum?.name || 'the shared gallery') +
+            '. Only the person who saved it can move it to another album.');
+        return;
+      }
+
       const { error: moveError } = await sb.from('relationship_photos')
         .update({ album_id: albumId })
         .eq('id', existing.id);
       if (moveError) throw moveError;
-      const selectedAlbum = albums.find((album) => album.id === albumId);
       toast(existing.album_id === albumId
         ? 'This photo is already saved in ' + (selectedAlbum?.name || 'that album') + '.'
         : 'Photo moved to ' + (selectedAlbum?.name || 'the selected album') + '.');
