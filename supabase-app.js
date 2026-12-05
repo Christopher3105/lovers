@@ -79,6 +79,9 @@ let reactionHoldTimer = null;
 let reactionHoldOrigin = null;
 let suppressReactionClick = false;
 let pendingDestructiveConfirm = null;
+let chatPollingTimer = null;
+let chatRefreshInFlight = false;
+let chatForceScrollPending = false;
 
 function settleDestructiveConfirm(confirmed) {
   const resolve = pendingDestructiveConfirm;
@@ -179,7 +182,7 @@ function showPage(page) {
   $(".sidebar")?.classList.remove("open");
   window.scrollTo({ top:0, behavior:page === "chat" ? "auto" : "smooth" });
   if (page === "chat") {
-    refreshChatMessages();
+    refreshChatMessages({forceScroll:true});
   }
   if (page === "storage") refreshStorage();
   if (page === "saved") loadSaved();
@@ -288,26 +291,97 @@ async function loadRecentMessages() {
   return { data:(result.data || []).reverse(), error:result.error };
 }
 
-async function refreshChatMessages() {
+async function refreshChatMessages(options = {}) {
+  const forceScroll = options.forceScroll === true;
   if (!state.user || !state.me || !state.partner) return;
-  const result = await loadRecentMessages();
-  if (result.error) {
-    console.error("Chat refresh failed:",result.error);
-    toast("Chat could not refresh: " + result.error.message);
+  if (chatRefreshInFlight) {
+    if (forceScroll) chatForceScrollPending = true;
     return;
   }
-  state.messages = result.data || [];
-  state.hasOlderMessages = state.messages.length === 100;
-  if (state.messages.length) {
-    const reactions = await sb.from("reactions").select("message_id,user_id,emoji")
-      .in("message_id",state.messages.map(message => message.id));
-    if (!reactions.error) state.reactions = reactions.data || [];
-  } else {
-    state.reactions = [];
+
+  chatRefreshInFlight = true;
+  const panel = $("#chat-messages");
+  const previousScrollTop = panel?.scrollTop || 0;
+  const wasNearBottom = !panel ||
+    panel.scrollHeight - panel.scrollTop - panel.clientHeight < 160;
+
+  try {
+    const result = await loadRecentMessages();
+    if (result.error) {
+      console.error("Chat refresh failed:",result.error);
+      if (forceScroll) toast("Chat could not refresh: " + result.error.message);
+      return;
+    }
+
+    const latest = result.data || [];
+    const firstRecentId = latest.length ? Number(latest[0].id) : Infinity;
+    const olderHistory = latest.length
+      ? state.messages.filter(message => Number(message.id) < firstRecentId)
+      : [];
+    const merged = new Map();
+    olderHistory.forEach(message => merged.set(String(message.id),message));
+    latest.forEach(message => merged.set(String(message.id),message));
+    const nextMessages = [...merged.values()].sort((a,b) =>
+      new Date(a.created_at).getTime() - new Date(b.created_at).getTime() ||
+      Number(a.id) - Number(b.id)
+    );
+
+    const signature = rows => rows.map(message => [
+      message.id,message.created_at,message.deleted_at || "",message.kind || "",
+      message.body || "",message.image_path || ""
+    ].join("~")).join("|");
+    const messagesChanged = signature(state.messages) !== signature(nextMessages);
+    state.messages = nextMessages;
+    state.hasOlderMessages = latest.length === 100;
+
+    const ids = state.messages.map(message => message.id);
+    let reactionsChanged = false;
+    if (ids.length) {
+      const reactions = await sb.from("reactions")
+        .select("message_id,user_id,emoji").in("message_id",ids);
+      if (!reactions.error) {
+        const nextReactions = reactions.data || [];
+        reactionsChanged = JSON.stringify(state.reactions) !== JSON.stringify(nextReactions);
+        state.reactions = nextReactions;
+      } else {
+        console.warn("Chat reactions could not be refreshed:",reactions.error.message);
+      }
+    } else {
+      reactionsChanged = state.reactions.length > 0;
+      state.reactions = [];
+    }
+
+    if (messagesChanged || reactionsChanged) {
+      if (messagesChanged) await refreshCounts();
+      await renderChat($("#chat-filter")?.value || "");
+      if (forceScroll || chatForceScrollPending || (messagesChanged && wasNearBottom)) {
+        scrollChatToBottom();
+      } else if (panel && state.page === "chat") {
+        panel.scrollTop = previousScrollTop;
+      }
+    } else if (forceScroll || chatForceScrollPending) {
+      scrollChatToBottom();
+    }
+  } catch (error) {
+    console.error("Chat refresh failed:",error);
+    if (forceScroll) toast("Chat could not refresh. Please try again.");
+  } finally {
+    chatRefreshInFlight = false;
+    if (chatForceScrollPending && state.page === "chat") {
+      chatForceScrollPending = false;
+      scrollChatToBottom();
+    }
   }
-  await refreshCounts();
-  await renderChat($("#chat-filter")?.value || "");
-  scrollChatToBottom();
+}
+
+function syncOpenChat() {
+  if (!state.user || state.page !== "chat" || document.visibilityState !== "visible") return;
+  refreshChatMessages();
+}
+
+function startChatPolling() {
+  if (chatPollingTimer) window.clearInterval(chatPollingTimer);
+  chatPollingTimer = window.setInterval(syncOpenChat,5000);
 }
 
 async function loadSaved() {
@@ -344,17 +418,23 @@ function wireRealtime() {
         if (payload.eventType === "INSERT" && payload.new && (
           payload.new.sender_id === state.me.id || payload.new.receiver_id === state.me.id
         )) {
-          const found = await sb.from("messages").select("*").eq("id",payload.new.id).maybeSingle();
-          if (found.data && !state.messages.some(m => m.id === found.data.id)) {
-            state.messages.push(found.data);
-            state.messages.sort((a,b) => Number(a.id) - Number(b.id));
+          const panel = $("#chat-messages");
+          const wasNearBottom = !panel ||
+            panel.scrollHeight - panel.scrollTop - panel.clientHeight < 160;
+          const incoming = payload.new;
+          if (!state.messages.some(message => String(message.id) === String(incoming.id))) {
+            state.messages.push(incoming);
+            state.messages.sort((a,b) =>
+              new Date(a.created_at).getTime() - new Date(b.created_at).getTime() ||
+              Number(a.id) - Number(b.id)
+            );
             state.messageCount += 1;
             await renderChat($("#chat-filter")?.value || "");
-            if (state.page === "chat") scrollChatToBottom();
+            if (state.page === "chat" && wasNearBottom) scrollChatToBottom();
             renderHome();
           }
-          if (payload.new.receiver_id === state.me.id) {
-            await sb.from("messages").update({read_at:new Date().toISOString()}).eq("id",payload.new.id);
+          if (incoming.receiver_id === state.me.id) {
+            await sb.from("messages").update({read_at:new Date().toISOString()}).eq("id",incoming.id);
           }
         }
         return;
@@ -364,14 +444,21 @@ function wireRealtime() {
         if (ids.length) {
           const r = await sb.from("reactions").select("message_id,user_id,emoji").in("message_id",ids);
           state.reactions = r.data || [];
-          renderChat();
+          await renderChat();
         }
         return;
       }
       await refreshTable(table);
     });
   });
-  state.channel.subscribe();
+  state.channel.subscribe((status,error) => {
+    if (status === "SUBSCRIBED") {
+      console.info("Lovers chat realtime connected.");
+    } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+      console.warn("Lovers realtime subscription status:",status,error);
+    }
+  });
+  startChatPolling();
 }
 
 async function refreshTable(table) {
@@ -684,9 +771,19 @@ async function renderStickers() {
 function scrollChatToBottom() {
   const panel = $("#chat-messages");
   if (!panel) return;
-  const scrollToLatest = () => { panel.scrollTop = panel.scrollHeight; };
+  const scrollToLatest = () => {
+    if (!panel.isConnected) return;
+    panel.scrollTop = panel.scrollHeight;
+  };
   scrollToLatest();
-  requestAnimationFrame(scrollToLatest);
+  requestAnimationFrame(() => {
+    scrollToLatest();
+    requestAnimationFrame(scrollToLatest);
+  });
+  window.setTimeout(scrollToLatest,180);
+  panel.querySelectorAll("img").forEach(image => {
+    if (!image.complete) image.addEventListener("load",scrollToLatest,{once:true});
+  });
 }
 
 function currentReaction(messageId) {
@@ -2325,6 +2422,9 @@ function wireEvents() {
     closeMessageContextMenu();
     if ($("#chat-messages").scrollTop < 40) loadOlderMessages();
   });
+  document.addEventListener("visibilitychange",syncOpenChat);
+  window.addEventListener("focus",syncOpenChat);
+  window.addEventListener("online",syncOpenChat);
   $("#global-search-input").addEventListener("input",event => {
     clearTimeout(window.__loversSearchTimer);
     window.__loversSearchTimer = setTimeout(() => searchEverywhere(event.target.value),250);
@@ -2392,6 +2492,8 @@ async function init() {
   sb.auth.onAuthStateChange((event,session) => {
     if (event === "SIGNED_OUT") {
       if (state.channel) sb.removeChannel(state.channel);
+      if (chatPollingTimer) window.clearInterval(chatPollingTimer);
+      chatPollingTimer = null;
       state.user = null; state.me = null; state.partner = null;
       state.events = []; state.tasks = []; state.albums = []; state.photos = [];
       state.messages = []; state.voices = []; state.stickers = []; state.notes = []; state.saved = [];
