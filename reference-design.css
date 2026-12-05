@@ -283,3 +283,87 @@ input,textarea,select {
   #app.app-shell .space-view .page-intro,#app.app-shell .space-view .calendar-toolbar { align-items:flex-start; flex-direction:column; }
 }
 @media(prefers-reduced-motion:reduce) { #app.app-shell .space-view.page { animation:none; } }
+
+
+/* MOBILE LAYOUT FIX — keep chat and the private-space pages in separate,
+   full-width mobile states. The older feature stylesheet hides .chat with
+   !important, so chat-open must explicitly restore it. */
+@media (max-width:760px) {
+  html, body {
+    width:100%;
+    max-width:100%;
+    overflow-x:hidden !important;
+  }
+  #app.app-shell {
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    width:100%;
+    max-width:100vw;
+    height:100dvh;
+    min-height:0;
+    overflow:hidden;
+  }
+  #app.app-shell > .sidebar {
+    display:none !important;
+  }
+  #app.app-shell.space-open {
+    display:block;
+    width:100%;
+    max-width:100vw;
+    overflow-x:hidden;
+  }
+  #app.app-shell.space-open > .main-content {
+    display:flex !important;
+    width:100%;
+    max-width:100%;
+    min-width:0;
+    min-height:100dvh;
+    height:100dvh;
+    overflow-x:hidden;
+  }
+  #app.app-shell.space-open .topbar,
+  #app.app-shell.space-open .content {
+    width:100%;
+    max-width:100%;
+    min-width:0;
+    box-sizing:border-box;
+  }
+  #app.app-shell.chat-open {
+    display:grid !important;
+    grid-template-columns:minmax(0,1fr) !important;
+    width:100%;
+    max-width:100vw;
+    height:100dvh;
+    overflow:hidden;
+  }
+  #app.app-shell.chat-open > .chat {
+    display:flex !important;
+    grid-column:1 / -1;
+    grid-row:1;
+    position:relative;
+    width:100% !important;
+    max-width:100% !important;
+    min-width:0 !important;
+    height:100dvh !important;
+    min-height:0 !important;
+    margin:0 !important;
+    inset:auto !important;
+    transform:none !important;
+  }
+  #app.app-shell.chat-open > .main-content {
+    display:none !important;
+  }
+  #app.app-shell.chat-open .chat-head,
+  #app.app-shell.chat-open .stage,
+  #app.app-shell.chat-open .composer {
+    width:100%;
+    max-width:100%;
+    min-width:0;
+    box-sizing:border-box;
+  }
+  #app.app-shell.chat-open .messages {
+    width:100%;
+    min-width:0;
+    box-sizing:border-box;
+  }
+}
