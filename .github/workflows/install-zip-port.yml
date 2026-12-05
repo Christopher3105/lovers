@@ -1,0 +1,56 @@
+name: Install ZIP interface port
+on:
+  push:
+    branches:
+      - redesign/zip-ui-port
+    paths:
+      - redesign-payload.tar.gz.b64
+permissions:
+  contents: write
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out redesign branch
+        uses: actions/checkout@v4
+        with:
+          ref: redesign/zip-ui-port
+          fetch-depth: 0
+      - name: Extract the three production files
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 --decode redesign-payload.tar.gz.b64 | tar -xz
+          test -s index.html
+          test -s styles.css
+          test -s app.js
+          grep -q 'href="styles.css?v=20261205-zip-ui-port1"' index.html
+          grep -q "from './supabase-client.js'" app.js
+          cp app.js /tmp/lovers-app.mjs
+          node --check /tmp/lovers-app.mjs
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          class CheckHTML(HTMLParser):
+              pass
+          html = Path('index.html').read_text(encoding='utf-8')
+          css = Path('styles.css')
+          js = Path('app.js')
+          parser = CheckHTML()
+          parser.feed(html)
+          parser.close()
+          assert css.is_file() and css.stat().st_size > 40000
+          assert js.is_file() and js.stat().st_size > 50000
+          assert 'localStorage' not in html
+          print('HTML parsed; ZIP stylesheet and Supabase app adapter are present.')
+          PY
+      - name: Remove the transport payload and installer
+        run: |
+          rm -f redesign-payload.tar.gz.b64 .github/workflows/install-zip-port.yml
+      - name: Commit the ZIP interface port
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Replace legacy interface with the ZIP light design and Supabase adapter"
+          git push origin HEAD:redesign/zip-ui-port
