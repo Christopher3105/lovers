@@ -1,1114 +1,171 @@
-<!--
-  BEGINNER GUIDE — PAGE STRUCTURE
-  This HTML file contains the visible page structure and element IDs used by app.js and features.js.
-  The JavaScript selects elements by their IDs. When changing an ID here, search the JavaScript files for the same ID and update both sides together.
--->
-
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#f8f8f8">
-  <meta name="color-scheme" content="light">
-  <meta name="robots" content="noindex">
-  <title>lovers</title>
-  <link rel="icon" href="favicon.svg?v=20261204-corner-mark1" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icons/icon-192.png?v=20261204-corner-mark1">
-  <meta name="apple-mobile-web-app-title" content="lovers">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700;12..96,800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261204-single-chat-cleanup1">
-  <link rel="stylesheet" href="features.css?v=20261204-single-chat-cleanup1">
-  <link rel="stylesheet" href="after-hours-v3.css?v=20261204-dark-dashboard-published2">
-  <link rel="stylesheet" href="after-hours-polish-v4.css?v=20261204-scroll-published2">
-  <link rel="stylesheet" href="theme.css?v=20261204-unified-corner-theme2">
-  <link rel="stylesheet" href="reference-design.css?v=20261205-mobile-nav-outside1">
-
-  <script type="module" src="app.js?v=20261204-single-chat-cleanup1" onerror="window.__loversShowBootError?.('The main website script could not load. Check your connection and reload Lovers.');"></script>
-  <script type="module" src="features.js?v=20261204-full-design-stickers1" onerror="console.error('Lovers private-space features failed to load; chat can still work.');"></script>
-
-  </head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f8fc">
+  <meta name="description" content="A private shared space for two.">
+  <title>lovers — our little space</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css?v=20261205-zip-ui-port1">
+</head>
 <body>
-
-  <!-- Shown for a moment while checking if you're already logged in -->
-  <div id="boot" class="boot" aria-label="Loading">
-    <span id="boot-brand" class="brand-wordmark brand-wordmark-boot" aria-label="lovers">lovers</span>
-    <div id="boot-fallback" class="boot-fallback" hidden>
-      <strong>It's taking longer than expected.</strong>
-      <p>Lovers could not finish connecting. Check your internet connection, then reload the website.</p>
-      <button id="boot-reload" type="button">Reload Lovers</button>
-    </div>
-  </div>
-  <script>
-    // This small non-module guard still runs if a module import or network request stalls.
-    window.__loversBootReady = false;
-    window.__loversMarkBootReady = function () {
-      window.__loversBootReady = true;
-      clearTimeout(window.__loversBootTimer);
-    };
-    window.__loversShowBootError = function (message) {
-      if (window.__loversBootReady) return;
-      window.__loversBootReady = true;
-      clearTimeout(window.__loversBootTimer);
-      document.getElementById('boot-brand')?.setAttribute('hidden', '');
-      const fallback = document.getElementById('boot-fallback');
-      const description = fallback?.querySelector('p');
-      if (description && message) description.textContent = message;
-      if (fallback) fallback.hidden = false;
-    };
-    window.__loversBootTimer = setTimeout(function () {
-      if (window.__loversBootReady) return;
-      window.__loversShowBootError('Lovers could not start. Reload the page. If this continues, your connection may be blocking a required app file.');
-    }, 6000);
-    // Surface startup exceptions instead of leaving only the wordmark visible.
-    window.addEventListener('error', function (event) {
-      if (window.__loversBootReady || !event.message) return;
-      console.error('Lovers startup error:', event.error || event.message);
-      window.__loversShowBootError('Lovers hit a startup error: ' + String(event.message).slice(0, 180));
-    });
-    window.addEventListener('unhandledrejection', function (event) {
-      if (window.__loversBootReady) return;
-      const reason = event.reason;
-      const detail = reason && reason.message ? reason.message : String(reason || 'Unknown error');
-      console.error('Lovers startup promise failed:', reason);
-      window.__loversShowBootError('Lovers could not finish starting: ' + detail.slice(0, 180));
-    });
-
-    document.getElementById('boot-reload')?.addEventListener('click', function () {
-      window.location.reload();
-    });
-  </script>
-
-  <!-- ============ LOGIN ============ -->
-  <main id="login" class="login" hidden>
-    <div class="login-art">
-      <div class="login-copy">
-        <span class="login-kicker">A PRIVATE SPACE FOR TWO</span>
-        <h2>Our little corner<br>of the world.</h2>
-        <p>Your photos, memories, and plans, kept together.</p>
-      </div>
-    </div>
-
-    <form id="login-form" class="login-card" novalidate>
-      <span class="login-brand app-name">lovers</span>
-      <h1 class="login-title">Welcome back</h1>
-      <p class="lede">Log in to open your corner.</p>
-
-      <label class="field">
-        <span>Email address</span>
-        <input id="login-user" name="email" type="email" autocomplete="email"
-               inputmode="email" placeholder="you@gmail.com" autocapitalize="none"
-               autocorrect="off" spellcheck="false" required>
-      </label>
-      <label class="field">
-        <span>Password</span>
-        <input id="login-pass" name="password" type="password"
-               autocomplete="current-password" required>
-      </label>
-
-      <p id="login-error" class="form-error" role="alert"></p>
-      <button id="login-btn" class="btn-primary" type="submit">Log in</button>
+  <section id="login-screen" class="auth-screen" hidden aria-labelledby="login-title">
+    <div class="auth-art"><span class="auth-wordmark">lovers<span>.</span></span><p class="eyebrow">A PRIVATE SPACE FOR TWO</p><h2>Our little corner<br>of the world.</h2><p>Your conversations, memories and plans, kept together.</p></div>
+    <form id="login-form" class="auth-card" novalidate>
+      <span class="eyebrow">WELCOME BACK</span><h1 id="login-title">Open your corner.</h1><p class="muted">Sign in with your Lovers account.</p>
+      <label class="form-field"><span>Email address</span><input id="login-email" name="email" type="email" autocomplete="username" inputmode="email" placeholder="you@example.com" required></label>
+      <label class="form-field"><span>Password</span><input id="login-password" name="password" type="password" autocomplete="current-password" required></label>
+      <p id="login-error" class="auth-error" role="alert"></p><button id="login-submit" class="primary-button" type="submit">Log in</button>
     </form>
-  </main>
-
-  <!-- ============ CHAT APP ============ -->
-  <div id="app" class="app app-shell" hidden>
-
-    <aside class="sidebar" aria-label="Your private space navigation">
-      <header class="side-head brand">
-        <span class="side-title app-name brand-word">lovers<span class="brand-period">.</span></span><span class="brand-caption">OUR LITTLE SPACE</span>
-      </header>
-
-      <nav class="space-nav" aria-label="Your shared space">
-  <div class="nav-section side-nav">
-    <p class="space-nav-label">YOUR SPACE</p>
-    <button class="space-nav-button active" type="button" data-space="home" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg> Our corner</button>
-    <button class="space-nav-button" type="button" data-space="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l-1-4.5A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8 11h8M8 14h5"/></svg> Private chat</button>
-    <button class="space-nav-button" type="button" data-space="gallery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg> Gallery</button>
-    <button class="space-nav-button" type="button" data-space="calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg> Calendar</button>
-    <button class="space-nav-button" type="button" data-space="bucket"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 .8.8L6 5.2M3.5 12l.8.8L6 11M3.5 18l.8.8L6 17"/></svg> Bucket list</button>
-  </div>
-  <div class="nav-section">
-    <p class="space-nav-caption">KEEP CLOSE</p>
-    <button class="space-nav-button" type="button" data-space="voices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4m-4 0h8"/></svg> Voice library</button>
-    <button class="space-nav-button" type="button" data-space="stickers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 12.5V7a3.5 3.5 0 0 0-3.5-3.5H7A3.5 3.5 0 0 0 3.5 7v10A3.5 3.5 0 0 0 7 20.5h5.5z"/><path d="M20.5 12.5h-5a3 3 0 0 0-3 3v5"/></svg> Stickers</button>
-    <button class="space-nav-button" type="button" data-space="saved"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-4-6 4z"/></svg> Saved messages</button>
-    <button class="space-nav-button" type="button" data-space="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg> Shared notes</button>
-  </div>
-  <div class="nav-section nav-section-bottom sidebar-bottom">
-    <button class="space-nav-button" type="button" data-space="storage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5m0 14h16"/><path d="M7 15l4-4 3 2 5-7"/></svg> Storage</button>
-    <button class="space-nav-button" type="button" data-space="export"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M4 17v3h16v-3"/></svg> Export backup</button>
-  </div>
-</nav>
-
-      <footer class="me-row">
-        <button id="settings-btn" class="me-btn" type="button" aria-label="Edit your profile and settings">
-          <span id="me-avatar" class="avatar avatar-me"></span>
-          <span class="me-text">
-            <span class="me-label">Your profile</span>
-            <span id="me-name" class="me-name"></span>
-          </span>
-          <svg class="gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+  </section>
+  <div class="app-shell" id="app-shell" hidden>
+    <aside class="sidebar" aria-label="Main navigation">
+      <a class="brand" href="#home" data-nav="home" aria-label="Lovers home"><span class="brand-word">lovers<span class="brand-period">.</span></span><span class="brand-caption">our little space</span></a>
+      <div class="side-label">YOUR SPACE</div>
+      <nav class="side-nav">
+        <button class="nav-item active" data-nav="home"><span class="nav-icon">⌂</span><span>Our corner</span></button>
+        <button class="nav-item" data-nav="chat"><span class="nav-icon">◌</span><span>Private chat</span><span class="nav-dot"></span></button>
+        <button class="nav-item" data-nav="gallery"><span class="nav-icon">▧</span><span>Gallery</span></button>
+        <button class="nav-item" data-nav="calendar"><span class="nav-icon">▦</span><span>Calendar</span></button>
+        <button class="nav-item" data-nav="bucket"><span class="nav-icon">✓</span><span>Bucket list</span></button>
+      </nav>
+      <div class="side-label side-label-spaced">KEEP CLOSE</div>
+      <nav class="side-nav">
+        <button class="nav-item" data-nav="voices"><span class="nav-icon">♫</span><span>Voice library</span></button>
+        <button class="nav-item" data-nav="stickers"><span class="nav-icon">✳</span><span>Stickers</span></button>
+        <button class="nav-item" data-nav="saved"><span class="nav-icon">♡</span><span>Saved messages</span></button>
+        <button class="nav-item" data-nav="notes"><span class="nav-icon">▤</span><span>Shared notes</span></button>
+      </nav>
+      <div class="sidebar-bottom">
+        <button class="nav-item" data-nav="storage"><span class="nav-icon">◒</span><span>Storage</span></button>
+        <button class="nav-item" data-nav="export"><span class="nav-icon">⇩</span><span>Export backup</span></button>
+        <button class="profile-mini" id="open-settings">
+          <span class="avatar avatar-blue">Y</span>
+          <span class="profile-mini-copy"><strong>You</strong><small>Your profile</small></span>
+          <span class="profile-more">···</span>
         </button>
-      </footer>
+      </div>
     </aside>
 
-    <section id="chat" class="chat" aria-label="Chat">
-      <div id="chat-empty" class="chat-empty">
-        <span class="chat-empty-wordmark" aria-label="lovers">lovers</span>
-        <p>Opening your private chat…</p>
-      </div>
-
-      <header id="chat-head" class="chat-head" hidden>
-        <button id="back-btn" class="icon-btn back-btn" type="button" aria-label="Open your space navigation" title="Open navigation">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
-        </button>
-        <button id="peer-btn" class="peer-btn" type="button" aria-label="View profile">
-          <span id="peer-avatar" class="avatar"></span>
-          <span class="peer-text">
-            <span class="peer-name-row">
-              <span id="peer-name" class="peer-name"></span>
-              <span id="peer-song" class="peer-song" hidden title="Has a profile song">
-                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 17.5a3 3 0 1 1-2-2.83V5l12-2v11.5a3 3 0 1 1-2-2.83V6.36L9 7.7z"/></svg>
-              </span>
-            </span>
-            <span id="peer-status" class="peer-status"></span>
-          </span>
-        </button>
-        <button id="chat-search-open" class="icon-btn chat-search-open" type="button" aria-label="Search everything" title="Search everything"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button>
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobile-menu" class="mobile-menu icon-button" aria-label="Open navigation">☰</button>
+          <div><div class="eyebrow" id="page-eyebrow">A LITTLE PLACE FOR US</div><h1 id="page-title">Our corner</h1></div>
+        </div>
+        <div class="topbar-actions">
+          <div class="local-pill"><span class="status-dot"></span> Private space</div>
+          <button class="search-trigger" id="open-search"><span class="search-glyph">⌕</span><span>Search anything</span><kbd>⌘ K</kbd></button>
+          <button class="icon-button top-avatar" id="open-settings-top" aria-label="Open profile settings"><span class="avatar avatar-pink">Y</span></button>
+        </div>
       </header>
 
-      <div id="pinned-banner" class="pinned-banner" hidden>
-        <button id="pinned-banner-open" class="pinned-banner-open" type="button">
-          <span class="pinned-banner-label" id="pinned-banner-label">PINNED MESSAGE</span>
-          <strong id="pinned-banner-text"></strong>
-        </button>
-        <button id="pinned-banner-saved" class="pinned-banner-saved" type="button">Saved</button>
-      </div>
-
-      <div id="stage" class="stage" hidden>
-        <div id="messages" class="messages" role="log" aria-live="polite"></div>
-        <button id="jump" class="jump" type="button" hidden>
-          New message
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
-        </button>
-        <div id="drop-hint" class="drop-hint" hidden>Drop a photo to send it</div>
-      </div>
-
-      <div id="emoji-tray" class="tray" hidden></div>
-      <div id="sticker-tray" class="tray" hidden>
-        <div class="tray-head">
-          <span class="tray-title">Stickers</span>
-          <button id="sticker-manage" class="chip" type="button" hidden>Edit</button>
-        </div>
-        <div id="sticker-collections" class="sticker-collections" role="group" aria-label="Sticker collections"></div>
-        <div id="sticker-grid" class="sticker-grid"></div>
-        <input id="sticker-input" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden>
-      </div>
-
-      <div id="reply-bar" class="reply-bar" hidden>
-        <span class="reply-info">
-          <span id="reply-who" class="reply-who"></span>
-          <span id="reply-text" class="reply-text"></span>
-        </span>
-        <button id="reply-cancel" class="icon-btn" type="button" aria-label="Cancel reply">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
-        </button>
-      </div>
-
-      <form id="composer" class="composer" hidden>
-        <div id="compose-tools" class="compose-tools">
-          <button id="emoji-btn" class="icon-btn" type="button" aria-label="Emoji" aria-expanded="false" title="Emoji">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c.9 1.3 2.1 2 3.5 2s2.6-.7 3.5-2"/><path d="M9 9.5h.01M15 9.5h.01" stroke-width="2.6"/></svg>
-          </button>
-          <button id="sticker-btn" class="icon-btn" type="button" aria-label="Stickers" aria-expanded="false" title="Stickers">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12.5V7a3.5 3.5 0 0 0-3.5-3.5H7A3.5 3.5 0 0 0 3.5 7v10A3.5 3.5 0 0 0 7 20.5h5.5z"/><path d="M20.5 12.5h-5a3 3 0 0 0-3 3v5"/></svg>
-          </button>
-          <button id="image-btn" class="icon-btn" type="button" aria-label="Send a photo" title="Send a photo">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 15.5l-4.5-4.5-9 8.5"/></svg>
-          </button>
-          <input id="image-input" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden>
-
-          <textarea id="text-input" class="text-input" rows="1"
-                    placeholder="Write a message" aria-label="Message" maxlength="4000"></textarea>
-        </div>
-
-        <!-- shown while recording a voice message -->
-        <div id="rec-bar" class="rec-bar" hidden>
-          <button id="rec-cancel" class="icon-btn" type="button" aria-label="Delete recording" title="Delete recording">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>
-          </button>
-          <span class="rec-dot" aria-hidden="true"></span>
-          <span id="rec-time" class="rec-time">0:00</span>
-          <span id="rec-wave" class="rec-wave" aria-hidden="true"></span>
-        </div>
-
-        <button id="mic-btn" class="send-btn" type="button" aria-label="Record a voice message" title="Record a voice message">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
-        </button>
-        <button id="send-btn" class="send-btn" type="submit" aria-label="Send" hidden>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></svg>
-        </button>
-      </form>
-    </section>
-
-    <main id="couple-space" class="couple-space main-content" hidden>
-      <header class="space-topbar topbar">
-  <div class="space-heading-group">
-    <span class="space-kicker">A LITTLE PLACE FOR US</span>
-    <h1 id="space-page-title" class="space-title">Our corner</h1>
-    <p id="space-page-subtitle" class="space-subtitle">A quiet corner for your conversations, memories and plans.</p>
-  </div>
-  <div class="space-top-actions">
-    <span class="privacy-pill"><span aria-hidden="true"></span> Private space</span>
-    <button id="global-search-open" class="top-search-button" type="button" aria-label="Search everything" title="Search everything"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button>
-    <button id="space-profile-open" class="space-profile-button" type="button" aria-label="Open your profile and settings"><span id="space-profile-initial">Y</span></button>
-  </div>
-</header>
-
-      <div class="space-body content">
-        <section id="space-home" class="space-view page" data-page="home" hidden>
-  <div class="home-dashboard-v3">
-    <div class="dashboard-intro">
-      <div>
-        <p class="dashboard-kicker">JUST THE TWO OF YOU</p>
-        <h2>Every little thing, <span>in one place.</span></h2>
-        <p>A calm space for your conversations, memories and plans.</p>
-      </div>
-      <time id="home-current-date" class="dashboard-current-date"></time>
-    </div>
-
-    <div class="dashboard-main-row">
-      <article class="anniversary-card dashboard-timer-card">
-        <div class="timer-card-decoration" aria-hidden="true">✦</div>
-        <p class="dashboard-card-overline">SINCE THE BEGINNING</p>
-        <h3>You &amp; My Partner</h3>
-        <div class="timer-grid" aria-live="off">
-          <div class="timer-unit"><strong id="timer-years">0</strong><span>Years</span></div>
-          <div class="timer-unit"><strong id="timer-days">0</strong><span>Days</span></div>
-          <div class="timer-unit"><strong id="timer-hours">00</strong><span>Hours</span></div>
-          <div class="timer-unit"><strong id="timer-minutes">00</strong><span>Minutes</span></div>
-          <div class="timer-unit"><strong id="timer-seconds">00</strong><span>Seconds</span></div>
-        </div>
-        <p class="anniversary-date">Since 22 November 2026</p>
-      </article>
-
-      <article class="home-storage-usage-card dashboard-storage-card" aria-label="Shared storage usage">
-        <div class="dashboard-storage-heading">
-          <div>
-            <p class="dashboard-card-overline">YOUR LITTLE ARCHIVE</p>
-            <h3>Storage at a glance</h3>
-          </div>
-          <button class="dashboard-text-link" type="button" data-space="storage">Details <span aria-hidden="true">↗</span></button>
-        </div>
-        <div class="dashboard-storage-content">
-          <div id="storage-ring" class="storage-ring home-storage-usage-ring" role="progressbar" aria-label="Shared storage used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-            <div><strong id="storage-ring-percent">—</strong><small>used</small></div>
-          </div>
-          <div class="dashboard-storage-copy">
-            <p class="dashboard-storage-total"><strong id="storage-total-used">—</strong> <span id="storage-total-limit">of 1.0 GB</span></p>
-            <span id="storage-total-available">Loading available space…</span>
-            <small id="storage-file-count">Loading stored files…</small>
-          </div>
-        </div>
-        <div class="home-storage-progress-track" aria-hidden="true"><span id="home-storage-bar"></span></div>
-        <div class="dashboard-storage-tags"><span>Photos &amp; videos</span><span>Voice &amp; other files</span></div>
-      </article>
-    </div>
-
-    <div class="dashboard-stats-grid" aria-label="Your shared totals">
-      <article class="dashboard-stat-card"><span class="dashboard-stat-icon memory-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></span><span class="dashboard-stat-copy"><strong id="home-media-count">—</strong><small>Memories saved</small></span></article>
-      <article class="dashboard-stat-card"><span class="dashboard-stat-icon message-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l-1-4.5A7.5 7.5 0 1 1 20 11.5Z"/></svg></span><span class="dashboard-stat-copy"><strong id="home-message-count">—</strong><small>Messages shared</small></span></article>
-      <article class="dashboard-stat-card"><span class="dashboard-stat-icon voice-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/></svg></span><span class="dashboard-stat-copy"><strong id="home-voice-count">—</strong><small>Voices kept close</small></span></article>
-      <article class="dashboard-stat-card"><span class="dashboard-stat-icon date-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></span><span class="dashboard-stat-copy"><strong id="home-dates-count">—</strong><small>Dates to remember</small></span></article>
-    </div>
-    <p id="home-stats-updated" class="home-stats-note dashboard-updated-note">Updating your shared totals…</p>
-
-    <section class="dashboard-shortcut-section">
-      <div class="dashboard-section-heading"><div><p class="dashboard-section-kicker">PICK UP WHERE YOU LEFT OFF</p><h3>Your space</h3></div><span>Everything stays between you two.</span></div>
-      <div class="dashboard-shortcut-grid">
-        <button class="dashboard-shortcut" type="button" data-space="gallery"><span class="shortcut-icon memory-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></span><span><strong>Our gallery</strong><small>Little moments, kept forever</small></span><b aria-hidden="true">›</b></button>
-        <button class="dashboard-shortcut" type="button" data-space="chat"><span class="shortcut-icon message-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l-1-4.5A7.5 7.5 0 1 1 20 11.5Z"/></svg></span><span><strong>Private chat</strong><small>A place for the everyday</small></span><b aria-hidden="true">›</b></button>
-        <button class="dashboard-shortcut" type="button" data-space="calendar"><span class="shortcut-icon date-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></span><span><strong>Calendar</strong><small>Days worth remembering</small></span><b aria-hidden="true">›</b></button>
-        <button class="dashboard-shortcut" type="button" data-space="notes"><span class="shortcut-icon notes-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></span><span><strong>Shared notes</strong><small>Plans, ideas and small things</small></span><b aria-hidden="true">›</b></button>
-      </div>
-    </section>
-
-    <div class="dashboard-bottom-grid">
-      <section class="dashboard-content-card dates-preview-card">
-        <div class="dashboard-card-heading"><div><p class="dashboard-section-kicker">UP NEXT</p><h3>Dates to remember</h3></div><button class="dashboard-text-link" type="button" data-space="calendar">Open calendar <span aria-hidden="true">↗</span></button></div>
-        <div id="home-upcoming-events" class="home-upcoming-list"><div class="dashboard-empty">Your next special dates will appear here.</div></div>
-        <button id="home-add-event" class="dashboard-add-link" type="button">＋ Add a date</button>
-      </section>
-
-      <section class="dashboard-content-card bucket-preview-card">
-        <div class="dashboard-card-heading"><div><p class="dashboard-section-kicker">A LITTLE TO LOOK FORWARD TO</p><h3>Bucket list</h3></div><button class="dashboard-text-link" type="button" data-space="bucket">See all <span aria-hidden="true">↗</span></button></div>
-        <div id="home-bucket-preview" class="home-bucket-preview"><div class="dashboard-empty">Your shared ideas will appear here.</div></div>
-      </section>
-    </div>
-  </div>
-</section>
-
-<section id="space-calendar" class="space-view calendar-page page" data-page="calendar" hidden>
-          <div class="calendar-toolbar">
-            <div>
-              <p class="space-eyebrow">YOUR DATES, ALL IN ONE PLACE</p>
-              <h2 id="calendar-month-label" class="calendar-month">November 2026</h2>
-            </div>
-            <div class="space-inline">
-              <button id="calendar-prev" class="space-button ghost" type="button" aria-label="Previous month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
-              <button id="calendar-today" class="space-button ghost" type="button">Today</button>
-              <button id="calendar-next" class="space-button ghost" type="button" aria-label="Next month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
-              <button id="calendar-add-event" class="space-button" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg> Add event</button>
-            </div>
-          </div>
-          <div class="calendar-layout">
-            <div class="space-card calendar-grid-wrap">
-              <div class="calendar-weekdays" aria-hidden="true">
-                <span class="calendar-weekday">Sun</span><span class="calendar-weekday">Mon</span><span class="calendar-weekday">Tue</span><span class="calendar-weekday">Wed</span><span class="calendar-weekday">Thu</span><span class="calendar-weekday">Fri</span><span class="calendar-weekday">Sat</span>
-              </div>
-              <div id="calendar-days" class="calendar-days"></div>
-            </div>
-            <aside class="space-card calendar-selected">
-              <p class="space-eyebrow">ON THIS DATE</p>
-              <h3 id="calendar-selected-date">Selected day</h3>
-              <div id="calendar-event-list" class="calendar-event-list"></div>
-            </aside>
-          </div>
-        </section>
-
-<section id="space-storage" class="space-view home-storage-dashboard page" data-page="storage" hidden>
-          <div class="storage-welcome">
-            <div>
-              <p class="storage-eyebrow">SHARED STORAGE</p>
-              <h2>Shared storage, at a glance.</h2>
-              <p>See how your shared files are used and keep your gallery running smoothly.</p>
-            </div>
-            <button id="storage-refresh" class="storage-refresh-button" type="button"><span aria-hidden="true">↻</span> Refresh usage</button>
-          </div>
-          <div class="storage-dashboard-layout">
-            <main class="storage-main-column">
-              <section class="storage-panel storage-categories-panel">
-                <div class="storage-panel-heading">
-                  <div><p class="storage-eyebrow">AT A GLANCE</p><h3>Storage by category</h3></div>
-                  <span id="storage-updated" class="storage-live-label">Waiting for usage data…</span>
-                </div>
-                <div id="storage-category-list" class="storage-category-list"><div class="storage-loading">Loading your storage details…</div></div>
-              </section>
-            </main>
-            <aside class="storage-side-column">
-              <section class="storage-panel storage-database-panel">
-                <div class="storage-panel-heading">
-                  <div><p class="storage-eyebrow">POSTGRESQL</p><h3>Database</h3></div>
-                  <span class="storage-db-symbol">DB</span>
-                </div>
-                <div class="storage-db-total"><strong id="storage-db-used">—</strong><span id="storage-db-limit">of 500 MB</span></div>
-                <div class="storage-capacity-track database-track"><i id="storage-db-bar"></i></div>
-                <p id="storage-db-percent" class="storage-capacity-caption">—</p>
-                <p class="storage-footnote">Database usage is separate from photo and file storage.</p>
-              </section>
-              <section class="storage-panel storage-optimizer-panel">
-                <div class="storage-panel-heading">
-                  <div><p class="storage-eyebrow">GALLERY PERFORMANCE</p><h3>Make your gallery lighter</h3></div>
-                  <span class="storage-optimizer-tag">ORIGINALS PRESERVED</span>
-                </div>
-                <p class="storage-optimizer-intro">Your older photos include some very large files. Create small WebP previews for the gallery while keeping every original photo available in full resolution.</p>
-                <div class="storage-optimizer-stats">
-                  <div><strong id="storage-photo-count">— photos</strong><small>In your albums</small></div>
-                  <div><strong id="storage-video-count">— videos</strong><small>In your albums</small></div>
-                  <div><strong id="storage-preview-count">— previews ready</strong><small>Lightweight image versions</small></div>
-                  <div><strong id="storage-pending-count">Checking…</strong><small>Optimization status</small></div>
-                </div>
-                <progress id="storage-optimization-progress" class="storage-progress" max="100" value="0" hidden></progress>
-                <p id="storage-optimization-status" class="storage-optimization-status" role="status" aria-live="polite">This is a one-time process for photos already uploaded. New photos will get previews automatically.</p>
-                <div class="storage-optimizer-actions">
-                  <button id="storage-optimize-button" class="storage-action-button" type="button" disabled>CHECKING PHOTOS…</button>
-                  <button id="storage-stop-optimization" class="storage-stop-button" type="button" hidden>Pause</button>
-                </div>
-              </section>
-              <p class="storage-privacy-note"><span aria-hidden="true">✦</span> Private storage · Only shared-space members can see these details.</p>
-            </aside>
-          </div>
-        </section>
-
-
-
-
-        <section id="space-bucket" class="space-view page" data-page="bucket" hidden>
-          <article class="space-card bucket-hero">
-            <p class="space-eyebrow">PLANS YOU'RE KEEPING TOGETHER</p>
-            <h2>A list of things to look forward to.</h2>
-            <p class="space-muted">Big plans, small plans, and everything you'd like to do together. Add an item and check it off when it's done.</p>
-            <div class="bucket-progress-heading">
-              <strong id="bucket-progress-label">0% complete</strong>
-              <span id="bucket-progress-note">0 of 0 completed</span>
-            </div>
-            <div class="bucket-progress-track" role="progressbar" aria-label="Bucket list progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bucket-progress">
-              <span id="bucket-progress-fill"></span>
-            </div>
-          </article>
-
-          <div class="bucket-layout">
-            <article class="space-card bucket-main">
-              <div class="bucket-section-heading">
-                <div>
-                  <p class="space-eyebrow">YOUR SHARED LIST</p>
-                  <h2>Still to do</h2>
-                </div>
-                <span id="bucket-count-open" class="bucket-section-count">0</span>
-              </div>
-              <form id="bucket-form" class="task-add-form">
-                <input id="bucket-title" type="text" maxlength="160" placeholder="Add something you'd like to do…" aria-label="New bucket list item" required>
-                <button class="space-button" type="submit">Add item</button>
-              </form>
-              <div id="bucket-active-list" class="task-list" aria-live="polite"></div>
+      <main class="content" id="main-content">
+        <section class="page active" data-page="home">
+          <div class="welcome-row"><div><p class="eyebrow">JUST THE TWO OF YOU</p><h2>Every little thing, <em>in one place.</em></h2><p class="muted welcome-copy">A quiet corner for your conversations, memories and plans.</p></div><div class="welcome-date" id="today-label"></div></div>
+          <div class="hero-grid">
+            <article class="together-card">
+              <div class="hero-card-top"><span class="hero-kicker">SINCE THE BEGINNING</span><span class="sparkle-mark">✦</span></div>
+              <div class="together-label">You &amp; My Partner</div>
+              <div class="timer-row"><div><strong id="timer-days">12</strong><span>days</span></div><div class="timer-separator">:</div><div><strong id="timer-hours">00</strong><span>hours</span></div><div class="timer-separator">:</div><div><strong id="timer-minutes">00</strong><span>minutes</span></div><div class="timer-separator">:</div><div><strong id="timer-seconds">00</strong><span>seconds</span></div></div>
+              <div class="hero-foot"><span>Since 22 November 2026</span><span class="heart-line">♥</span></div>
             </article>
-
-            <article class="space-card bucket-completed">
-              <div class="bucket-section-heading">
-                <div>
-                  <p class="space-eyebrow">LOOK WHAT YOU'VE DONE</p>
-                  <h2>Completed</h2>
-                </div>
-                <span id="bucket-count-done" class="bucket-section-count">0</span>
-              </div>
-              <div id="bucket-completed-list" class="task-list" aria-live="polite"></div>
-              <p class="bucket-completed-note">Finished items stay here, so you can look back at what you've ticked off.</p>
+            <article class="storage-card panel">
+              <div class="section-top"><div><p class="eyebrow">YOUR LITTLE ARCHIVE</p><h3>Storage at a glance</h3></div><button class="text-link" data-nav="storage">Details ↗</button></div>
+              <div class="storage-preview"><div class="storage-ring" id="storage-ring"><div><strong id="storage-percent">0%</strong><small>used</small></div></div><div class="storage-info"><strong id="storage-used">0 KB</strong><span>of 1 GB</span><div class="storage-legend"><span><i class="legend-dot blue"></i> Photos &amp; videos</span><span><i class="legend-dot pink"></i> Voice &amp; other files</span></div></div></div>
+              <div class="thin-progress"><span id="storage-bar" style="width:0%"></span></div>
             </article>
           </div>
-          <p id="bucket-total" class="bucket-total-note">0 things on your list</p>
-        </section>
-        <section id="space-gallery" class="space-view page" data-page="gallery" hidden>
-          <article class="space-card">
-            <p class="space-eyebrow">PRIVATE MEMORY SHELF</p>
-            <h2>Keep the moments you want to revisit.</h2>
-            <p class="space-muted" style="margin:7px 0 18px;font-size:13px">Keep photos and videos together in the same albums. Every memory keeps its own date.</p>
-
-            <section id="gallery-album-overview" class="gallery-album-overview">
-              <div class="gallery-album-header">
-                <div>
-                  <p class="space-eyebrow">YOUR LITTLE ARCHIVE</p>
-                  <p class="space-muted" style="margin:4px 0 0;font-size:12px">Every album keeps its own collection of days.</p>
-                </div>
-                <button id="gallery-album-create" class="space-button" type="button">+ New album</button>
-              </div>
-              <div id="gallery-albums" class="gallery-albums" aria-label="Memory albums"></div>
-            </section>
-
-            <section id="gallery-album-detail" class="gallery-album-detail" hidden>
-              <div class="gallery-detail-top">
-                <button id="gallery-back-to-albums" class="gallery-back-button" type="button">
-                  <span aria-hidden="true">←</span> All albums
-                </button>
-                <span class="gallery-detail-kicker">A SHARED ARCHIVE · PERSONAL MEMORIES</span>
-              </div>
-              <div class="gallery-detail-heading">
-                <div class="gallery-detail-copy">
-                  <p class="space-eyebrow">A COLLECTION OF LITTLE MOMENTS</p>
-                  <h2 id="gallery-detail-title">Album title</h2>
-                  <p id="gallery-detail-description" class="space-muted"></p>
-                  <span id="gallery-detail-count" class="gallery-detail-count"></span>
-                </div>
-                <div class="gallery-detail-actions">
-                  <button id="gallery-detail-edit" class="space-button ghost" type="button">Edit</button>
-                  <button id="gallery-add-photos" class="space-button" type="button">+ Add media</button>
-                </div>
-              </div>
-
-              <div id="gallery-upload" class="gallery-upload" hidden>
-                <label class="space-field">Default memory date
-                  <input id="gallery-date" type="date" required>
-                </label>
-                <label class="space-field">Caption (optional)
-                  <input id="gallery-caption" type="text" maxlength="180" placeholder="A little note for these memories">
-                </label>
-                <div class="space-inline">
-                  <input id="gallery-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,video/x-m4v,.mov,.mp4,.m4v,.webm" multiple hidden>
-                  <button id="gallery-select" class="space-button secondary" type="button">Choose photos or videos</button>
-                  <button id="gallery-upload-submit" class="space-button" type="button" disabled>Save memories</button>
-                  <button id="gallery-upload-cancel" class="space-button ghost" type="button">Cancel</button>
-                  <span id="gallery-file-count" class="space-muted" style="font-size:10px">No photos selected</span>
-                </div>
-                <div id="gallery-file-queue" class="gallery-file-queue" hidden></div>
-                <progress id="gallery-upload-progress" class="gallery-upload-progress" max="100" value="0" hidden></progress>
-                <p id="gallery-upload-status" class="gallery-upload-status" role="status" aria-live="polite"></p>
-                <p class="gallery-upload-help">Photos up to 12 MB · Videos up to 50 MB · MP4, MOV, M4V or WebM.</p>
-              </div>
-
-              <div class="gallery-media-filters" role="group" aria-label="Filter album memories">
-                <button type="button" class="gallery-media-filter active" data-gallery-filter="all" aria-pressed="true">All</button>
-                <button type="button" class="gallery-media-filter" data-gallery-filter="image" aria-pressed="false">Photos</button>
-                <button type="button" class="gallery-media-filter" data-gallery-filter="video" aria-pressed="false">Videos</button>
-              </div>
-              <div class="gallery-tools">
-                <label class="space-field">Find a memory
-                  <input id="gallery-search" type="search" placeholder="Search captions or dates">
-                </label>
-                <label class="space-field">Year
-                  <select id="gallery-year"><option value="">All years</option></select>
-                </label>
-                <label class="space-field">Month
-                  <select id="gallery-month">
-                    <option value="">Any month</option>
-                    <option value="01">January</option><option value="02">February</option><option value="03">March</option><option value="04">April</option>
-                    <option value="05">May</option><option value="06">June</option><option value="07">July</option><option value="08">August</option>
-                    <option value="09">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option>
-                  </select>
-                </label>
-                <p id="gallery-count" class="gallery-count">0 photos</p>
-              </div>
-              <div id="gallery-grid" class="gallery-grid"></div>
-              <div class="gallery-pagination">
-                <span id="gallery-loaded-count" class="gallery-loaded-count">SHOWING 0 OF 0 PHOTOS</span>
-                <button id="gallery-load-more" class="space-button secondary gallery-load-more" type="button" hidden>LOAD MORE PHOTOS</button>
-              </div>
-            </section>
-          </article>
-        </section>
-        <section id="space-voices" class="space-view page" data-page="voices" hidden>
-          <article class="space-card voice-library-intro">
-            <p class="space-eyebrow">KEEP THE LITTLE VOICES</p>
-            <h2>A place for the sounds you want to keep.</h2>
-            <p class="space-muted" style="margin:7px 0 18px;font-size:13px">Save voice messages from chat using their message options, or upload audio files here. Both of you can listen whenever you like.</p>
-            <div class="voice-upload">
-              <label class="space-field">Recording date
-                <input id="voice-date" type="date" required>
-              </label>
-              <label class="space-field">Title (optional)
-                <input id="voice-title" type="text" maxlength="120" placeholder="Give this recording a name">
-              </label>
-              <label class="space-field">Whose voice is it?
-                <select id="voice-owner" required>
-                  <option value="">Choose a collection</option>
-                  <option value="husband">Voices by husband</option>
-                  <option value="princess">Voices by princess</option>
-                </select>
-              </label>
-              <div class="space-inline">
-                <input id="voice-file" type="file" accept="audio/*,.webm,.ogg,.m4a,.mp3,.aac,.wav,.flac" multiple hidden>
-                <button id="voice-select" class="space-button secondary" type="button">Choose recordings</button>
-                <button id="voice-upload" class="space-button" type="button" disabled>Save recordings</button>
-                <span id="voice-file-count" class="space-muted" style="font-size:10px">No recordings selected</span>
-              </div>
-            </div>
-
-            <div class="voice-tools">
-              <label class="space-field">Search recordings
-                <input id="voice-search" type="search" placeholder="Search titles or dates">
-              </label>
-              <label class="space-field">Year
-                <select id="voice-year"><option value="">All years</option></select>
-              </label>
-              <label class="space-field">Month
-                <select id="voice-month">
-                  <option value="">Any month</option>
-                  <option value="01">January</option><option value="02">February</option><option value="03">March</option><option value="04">April</option>
-                  <option value="05">May</option><option value="06">June</option><option value="07">July</option><option value="08">August</option>
-                  <option value="09">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option>
-                </select>
-              </label>
-              <p id="voice-count" class="gallery-count">0 recordings</p>
-            </div>
-
-            <div class="voice-library-sections">
-              <section class="voice-library-section" aria-labelledby="voice-husband-heading">
-                <div class="voice-library-section-head">
-                  <div>
-                    <h3 id="voice-husband-heading">Voices by husband</h3>
-                    <p>Recordings saved in husband's collection.</p>
-                  </div>
-                  <span id="voice-husband-count" class="gallery-count">0 recordings</span>
-                </div>
-                <div id="voice-grid-husband" class="voice-library-grid"></div>
-              </section>
-
-              <section class="voice-library-section" aria-labelledby="voice-princess-heading">
-                <div class="voice-library-section-head">
-                  <div>
-                    <h3 id="voice-princess-heading">Voices by princess</h3>
-                    <p>Recordings saved in princess's collection.</p>
-                  </div>
-                  <span id="voice-princess-count" class="gallery-count">0 recordings</span>
-                </div>
-                <div id="voice-grid-princess" class="voice-library-grid"></div>
-              </section>
-
-              <section id="voice-unassigned-section" class="voice-library-section voice-unassigned-section" aria-labelledby="voice-unassigned-heading" hidden>
-                <div class="voice-library-section-head">
-                  <div>
-                    <h3 id="voice-unassigned-heading">Needs a category</h3>
-                    <p>Assign older recordings to one of the two collections.</p>
-                  </div>
-                </div>
-                <div id="voice-grid-unassigned" class="voice-library-grid"></div>
-              </section>
-            </div>
-          </article>
-        </section>
-
-        
-
-        
-
-
-        <section id="space-stickers" class="space-view stickers-page page" data-page="stickers" hidden>
-          <div class="sticker-page-heading">
-            <div>
-              <p class="space-eyebrow">A LITTLE EXTRA PERSONALITY</p>
-              <h2>Our stickers</h2>
-              <p class="space-muted">Keep your favourites together and easy to find in chat.</p>
-            </div>
-            <div class="sticker-page-actions">
-              <button id="stickers-add" class="space-button" type="button">＋ Add sticker</button>
-              <input id="stickers-file-input" type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
-            </div>
+          <div class="stats-row">
+            <article class="stat-card"><span class="stat-icon blue-bg">▧</span><div><strong id="stat-photos">56</strong><span>Memories saved</span></div></article>
+            <article class="stat-card"><span class="stat-icon pink-bg">◌</span><div><strong id="stat-messages">2,296</strong><span>Messages shared</span></div></article>
+            <article class="stat-card"><span class="stat-icon lilac-bg">♫</span><div><strong id="stat-voices">8</strong><span>Voices kept close</span></div></article>
+            <article class="stat-card"><span class="stat-icon cream-bg">✦</span><div><strong id="stat-events">2</strong><span>Dates to remember</span></div></article>
           </div>
-          <div id="stickers-category-tabs" class="sticker-page-tabs" role="group" aria-label="Sticker collections"></div>
-          <p id="stickers-page-status" class="sticker-page-status" role="status" aria-live="polite">Your shared stickers will appear here.</p>
-          <div id="stickers-page-grid" class="sticker-page-grid" aria-live="polite"></div>
-        </section>
-
-        <section id="space-search" class="space-view page" data-page="search" hidden>
-          <article class="space-card tool-search-card">
-            <p class="space-eyebrow">FIND SOMETHING AGAIN</p>
-            <h2>Search your little world.</h2>
-            <p class="space-muted" style="margin:7px 0 18px;font-size:13px">Look through messages, photo captions, shared notes, calendar dates and people.</p>
-            <form id="global-search-form" class="global-search-form">
-              <label class="space-field search-query-field">Search
-                <input id="global-search-input" type="search" maxlength="100" placeholder="Try a word, name, place or memory..." autocomplete="off">
-              </label>
-              <label class="space-field">In
-                <select id="global-search-kind">
-                  <option value="all">Everything</option>
-                  <option value="messages">Messages</option>
-                  <option value="photos">Photo captions</option>
-                  <option value="notes">Shared notes</option>
-                  <option value="dates">Calendar dates</option>
-                  <option value="people">People</option>
-                </select>
-              </label>
-              <button class="space-button" type="submit">Search</button>
-            </form>
-          </article>
-          <div class="tool-results-head">
-            <span id="global-search-count" class="gallery-count">Search results will appear here.</span>
-            <div class="space-inline"><button id="global-search-clear" class="space-button ghost" type="button">Clear</button><button id="global-search-close" class="space-button ghost" type="button">Close</button></div>
+          <div class="section-heading"><div><p class="eyebrow">PICK UP WHERE YOU LEFT OFF</p><h3>Your space</h3></div><span class="muted small">Everything stays between you two.</span></div>
+          <div class="quick-grid">
+            <button class="quick-card" data-nav="gallery"><span class="quick-art gallery-art">▧</span><span><strong>Our gallery</strong><small>Little moments, kept forever</small></span><b>↗</b></button>
+            <button class="quick-card" data-nav="chat"><span class="quick-art chat-art">◌</span><span><strong>Private chat</strong><small>A place for the everyday</small></span><b>↗</b></button>
+            <button class="quick-card" data-nav="calendar"><span class="quick-art calendar-art">▦</span><span><strong>Calendar</strong><small>Days worth remembering</small></span><b>↗</b></button>
+            <button class="quick-card" data-nav="notes"><span class="quick-art notes-art">▤</span><span><strong>Shared notes</strong><small>Plans, ideas and small things</small></span><b>↗</b></button>
           </div>
-          <div id="global-search-results" class="tool-results"></div>
-        </section>
-
-        <section id="space-saved" class="space-view page" data-page="saved" hidden>
-          <article class="space-card">
-            <p class="space-eyebrow">KEEP THE IMPORTANT BITS</p>
-            <h2>Your saved messages.</h2>
-            <p class="space-muted" style="margin:7px 0 16px;font-size:13px">Only you can see your saved list. Pin the messages you want to keep at the top.</p>
-            <div id="saved-message-count" class="gallery-count">Loading saved messages…</div>
-          </article>
-          <div id="saved-message-list" class="saved-message-list"></div>
-        </section>
-
-        <section id="space-notes" class="space-view page" data-page="notes" hidden>
-          <article class="space-card notes-intro">
-            <div>
-              <p class="space-eyebrow">A SHARED LITTLE NOTEBOOK</p>
-              <h2>Things worth writing down.</h2>
-              <p class="space-muted" style="margin:7px 0 0;font-size:13px">Plans, ideas, lists, links and reminders. Both of you can add and edit these notes.</p>
-            </div>
-            <button id="note-add" class="space-button" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg> New note</button>
-          </article>
-          <div id="notes-list" class="notes-grid"></div>
-        </section>
-
-        <section id="space-export" class="space-view page" data-page="export" hidden>
-          <div class="export-layout">
-            <article class="space-card export-intro-card">
-              <p class="space-eyebrow">YOUR DATA · YOUR CHOICE</p>
-              <h2>Choose what goes into your ZIP.</h2>
-              <p class="space-muted">Pick the sections you want, then set an optional date range. Leave both dates empty to include all dates.</p>
-            </article>
-
-            <form id="export-form" class="space-card export-config-card">
-              <div class="export-picker-head">
-                <div>
-                  <p class="space-eyebrow">INCLUDE</p>
-                  <h3>What should be exported?</h3>
-                  <p id="export-selection-count" class="space-muted">9 sections selected</p>
-                </div>
-                <label class="export-select-all"><input id="export-select-all" type="checkbox" checked> <span>Select all</span></label>
-              </div>
-
-              <div class="export-category-grid">
-                <label class="export-choice">
-                  <input type="checkbox" name="export-category" value="account" checked>
-                  <span><strong>Account &amp; profiles</strong><small>Profile details, membership, avatars and profile music.</small></span>
-                </label>
-                <label class="export-choice">
-                  <input type="checkbox" name="export-category" value="chat" checked>
-                  <span><strong>Chats &amp; messages</strong><small>Messages, reactions, photos and voice-message attachments.</small></span>
-                </label>
-                <label class="export-choice">
-                  <input type="checkbox" name="export-category" value="calendar" checked>
-                  <span><strong>Calendar &amp; Bucket List</strong><small>Calendar events, shared list items, and older archived planning records.</small></span>
-                </label>
-                <label class="export-choice">
-                  <input type="checkbox" name="export-category" value="gallery" checked>
-                  <span><strong>Photo gallery</strong><small>Captions, dates and the original photo files.</small></span>
-                </label>
-                <label class="export-choice">
-                  <input type="checkbox" name="export-category" value="voice" checked>
-                  <span><strong>Voice library</strong><small>Saved voice notes and their audio files.</small></span>
-                </label>
-                <label class="export-choice">
-                  <input type="checkbox" name="export-category" value="checkins" checked>
-                  <span><strong>Archived check-in data</strong><small>Older mood, energy, highlight and note records kept for your backup.</small></span>
-                </label>
-                <label class="export-choice">
-                  <input type="checkbox" name="export-category" value="notes" checked>
-                  <span><strong>Shared notes</strong><small>Notebook titles, content and dates.</small></span>
-                </label>
-                <label class="export-choice">
-                  <input type="checkbox" name="export-category" value="saved" checked>
-                  <span><strong>Saved messages</strong><small>Your saved and pinned messages, with their content.</small></span>
-                </label>
-                <label class="export-choice">
-                  <input type="checkbox" name="export-category" value="stickers" checked>
-                  <span><strong>Custom stickers</strong><small>Your sticker list and the sticker image files.</small></span>
-                </label>
-              </div>
-
-              <div class="export-date-panel">
-                <div>
-                  <p class="space-eyebrow">OPTIONAL DATE RANGE</p>
-                  <h3>Export records between two dates.</h3>
-                  <p class="space-muted">Both dates are included. Each section uses its own date, such as the message date, event date, photo date or check-in date. Files attached to selected records are included too. Current profile details are included whenever Account &amp; profiles is selected.</p>
-                </div>
-                <div class="export-date-grid">
-                  <label class="export-date-field"><span>From</span><input id="export-from" type="date"></label>
-                  <label class="export-date-field"><span>To</span><input id="export-to" type="date"></label>
-                </div>
-              </div>
-
-              <div class="export-privacy-note">
-                <strong>Private by design</strong>
-                <span>The ZIP is assembled in this browser. Nothing is deleted or uploaded by this export. Keep the file somewhere private.</span>
-              </div>
-
-              <div class="export-submit-row">
-                <button id="export-data-btn" class="space-button" type="submit">Create ZIP archive</button>
-              </div>
-              <progress id="export-progress" max="100" value="0" hidden></progress>
-              <p id="export-status" class="export-status" role="status" aria-live="polite"></p>
-            </form>
+          <div class="dashboard-bottom">
+            <article class="panel mini-list-panel"><div class="section-top"><div><p class="eyebrow">UP NEXT</p><h3>Dates to remember</h3></div><button class="text-link" data-nav="calendar">Open calendar ↗</button></div><div id="upcoming-events" class="upcoming-list"></div></article>
+            <article class="panel mini-list-panel"><div class="section-top"><div><p class="eyebrow">A LITTLE TO LOOK FORWARD TO</p><h3>Bucket list</h3></div><button class="text-link" data-nav="bucket">See all ↗</button></div><div id="home-bucket-list" class="bucket-preview-list"></div></article>
           </div>
         </section>
 
-        
+        <section class="page" data-page="calendar">
+          <div class="page-intro"><div><p class="eyebrow">THE IMPORTANT DAYS</p><h2>Our calendar</h2><p class="muted">Keep birthdays, anniversaries and little milestones in sight.</p></div><button class="primary-button" id="add-event">＋ Add date</button></div>
+          <div class="calendar-layout"><article class="panel calendar-panel"><div class="calendar-toolbar"><button class="icon-button" id="month-prev" aria-label="Previous month">‹</button><h3 id="calendar-month">December 2026</h3><button class="icon-button" id="month-next" aria-label="Next month">›</button><button class="today-button" id="month-today">Today</button></div><div class="calendar-weekdays"><span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span></div><div class="calendar-days" id="calendar-days"></div></article><aside class="panel selected-day-panel"><p class="eyebrow">YOUR DATES</p><h3 id="selected-date-title">December 4</h3><p class="muted small" id="selected-date-subtitle">Friday · 2026</p><div id="calendar-event-list" class="event-list"></div><div class="calendar-legend"><span><i class="legend-dot blue"></i> Your side</span><span><i class="legend-dot pink"></i> Partner's side</span></div></aside></div>
+        </section>
 
-      </div>
+        <section class="page" data-page="storage">
+          <div class="page-intro"><div><p class="eyebrow">KEEP IT LIGHT</p><h2>Shared storage</h2><p class="muted">A clear view of what your memories take up.</p></div><button class="secondary-button" id="refresh-storage">↻ Refresh</button></div>
+          <div class="storage-summary-grid"><article class="panel storage-big-card"><div class="big-ring" id="big-storage-ring"><div><strong id="big-storage-percent">0%</strong><span>used</span></div></div><div><p class="eyebrow">TOTAL SPACE</p><h2 id="big-storage-used">0 KB <small>of 1 GB</small></h2><p class="muted small" id="storage-note">Live usage from your shared Supabase storage. The project database is measured separately.</p></div></article><article class="panel storage-file-card"><p class="eyebrow">YOUR LIBRARY</p><div class="storage-file-line"><span>Photos</span><strong id="storage-photo-count">0 items</strong></div><div class="thin-progress"><span id="storage-photos-bar" style="width:0%"></span></div><div class="storage-file-line"><span>Videos</span><strong id="storage-video-count">0 items</strong></div><div class="thin-progress pink-progress"><span id="storage-video-bar" style="width:0%"></span></div><div class="storage-file-line"><span>Voice recordings</span><strong id="voice-storage-count">0 items</strong></div><div class="thin-progress lilac-progress"><span id="storage-other-bar" style="width:0%"></span></div></article></div>
+          <article class="panel performance-card"><div class="performance-icon">✦</div><div><h3>Made to stay fast</h3><p class="muted">The new layout uses small previews, loads one album at a time and avoids loading every full-size photo at once.</p></div><span class="performance-tag">Lightweight design</span></article>
+          <div class="page-note"><strong>About your storage</strong><span>File storage is read from your shared Supabase buckets. Database usage is tracked separately by Supabase.</span></div>
+        </section>
 
-    </main>
-        <div id="mobile-more-menu" class="mobile-more-menu" hidden>
-      <button type="button" data-space="calendar">Calendar</button>
-      <button type="button" data-space="bucket">Bucket list</button>
-      <button type="button" data-space="voices">Voice library</button>
-      <button type="button" data-space="stickers">Stickers</button>
-      <button type="button" data-space="saved">Saved messages</button>
-      <button type="button" data-space="notes">Shared notes</button>
-      <button type="button" data-space="storage">Storage</button>
-      <button type="button" data-space="export">Export backup</button>
+        <section class="page" data-page="bucket">
+          <div class="page-intro"><div><p class="eyebrow">SOMEDAY, TOGETHER</p><h2>Our bucket list</h2><p class="muted">Little plans and big adventures, in one shared list.</p></div><button class="primary-button" id="add-bucket">＋ Add an idea</button></div>
+          <div class="bucket-progress-card panel"><div><p class="eyebrow">A COLLECTION OF PLANS</p><h3><span id="bucket-done-count">2</span> of <span id="bucket-total-count">6</span> done</h3></div><div class="bucket-progress"><span id="bucket-progress-fill" style="width:33%"></span></div><span class="muted small" id="bucket-progress-caption">One little thing at a time.</span></div>
+          <div class="bucket-section"><div class="section-heading"><h3>Still to do</h3><span class="muted small" id="bucket-open-label">4 ideas</span></div><div id="bucket-open-list" class="bucket-list"></div></div>
+          <div class="bucket-section"><div class="section-heading"><h3>Already happened</h3><span class="muted small" id="bucket-complete-label">2 memories</span></div><div id="bucket-complete-list" class="bucket-list completed-list"></div></div>
+        </section>
+
+        <section class="page" data-page="gallery">
+          <div class="page-intro"><div><p class="eyebrow">A HOME FOR YOUR MEMORIES</p><h2 id="gallery-heading">Our gallery</h2><p class="muted" id="gallery-subtitle">Organised into albums, so the good moments are easy to find.</p></div><div class="page-actions"><button class="secondary-button" id="create-album">＋ New album</button><button class="primary-button" id="upload-photo">↑ Add photos</button><input type="file" id="gallery-file-input" accept="image/*,video/*" multiple hidden></div></div>
+          <div id="gallery-album-view"><div class="gallery-toolbar"><div class="gallery-filter"><button class="filter-chip active" data-gallery-filter="all">All albums</button><button class="filter-chip" data-gallery-filter="recent">Recently updated</button></div><span class="muted small" id="gallery-total-label">3 albums · 56 memories</span></div><div id="album-grid" class="album-grid"></div></div>
+          <div id="gallery-detail-view" hidden><div class="album-detail-toolbar"><button class="back-link" id="gallery-back">← All albums</button><div><h3 id="album-detail-title">Everyday moments</h3><p class="muted small" id="album-detail-description"></p></div><button class="secondary-button" id="edit-album">Edit album</button></div><div id="photo-grid" class="photo-grid"></div><div class="empty-state" id="empty-album" hidden><div class="empty-icon">▧</div><strong>Nothing here just yet</strong><p>Add the first memory to this album.</p><button class="primary-button" id="empty-upload">Add photos</button></div></div>
+        </section>
+
+        <section class="page" data-page="voices">
+          <div class="page-intro"><div><p class="eyebrow">THE SOUNDS YOU WANT TO KEEP</p><h2>Voice library</h2><p class="muted">Little reminders of each other's voices.</p></div><div class="page-actions"><button class="primary-button" id="upload-voice">↑ Add recording</button><input type="file" id="voice-file-input" accept="audio/*" hidden></div></div>
+          <div class="voice-grid"><article class="panel voice-panel"><div class="voice-panel-head"><span class="voice-symbol blue-bg">♫</span><div><h3>Voices by husband</h3><p class="muted small">Warm reminders from him</p></div><span class="voice-count" id="husband-voice-count">0</span></div><div id="husband-voice-list" class="voice-list"></div></article><article class="panel voice-panel"><div class="voice-panel-head"><span class="voice-symbol pink-bg">♫</span><div><h3>Voices by princess</h3><p class="muted small">Little pieces of her voice</p></div><span class="voice-count" id="princess-voice-count">0</span></div><div id="princess-voice-list" class="voice-list"></div></article></div>
+          <article class="panel unassigned-panel" id="unassigned-panel" hidden><h3>Needs a collection</h3><div id="unassigned-voice-list" class="voice-list"></div></article>
+        </section>
+
+        <section class="page" data-page="stickers">
+          <div class="page-intro"><div><p class="eyebrow">A LITTLE EXTRA PERSONALITY</p><h2>Our stickers</h2><p class="muted">Keep your favourites tidy and easy to find in chat.</p></div><div class="page-actions"><button class="primary-button" id="add-sticker">↑ Add sticker</button><input type="file" id="sticker-file-input" accept="image/png,image/webp,image/gif,image/jpeg" hidden></div></div>
+          <div class="sticker-tabs" id="sticker-tabs"><button class="filter-chip active" data-sticker-category="all">All</button><button class="filter-chip" data-sticker-category="husband">The husband</button><button class="filter-chip" data-sticker-category="wife">The wife</button><button class="filter-chip" data-sticker-category="us">Us</button><button class="filter-chip" data-sticker-category="other">Other</button></div>
+          <div id="sticker-grid" class="sticker-grid"></div>
+        </section>
+
+        <section class="page chat-page" data-page="chat">
+          <div class="chat-layout panel"><aside class="chat-sidebar"><div class="chat-search"><span>⌕</span><input id="chat-filter" placeholder="Find a message..."></div><div class="conversation-card active"><span class="avatar avatar-pink">P</span><span><strong>My Partner</strong><small>Our private conversation</small></span><i class="online-dot"></i></div></aside><section class="chat-main"><div class="chat-conversation-head"><span class="avatar avatar-pink">P</span><div><strong>My Partner</strong><small>Only you two can see this</small></div><button class="icon-button" id="chat-info" aria-label="Conversation details">···</button></div><div class="chat-messages" id="chat-messages" aria-live="polite"></div><div class="chat-compose"><div class="compose-tools"><button class="icon-button" id="chat-sticker-button" title="Send a sticker">✳</button><button class="icon-button" id="chat-photo-button" title="Attach a photo">＋</button><button class="icon-button" id="chat-audio-button" title="Attach an audio message">♫</button><input type="file" id="chat-image-input" accept="image/*" hidden><input type="file" id="chat-audio-input" accept="audio/*" hidden></div><input id="chat-message-input" type="text" placeholder="Write something sweet…" maxlength="1200"><button class="send-button" id="send-message" aria-label="Send message">↑</button></div></section></div>
+          <p class="local-data-note"><span class="status-dot"></span> Messages are private and shared between your two accounts.</p>
+        </section>
+
+        <section class="page" data-page="saved">
+          <div class="page-intro"><div><p class="eyebrow">KEEP THE ONES THAT MATTER</p><h2>Saved messages</h2><p class="muted">Little things you might want to come back to.</p></div><span class="count-pill" id="saved-count">0 saved</span></div>
+          <div class="saved-list" id="saved-list"></div><div class="empty-state" id="saved-empty" hidden><div class="empty-icon">♡</div><strong>No saved messages yet</strong><p>Save a message from your chat and it will be kept here.</p><button class="secondary-button" data-nav="chat">Go to chat</button></div>
+        </section>
+
+        <section class="page" data-page="notes">
+          <div class="page-intro"><div><p class="eyebrow">THOUGHTS, PLANS AND LITTLE DETAILS</p><h2>Shared notes</h2><p class="muted">A notebook for things you both want to remember.</p></div><button class="primary-button" id="add-note">＋ New note</button></div>
+          <div id="notes-grid" class="notes-grid"></div><div class="empty-state" id="notes-empty" hidden><div class="empty-icon">▤</div><strong>Your notebook is waiting</strong><p>Create a note for your first shared idea.</p></div>
+        </section>
+
+        <section class="page" data-page="export">
+          <div class="page-intro"><div><p class="eyebrow">A COPY OF YOUR LITTLE WORLD</p><h2>Export backup</h2><p class="muted">Choose the parts you want in your local archive.</p></div></div>
+          <form class="panel export-panel" id="export-form"><div class="export-heading"><div><h3>What should be included?</h3><p class="muted small">Create a ZIP of the selected records and metadata. Media files remain safely stored in your private Supabase buckets.</p></div><button class="text-link" type="button" id="select-all-export">Select all</button></div><div class="export-check-grid"><label class="export-check"><input type="checkbox" name="export" value="messages" checked><span><b>Chat &amp; saved messages</b><small>Messages, reactions and saved items.</small></span></label><label class="export-check"><input type="checkbox" name="export" value="gallery" checked><span><b>Gallery &amp; albums</b><small>Album names, captions and dates.</small></span></label><label class="export-check"><input type="checkbox" name="export" value="calendar" checked><span><b>Calendar events</b><small>Birthdays and shared dates.</small></span></label><label class="export-check"><input type="checkbox" name="export" value="voices" checked><span><b>Voice library</b><small>Recording details and categories.</small></span></label><label class="export-check"><input type="checkbox" name="export" value="notes" checked><span><b>Shared notes</b><small>Titles, content and dates.</small></span></label><label class="export-check"><input type="checkbox" name="export" value="stickers" checked><span><b>Stickers &amp; bucket list</b><small>Your categories and saved ideas.</small></span></label></div><div class="export-date-row"><div><b>Optional date range</b><p class="muted small">Leave blank to include all matching records.</p></div><div class="date-inputs"><label>From<input id="export-from" type="date"></label><label>To<input id="export-to" type="date"></label></div></div><div class="privacy-note"><span>♧</span><div><b>Private by design</b><small>The archive is created in your browser. Your shared records remain unchanged.</small></div></div><div class="export-submit"><button class="primary-button" type="submit">↓ Create ZIP archive</button><span class="muted small" id="export-status">Ready when you are.</span></div></form>
+        </section>
+      </main>
+      <footer class="app-footer"><span>lovers<span class="brand-period">.</span> <span class="muted">A little space, just for two.</span></span><span>Private · shared between your two accounts</span></footer>
     </div>
-  <nav class="mobile-space-nav" aria-label="Shared space pages">
-    <button type="button" data-space="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
-    <button type="button" data-space="gallery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg><span>Gallery</span></button>
-    <button type="button" data-space="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l-1-4.5A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8 11h8M8 14h5"/></svg><span>Chat</span></button>
-    <button id="mobile-more-toggle" type="button" aria-expanded="false" aria-controls="mobile-more-menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span>More</span></button>
-  </nav>
-  
   </div>
 
+  <nav class="mobile-bottom-nav" aria-label="Mobile navigation"><button class="active" data-nav="home"><span>⌂</span>Home</button><button data-nav="gallery"><span>▧</span>Gallery</button><button data-nav="chat"><span>◌</span>Chat</button><button id="mobile-more"><span>···</span>More</button></nav>
+  <div class="mobile-more-sheet" id="mobile-more-sheet" hidden><button data-nav="calendar">Calendar</button><button data-nav="bucket">Bucket list</button><button data-nav="voices">Voice library</button><button data-nav="stickers">Stickers</button><button data-nav="saved">Saved messages</button><button data-nav="notes">Shared notes</button><button data-nav="storage">Storage</button><button data-nav="export">Export backup</button></div>
 
-  <dialog id="event-dialog" class="space-dialog">
-    <form id="event-form">
-      <h2>Add a date to remember</h2>
-      <label class="space-field">Event name
-        <input id="event-title" type="text" maxlength="100" placeholder="Give this day a name" required>
-      </label>
-      <label class="space-field">Date
-        <input id="event-date" type="date" required>
-      </label>
-      <label class="space-field">A note (optional)
-        <textarea id="event-description" maxlength="500" placeholder="Why is this day special?"></textarea>
-      </label>
-      <label class="space-field">Event colour
-        <select id="event-color" aria-label="Choose event colour">
-          <option value="#2f6bff">Blue</option>
-          <option value="#ff2e9a">Pink</option>
-        </select>
-      </label>
-      <label class="space-check"><input id="event-repeat" type="checkbox"> Repeat this date every year</label>
-      <div class="space-dialog-actions">
-        <button id="event-close" class="space-button ghost" type="button">Cancel</button>
-        <button class="space-button" type="submit">Save date</button>
-      </div>
-    </form>
-  </dialog>
-
-  <dialog id="gallery-caption-dialog" class="space-dialog">
-    <form id="gallery-caption-form">
-      <h2>Edit photo caption</h2>
-      <label class="space-field">Caption
-        <input id="gallery-caption-input" type="text" maxlength="180" placeholder="Write a caption for this memory">
-      </label>
-      <div class="space-dialog-actions">
-        <button id="gallery-caption-cancel" class="space-button ghost" type="button">Cancel</button>
-        <button class="space-button" type="submit">Save caption</button>
-      </div>
-    </form>
-  </dialog>
-
-
-  <dialog id="note-dialog" class="space-dialog">
-    <form id="note-form">
-      <h2 id="note-dialog-title">New shared note</h2>
-      <label class="space-field">Title
-        <input id="note-title" type="text" maxlength="120" placeholder="Give this note a name" required>
-      </label>
-      <label class="space-field">Note
-        <textarea id="note-content" maxlength="12000" rows="8" placeholder="Write your plans, ideas, lists or anything you want to keep..." style="min-height:180px"></textarea>
-      </label>
-      <div class="space-dialog-actions">
-        <button id="note-cancel" class="space-button ghost" type="button">Cancel</button>
-        <button class="space-button" type="submit">Save note</button>
-      </div>
-    </form>
-  </dialog>
-
-  <dialog id="gallery-album-dialog" class="space-dialog">
-    <form id="gallery-album-form">
-      <h2 id="gallery-album-dialog-title">Create a photo album</h2>
-      <label class="space-field">Album name
-        <input id="gallery-album-name" type="text" maxlength="80" placeholder="e.g. Little trips, birthdays, our cats..." required>
-      </label>
-      <label class="space-field">Description (optional)
-        <textarea id="gallery-album-description" maxlength="240" rows="3" placeholder="What moments belong in this album?"></textarea>
-      </label>
-      <div class="space-dialog-actions gallery-album-dialog-actions">
-        <button id="gallery-album-delete" class="space-button ghost danger" type="button" hidden>Delete album</button>
-        <button id="gallery-album-cancel" class="space-button ghost" type="button">Cancel</button>
-        <button class="space-button" type="submit">Save album</button>
-      </div>
-    </form>
-  </dialog>
-
-  <dialog id="chat-photo-album-dialog" class="space-dialog" aria-labelledby="chat-photo-album-title">
-    <form id="chat-photo-album-form">
-      <h2 id="chat-photo-album-title">Save photo to an album</h2>
-      <p class="space-muted">Choose where this photo belongs before saving it to the shared gallery.</p>
-      <label class="space-field">Album
-        <select id="chat-photo-album-select" required>
-          <option value="">Choose an album</option>
-        </select>
-      </label>
-      <div class="space-dialog-actions">
-        <button id="chat-photo-album-cancel" class="space-button ghost" type="button">Cancel</button>
-        <button class="space-button" type="submit">Save to album</button>
-      </div>
-    </form>
-  </dialog>
-
-  <dialog id="voice-owner-dialog" class="space-dialog" aria-labelledby="voice-owner-dialog-title">
-    <form id="voice-owner-dialog-form">
-      <h2 id="voice-owner-dialog-title">Save this voice to…</h2>
-      <p class="space-muted">Choose which collection this recording belongs to.</p>
-      <label class="space-field">Voice collection
-        <select id="voice-owner-dialog-select" required>
-          <option value="">Choose a collection</option>
-          <option value="husband">Voices by husband</option>
-          <option value="princess">Voices by princess</option>
-        </select>
-      </label>
-      <div class="space-dialog-actions">
-        <button id="voice-owner-dialog-cancel" class="space-button ghost" type="button">Cancel</button>
-        <button class="space-button" type="submit">Save voice</button>
-      </div>
-    </form>
-  </dialog>
-
-
-  <dialog id="sticker-upload-dialog" class="space-dialog" aria-labelledby="sticker-upload-title">
-    <form id="sticker-upload-form">
-      <h2 id="sticker-upload-title">Add a sticker</h2>
-      <p class="space-muted">Choose which collection this sticker belongs to. It will be available to both of you in chat.</p>
-      <p id="sticker-upload-file-name" class="sticker-upload-file-name"></p>
-      <label class="space-field">Collection
-        <select id="sticker-upload-category" required>
-          <option value="">Choose a collection</option>
-          <option value="husband">The husband</option>
-          <option value="wife">The wife</option>
-          <option value="us">Us</option>
-          <option value="other">Other</option>
-        </select>
-      </label>
-      <div class="space-dialog-actions">
-        <button id="sticker-upload-cancel" class="space-button ghost" type="button">Cancel</button>
-        <button id="sticker-upload-submit" class="space-button" type="submit">Save sticker</button>
-      </div>
-    </form>
-  </dialog>
-
-  <dialog id="gallery-lightbox" class="gallery-lightbox">
-    <div style="display:flex;justify-content:flex-end">
-      <button id="gallery-lightbox-close" class="space-button ghost" type="button">Close</button>
-    </div>
-    <img id="gallery-lightbox-image" alt="Saved gallery photo">
-    <video id="gallery-lightbox-video" controls playsinline preload="metadata" hidden></video>
-    <p id="gallery-lightbox-caption"></p>
-  </dialog>
-
-  <!-- Menu for a message: react, reply, copy, unsend -->
-  <div id="msg-menu" class="msg-menu" role="menu" hidden>
-    <button type="button" role="menuitem" data-act="react-custom">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.4 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg>
-      <span>React with emoji</span>
-    </button>
-    <button type="button" role="menuitem" data-act="save-message">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-4-6 4z"/></svg>
-      <span>Save message</span>
-    </button>
-    <button type="button" role="menuitem" data-act="pin-message">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m16 3 5 5-4 1-4 4-1 5-2-2-5 5-1-1 5-5-2-2 5-1 4-4z"/></svg>
-      <span>Pin message</span>
-    </button>
-
-    <button type="button" role="menuitem" data-act="reply">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v5"/></svg>
-      Reply
-    </button>
-    <button type="button" role="menuitem" data-act="sticker">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12.5V7a3.5 3.5 0 0 0-3.5-3.5H7A3.5 3.5 0 0 0 3.5 7v10A3.5 3.5 0 0 0 7 20.5h5.5z"/><path d="M20.5 12.5h-5a3 3 0 0 0-3 3v5"/></svg>
-      Add to stickers
-    </button>
-    <button type="button" role="menuitem" data-act="save-gallery" hidden>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 3v5h8V3M7 21v-7h10v7M12 12v5m-2-2 2 2 2-2"/></svg>
-      Save to an album…
-    </button>
-    <button type="button" role="menuitem" data-act="save-voice" hidden>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4m-4 0h8"/></svg>
-      Save to voice library
-    </button>
-    <button type="button" role="menuitem" data-act="copy">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
-      Copy text
-    </button>
-    <button type="button" role="menuitem" data-act="unsend" class="danger">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>
-      <span>Unsend</span>
-    </button>
+  <div class="modal-backdrop" id="modal-backdrop" hidden>
+    <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-head"><div><p class="eyebrow" id="modal-eyebrow">A LITTLE DETAIL</p><h2 id="modal-title">Add something</h2></div><button class="icon-button" id="modal-close" aria-label="Close">×</button></div><div id="modal-body"></div></section>
   </div>
+  <div class="search-overlay" id="search-overlay" hidden><div class="search-modal"><div class="search-input-row"><span>⌕</span><input id="global-search-input" placeholder="Search messages, memories, notes…" autocomplete="off"><kbd>ESC</kbd><button class="icon-button" id="close-search">×</button></div><div id="search-results" class="search-results"><p class="muted small">Start typing to search your shared space.</p></div></div></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <dialog id="reaction-picker-dialog" class="reaction-picker-dialog" aria-labelledby="reaction-picker-title">
-    <section class="reaction-picker-card">
-      <header class="reaction-picker-head">
-        <h2 id="reaction-picker-title">Choose a reaction</h2>
-        <button id="reaction-picker-close" class="icon-btn" type="button" aria-label="Close emoji picker">×</button>
-      </header>
-      <div id="reaction-picker-host" class="reaction-picker-host"></div>
-    </section>
-  </dialog>
-
-  <!-- Someone's profile -->
-  <dialog id="profile-view" class="sheet profile-sheet" aria-labelledby="pv-name">
-    <button id="pv-close" class="icon-btn sheet-close" type="button" aria-label="Close">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
-    </button>
-    <div class="pv-top">
-      <span id="pv-avatar" class="avatar avatar-xxl"></span>
-      <h2 id="pv-name" class="pv-name"></h2>
-      <p id="pv-username" class="pv-username"></p>
-      <p id="pv-status" class="peer-status"></p>
-    </div>
-    <p id="pv-bio" class="pv-bio"></p>
-    <div id="pv-song"></div>
-    <button id="pv-edit" class="btn-primary" type="button" hidden>Edit your profile</button>
-  </dialog>
-
-  <!-- Your profile + settings -->
-  <dialog id="settings" class="sheet sheet-tall" aria-labelledby="settings-title">
-    <form id="settings-form" novalidate>
-      <h2 id="settings-title">Your profile</h2>
-
-      <div class="avatar-edit">
-        <span id="set-avatar" class="avatar avatar-xl"></span>
-        <div class="avatar-actions">
-          <button id="avatar-change" class="btn-ghost" type="button">Change picture</button>
-          <button id="avatar-remove" class="btn-ghost danger" type="button">Remove picture</button>
-          <input id="avatar-input" type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
-        </div>
-      </div>
-
-      <label class="field">
-        <span>Display name</span>
-        <input id="set-name" maxlength="40" autocomplete="nickname">
-      </label>
-
-      <label class="field">
-        <span>About you <small id="bio-count" class="counter">0 / 160</small></span>
-        <textarea id="set-bio" class="area" rows="2" maxlength="160" placeholder="A line about you, your mood, what you're up to"></textarea>
-      </label>
-
-      <div class="field">
-        <span>Profile song</span>
-        <div id="song-edit" class="song-edit">
-          <div id="song-current"></div>
-          <input id="set-song-title" class="song-title-input" maxlength="100" placeholder="Song name" aria-label="Song name">
-          <div class="song-actions">
-            <button id="song-change" class="btn-ghost" type="button">Choose a song file</button>
-            <button id="song-remove" class="btn-ghost danger" type="button">Remove song</button>
-            <input id="song-input" type="file" accept="audio/*,.mp3,.m4a,.aac,.ogg,.wav,.flac" hidden>
-          </div>
-          <p class="hint">MP3, M4A, OGG or WAV, up to 20 MB. It plays when someone opens your profile and presses play.</p>
-        </div>
-      </div>
-
-      <fieldset class="pw-group">
-        <legend>Change password <small>(leave empty to keep it)</small></legend>
-        <input type="text" name="username" autocomplete="username" hidden>
-        <label class="field">
-          <span>New password</span>
-          <input id="set-pass" type="password" autocomplete="new-password" minlength="6">
-        </label>
-        <label class="field">
-          <span>Type it again</span>
-          <input id="set-pass2" type="password" autocomplete="new-password" minlength="6">
-        </label>
-      </fieldset>
-
-      <label class="switch">
-        <input id="set-notify" type="checkbox">
-        <span class="switch-ui" aria-hidden="true"></span>
-        <span>Show new-message notifications</span>
-      </label>
-      <p id="set-msg" class="form-error" role="alert"></p>
-
-      <div class="sheet-actions">
-        <button id="logout-btn" class="btn-ghost danger" type="button">Log out</button>
-        <span class="spacer"></span>
-        <button id="settings-cancel" class="btn-ghost" type="button">Close</button>
-        <button id="settings-save" class="btn-primary btn-small" type="submit">Save changes</button>
-      </div>
-    </form>
-  </dialog>
-
-  <dialog id="lightbox" class="lightbox" aria-label="Photo">
-    <img id="lightbox-img" alt="Photo">
-  </dialog>
-
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="app.js?v=20261205-zip-ui-port1"></script>
 </body>
 </html>
-
-
-
-

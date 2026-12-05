@@ -1,0 +1,55 @@
+name: Validate ZIP interface port
+on:
+  push:
+    branches:
+      - redesign/zip-ui-port
+    paths:
+      - "index.html"
+      - "styles.css"
+      - "app.js"
+      - ".github/workflows/deploy-pages.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check browser JavaScript
+        run: |
+          cp app.js /tmp/lovers-app.mjs
+          node --check /tmp/lovers-app.mjs
+          node --check service-worker.js
+      - name: Check ZIP interface structure
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          class Parser(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.ids=[]
+              def handle_starttag(self, tag, attrs):
+                  values=dict(attrs)
+                  if 'id' in values:
+                      self.ids.append(values['id'])
+          html=Path('index.html').read_text(encoding='utf-8')
+          parser=Parser()
+          parser.feed(html)
+          parser.close()
+          assert len(parser.ids)==len(set(parser.ids)), 'Duplicate HTML IDs'
+          for token in ['login-screen','login-form','app-shell','chat-messages','calendar-days','album-grid','photo-grid','husband-voice-list','princess-voice-list','sticker-grid','saved-list','notes-grid','storage-ring','export-form']:
+              assert token in parser.ids, f'Missing interface element: {token}'
+          assert Path('styles.css').stat().st_size > 40000
+          assert 'href="styles.css?v=20261205-zip-ui-port1"' in html
+          assert "from './supabase-client.js'" in Path('app.js').read_text(encoding='utf-8')
+          print(f'Validated {len(parser.ids)} unique HTML IDs, ZIP stylesheet and Supabase adapter.')
+          PY
+      - name: Check Pages workflow includes the ZIP stylesheet
+        run: |
+          grep -q 'test -s styles.css' .github/workflows/deploy-pages.yml
+          grep -q 'cp styles.css style.css' .github/workflows/deploy-pages.yml

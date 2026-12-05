@@ -602,6 +602,9 @@ async function initialise(user) {
   $('gallery-date').value = dateISO(new Date());
   $('voice-date').value = dateISO(new Date());
   $('event-date').value = state.selectedDate;
+
+  // Open the ZIP's Our Corner dashboard after Supabase data is ready.
+  showPage('home');
 }
 
 /**
