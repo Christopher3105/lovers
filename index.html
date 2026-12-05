@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f8fc">
+  <meta name="description" content="A private shared space for two.">
+  <title>Lovers — Our little space</title>
+  <link rel="stylesheet" href="styles.css?v=20261205-delete-confirmations">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Main navigation">
+      <a class="brand" href="#home" data-nav="home" aria-label="Lovers home"><span class="brand-word">lovers<span class="brand-period">.</span></span><span class="brand-caption">our little space</span></a>
+      <div class="side-label">YOUR SPACE</div>
+      <nav class="side-nav">
+        <button class="nav-item active" data-nav="home"><span class="nav-icon">⌂</span><span>Our corner</span></button>
+        <button class="nav-item" data-nav="chat"><span class="nav-icon">◌</span><span>Private chat</span><span class="nav-dot"></span></button>
+        <button class="nav-item" data-nav="gallery"><span class="nav-icon">▧</span><span>Gallery</span></button>
+        <button class="nav-item" data-nav="calendar"><span class="nav-icon">▦</span><span>Calendar</span></button>
+        <button class="nav-item" data-nav="bucket"><span class="nav-icon">✓</span><span>Bucket list</span></button>
+      </nav>
+      <div class="side-label side-label-spaced">KEEP CLOSE</div>
+      <nav class="side-nav">
+        <button class="nav-item" data-nav="voices"><span class="nav-icon">♫</span><span>Voice library</span></button>
+        <button class="nav-item" data-nav="stickers"><span class="nav-icon">✳</span><span>Stickers</span></button>
+        <button class="nav-item" data-nav="saved"><span class="nav-icon">♡</span><span>Saved messages</span></button>
+        <button class="nav-item" data-nav="notes"><span class="nav-icon">▤</span><span>Shared notes</span></button>
+      </nav>
+      <div class="sidebar-bottom">
+        <button class="nav-item" data-nav="storage"><span class="nav-icon">◒</span><span>Storage</span></button>
+        <button class="nav-item" data-nav="export"><span class="nav-icon">⇩</span><span>Export backup</span></button>
+        <button class="profile-mini" id="open-settings">
+          <span class="avatar avatar-blue">Y</span>
+          <span class="profile-mini-copy"><strong>You</strong><small>Preview profile</small></span>
+          <span class="profile-more">···</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobile-menu" class="mobile-menu icon-button" aria-label="Open navigation">☰</button>
+          <div><div class="eyebrow" id="page-eyebrow">A LITTLE PLACE FOR US</div><h1 id="page-title">Our corner</h1></div>
+        </div>
+        <div class="topbar-actions">
+          <div class="local-pill"><span class="status-dot"></span> Local preview</div>
+          <button class="search-trigger" id="open-search"><span class="search-glyph">⌕</span><span>Search anything</span><kbd>⌘ K</kbd></button>
+          <button class="icon-button top-avatar" id="open-settings-top" aria-label="Open profile settings"><span class="avatar avatar-pink">Y</span></button>
+        </div>
+      </header>
+
+      <main class="content" id="main-content">
+        <section class="page active" data-page="home">
+          <div class="welcome-row"><div><p class="eyebrow">JUST THE TWO OF YOU</p><h2>Every little thing, <em>in one place.</em></h2><p class="muted welcome-copy">A quiet corner for your conversations, memories and plans.</p></div><div class="welcome-date" id="today-label"></div></div>
+          <div class="hero-grid">
+            <article class="together-card">
+              <div class="hero-card-top"><span class="hero-kicker">SINCE THE BEGINNING</span><span class="sparkle-mark">✦</span></div>
+              <div class="together-label">You &amp; My Partner</div>
+              <div class="timer-row"><div><strong id="timer-days">—</strong><span>days</span></div><div class="timer-separator">:</div><div><strong id="timer-hours">—</strong><span>hours</span></div><div class="timer-separator">:</div><div><strong id="timer-minutes">—</strong><span>minutes</span></div><div class="timer-separator">:</div><div><strong id="timer-seconds">—</strong><span>seconds</span></div></div>
+              <div class="hero-foot"><span>Since 22 November 2026</span><span class="heart-line">♥</span></div>
+            </article>
+            <article class="storage-card panel">
+              <div class="section-top"><div><p class="eyebrow">YOUR LITTLE ARCHIVE</p><h3>Storage at a glance</h3></div><button class="text-link" data-nav="storage">Details ↗</button></div>
+              <div class="storage-preview"><div class="storage-ring" id="storage-ring"><div><strong id="storage-percent">—</strong><small>tracked</small></div></div><div class="storage-info"><strong id="storage-used">Loading…</strong><span>tracked in private buckets</span><div class="storage-legend"><span><i class="legend-dot blue"></i> Gallery <b id="storage-gallery-share">0%</b></span><span><i class="legend-dot pink"></i> Voice &amp; other <b id="storage-other-share">0%</b></span></div></div></div>
+              <div class="thin-progress"><span id="storage-bar" style="width:0%"></span></div>
+            </article>
+          </div>
+          <div class="stats-row">
+            <article class="stat-card"><span class="stat-icon blue-bg">▧</span><div><strong id="stat-photos">—</strong><span>Memories saved</span></div></article>
+            <article class="stat-card"><span class="stat-icon pink-bg">◌</span><div><strong id="stat-messages">—</strong><span>Messages shared</span></div></article>
+            <article class="stat-card"><span class="stat-icon lilac-bg">♫</span><div><strong id="stat-voices">—</strong><span>Voices kept close</span></div></article>
+            <article class="stat-card"><span class="stat-icon cream-bg">✦</span><div><strong id="stat-events">—</strong><span>Dates to remember</span></div></article>
+          </div>
+          <div class="section-heading"><div><p class="eyebrow">PICK UP WHERE YOU LEFT OFF</p><h3>Your space</h3></div><span class="muted small">Everything stays between you two.</span></div>
+          <div class="quick-grid">
+            <button class="quick-card" data-nav="gallery"><span class="quick-art gallery-art">▧</span><span><strong>Our gallery</strong><small>Little moments, kept forever</small></span><b>↗</b></button>
+            <button class="quick-card" data-nav="chat"><span class="quick-art chat-art">◌</span><span><strong>Private chat</strong><small>A place for the everyday</small></span><b>↗</b></button>
+            <button class="quick-card" data-nav="calendar"><span class="quick-art calendar-art">▦</span><span><strong>Calendar</strong><small>Days worth remembering</small></span><b>↗</b></button>
+            <button class="quick-card" data-nav="notes"><span class="quick-art notes-art">▤</span><span><strong>Shared notes</strong><small>Plans, ideas and small things</small></span><b>↗</b></button>
+          </div>
+          <div class="dashboard-bottom">
+            <article class="panel mini-list-panel"><div class="section-top"><div><p class="eyebrow">UP NEXT</p><h3>Dates to remember</h3></div><button class="text-link" data-nav="calendar">Open calendar ↗</button></div><div id="upcoming-events" class="upcoming-list"></div></article>
+            <article class="panel mini-list-panel"><div class="section-top"><div><p class="eyebrow">A LITTLE TO LOOK FORWARD TO</p><h3>Bucket list</h3></div><button class="text-link" data-nav="bucket">See all ↗</button></div><div id="home-bucket-list" class="bucket-preview-list"></div></article>
+          </div>
+        </section>
+
+        <section class="page" data-page="calendar">
+          <div class="page-intro"><div><p class="eyebrow">THE IMPORTANT DAYS</p><h2>Our calendar</h2><p class="muted">Keep birthdays, anniversaries and little milestones in sight.</p></div><button class="primary-button" id="add-event">＋ Add date</button></div>
+          <div class="calendar-layout"><article class="panel calendar-panel"><div class="calendar-toolbar"><button class="icon-button" id="month-prev" aria-label="Previous month">‹</button><h3 id="calendar-month">December 2026</h3><button class="icon-button" id="month-next" aria-label="Next month">›</button><button class="today-button" id="month-today">Today</button></div><div class="calendar-weekdays"><span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span></div><div class="calendar-days" id="calendar-days"></div></article><aside class="panel selected-day-panel"><p class="eyebrow">YOUR DATES</p><h3 id="selected-date-title">December 4</h3><p class="muted small" id="selected-date-subtitle">Friday · 2026</p><div id="calendar-event-list" class="event-list"></div><div class="calendar-legend"><span><i class="legend-dot blue"></i> Your side</span><span><i class="legend-dot pink"></i> Partner's side</span></div></aside></div>
+        </section>
+
+        <section class="page" data-page="storage">
+          <div class="page-intro"><div><p class="eyebrow">KEEP IT LIGHT</p><h2>Shared storage</h2><p class="muted">A clear view of what your memories take up.</p></div><button class="secondary-button" id="refresh-storage">↻ Refresh</button></div>
+          <div class="storage-summary-grid"><article class="panel storage-big-card"><div class="big-ring" id="big-storage-ring"><div><strong id="big-storage-percent">—</strong><span>tracked</span></div></div><div><p class="eyebrow">TOTAL STORED FILES</p><h2 id="big-storage-used">Loading…</h2><p class="muted small">Measured from the private storage files visible to your two accounts. This is not a plan quota meter.</p></div></article><article class="panel storage-file-card"><p class="eyebrow">STORAGE BREAKDOWN</p><div class="storage-file-line"><span>Photos &amp; previews</span><strong id="storage-photos-value">—</strong></div><div class="thin-progress"><span id="storage-photos-bar"></span></div><div class="storage-file-line"><span>Videos</span><strong id="storage-videos-value">—</strong></div><div class="thin-progress pink-progress"><span id="storage-videos-bar"></span></div><div class="storage-file-line"><span>Voice recordings</span><strong id="storage-voices-value">—</strong></div><div class="thin-progress lilac-progress"><span id="storage-voices-bar"></span></div><div class="storage-file-line"><span>Chat &amp; stickers</span><strong id="storage-other-value">—</strong></div><div class="thin-progress other-progress"><span id="storage-other-bar"></span></div></article></div>
+          <article class="panel performance-card"><div class="performance-icon">✦</div><div><h3>Made to stay fast</h3><p class="muted">The new layout uses small previews, loads one album at a time and avoids loading every full-size photo at once.</p></div><span class="performance-tag">Lightweight design</span></article>
+          <div class="page-note"><strong>Live storage check</strong><span>Storage sizes are calculated from files visible in your private Supabase buckets.</span></div>
+        </section>
+
+        <section class="page" data-page="bucket">
+          <div class="page-intro"><div><p class="eyebrow">SOMEDAY, TOGETHER</p><h2>Our bucket list</h2><p class="muted">Little plans and big adventures, in one shared list.</p></div><button class="primary-button" id="add-bucket">＋ Add an idea</button></div>
+          <div class="bucket-progress-card panel"><div><p class="eyebrow">A COLLECTION OF PLANS</p><h3><span id="bucket-done-count">2</span> of <span id="bucket-total-count">6</span> done</h3></div><div class="bucket-progress"><span id="bucket-progress-fill" style="width:33%"></span></div><span class="muted small" id="bucket-progress-caption">One little thing at a time.</span></div>
+          <div class="bucket-section"><div class="section-heading"><h3>Still to do</h3><span class="muted small" id="bucket-open-label">4 ideas</span></div><div id="bucket-open-list" class="bucket-list"></div></div>
+          <div class="bucket-section"><div class="section-heading"><h3>Already happened</h3><span class="muted small" id="bucket-complete-label">2 memories</span></div><div id="bucket-complete-list" class="bucket-list completed-list"></div></div>
+        </section>
+
+        <section class="page" data-page="gallery">
+          <div class="page-intro"><div><p class="eyebrow">A HOME FOR YOUR MEMORIES</p><h2 id="gallery-heading">Our gallery</h2><p class="muted" id="gallery-subtitle">Organised into albums, so the good moments are easy to find.</p></div><div class="page-actions"><button class="secondary-button" id="create-album">＋ New album</button><button class="primary-button" id="upload-photo">↑ Add photos</button><input type="file" id="gallery-file-input" accept="image/*,video/*" multiple hidden></div></div>
+          <div id="gallery-album-view"><div class="gallery-toolbar"><div class="gallery-filter"><button class="filter-chip active" data-gallery-filter="all">All albums</button><button class="filter-chip" data-gallery-filter="recent">Recently updated</button></div><span class="muted small" id="gallery-total-label">3 albums · 56 memories</span></div><div id="album-grid" class="album-grid"></div></div>
+          <div id="gallery-detail-view" hidden><div class="album-detail-toolbar"><button class="back-link" id="gallery-back">← All albums</button><div><h3 id="album-detail-title">Everyday moments</h3><p class="muted small" id="album-detail-description"></p></div><button class="secondary-button" id="edit-album">Edit album</button></div><div id="photo-grid" class="photo-grid"></div><div class="empty-state" id="empty-album" hidden><div class="empty-icon">▧</div><strong>Nothing here just yet</strong><p>Add the first memory to this album.</p><button class="primary-button" id="empty-upload">Add photos</button></div></div>
+        </section>
+
+        <section class="page" data-page="voices">
+          <div class="page-intro"><div><p class="eyebrow">THE SOUNDS YOU WANT TO KEEP</p><h2>Voice library</h2><p class="muted">Little reminders of each other's voices.</p></div><div class="page-actions"><button class="primary-button" id="upload-voice">↑ Add recording</button><input type="file" id="voice-file-input" accept="audio/*" hidden></div></div>
+          <div class="voice-grid"><article class="panel voice-panel"><div class="voice-panel-head"><span class="voice-symbol blue-bg">♫</span><div><h3>Voices by husband</h3><p class="muted small">Warm reminders from him</p></div><span class="voice-count" id="husband-voice-count">0</span></div><div id="husband-voice-list" class="voice-list"></div></article><article class="panel voice-panel"><div class="voice-panel-head"><span class="voice-symbol pink-bg">♫</span><div><h3>Voices by princess</h3><p class="muted small">Little pieces of her voice</p></div><span class="voice-count" id="princess-voice-count">0</span></div><div id="princess-voice-list" class="voice-list"></div></article></div>
+          <article class="panel unassigned-panel" id="unassigned-panel" hidden><h3>Needs a collection</h3><div id="unassigned-voice-list" class="voice-list"></div></article>
+        </section>
+
+        <section class="page" data-page="stickers">
+          <div class="page-intro"><div><p class="eyebrow">A LITTLE EXTRA PERSONALITY</p><h2>Our stickers</h2><p class="muted">Keep your favourites tidy and easy to find in chat.</p></div><div class="page-actions"><button class="primary-button" id="add-sticker">↑ Add sticker</button><input type="file" id="sticker-file-input" accept="image/png,image/webp,image/gif,image/jpeg" hidden></div></div>
+          <div class="sticker-tabs" id="sticker-tabs"><button class="filter-chip active" data-sticker-category="other">Others</button><button class="filter-chip" data-sticker-category="us">Us</button><button class="filter-chip" data-sticker-category="wife">Wife</button><button class="filter-chip" data-sticker-category="husband">Husband</button></div>
+          <div id="sticker-grid" class="sticker-grid"></div>
+        </section>
+
+        <section class="page chat-page" data-page="chat">
+          <div class="chat-layout panel">
+            <section class="chat-main" aria-label="Private conversation">
+              <div class="chat-conversation-head">
+                <span class="avatar avatar-pink">P</span>
+                <div><strong>My Partner</strong><small>Only you two can see this</small></div>
+                <span class="chat-private-label"><i class="online-dot"></i> Private</span>
+              </div>
+              <div class="chat-messages" id="chat-messages" aria-live="polite"></div>
+              <div class="chat-compose">
+                <div class="compose-tools">
+                  <button class="icon-button" id="chat-sticker-button" title="Send a sticker">✳</button>
+                  <button class="icon-button" id="chat-photo-button" title="Attach a photo">＋</button>
+                  <button class="icon-button voice-record-button" id="chat-audio-button" type="button" title="Hold to record, release to send" aria-label="Hold to record a voice message">🎙</button>
+                  <input type="file" id="chat-image-input" accept="image/*" hidden>
+                  
+                </div>
+                <input id="chat-message-input" type="text" placeholder="Write something sweet…" maxlength="1200" autocomplete="off">
+                <button class="send-button" id="send-message" aria-label="Send message">↑</button>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section class="page" data-page="saved">
+          <div class="page-intro"><div><p class="eyebrow">KEEP THE ONES THAT MATTER</p><h2>Saved messages</h2><p class="muted">Little things you might want to come back to.</p></div><span class="count-pill" id="saved-count">0 saved</span></div>
+          <div class="saved-list" id="saved-list"></div><div class="empty-state" id="saved-empty" hidden><div class="empty-icon">♡</div><strong>No saved messages yet</strong><p>Save a message from your chat and it will be kept here.</p><button class="secondary-button" data-nav="chat">Go to chat</button></div>
+        </section>
+
+        <section class="page" data-page="notes">
+          <div class="page-intro"><div><p class="eyebrow">THOUGHTS, PLANS AND LITTLE DETAILS</p><h2>Shared notes</h2><p class="muted">A notebook for things you both want to remember.</p></div><button class="primary-button" id="add-note">＋ New note</button></div>
+          <div id="notes-grid" class="notes-grid"></div><div class="empty-state" id="notes-empty" hidden><div class="empty-icon">▤</div><strong>Your notebook is waiting</strong><p>Create a note for your first shared idea.</p></div>
+        </section>
+
+        <section class="page" data-page="export">
+          <div class="page-intro"><div><p class="eyebrow">A COPY OF YOUR LITTLE WORLD</p><h2>Export backup</h2><p class="muted">Choose the parts you want in your local archive.</p></div></div>
+          <form class="panel export-panel" id="export-form"><div class="export-heading"><div><h3>What should be included?</h3><p class="muted small">This prototype exports the local preview data only.</p></div><button class="text-link" type="button" id="select-all-export">Select all</button></div><div class="export-check-grid"><label class="export-check"><input type="checkbox" name="export" value="messages" checked><span><b>Chat &amp; saved messages</b><small>Messages, reactions and saved items.</small></span></label><label class="export-check"><input type="checkbox" name="export" value="gallery" checked><span><b>Gallery &amp; albums</b><small>Album names, captions and dates.</small></span></label><label class="export-check"><input type="checkbox" name="export" value="calendar" checked><span><b>Calendar events</b><small>Birthdays and shared dates.</small></span></label><label class="export-check"><input type="checkbox" name="export" value="voices" checked><span><b>Voice library</b><small>Recording details and categories.</small></span></label><label class="export-check"><input type="checkbox" name="export" value="notes" checked><span><b>Shared notes</b><small>Titles, content and dates.</small></span></label><label class="export-check"><input type="checkbox" name="export" value="stickers" checked><span><b>Stickers &amp; bucket list</b><small>Your categories and saved ideas.</small></span></label></div><div class="export-date-row"><div><b>Optional date range</b><p class="muted small">Leave blank to include all preview records.</p></div><div class="date-inputs"><label>From<input id="export-from" type="date"></label><label>To<input id="export-to" type="date"></label></div></div><div class="privacy-note"><span>♧</span><div><b>Private by design</b><small>The archive is created in your browser. Nothing is uploaded or deleted.</small></div></div><div class="export-submit"><button class="primary-button" type="submit">↓ Create ZIP archive</button><span class="muted small" id="export-status">Ready when you are.</span></div></form>
+        </section>
+      </main>
+      <footer class="app-footer"><span>lovers<span class="brand-period">.</span> <span class="muted">A little space, just for two.</span></span><span>Local design preview · No production data connected</span></footer>
+    </div>
+  </div>
+
+  <nav class="mobile-bottom-nav" aria-label="Mobile navigation"><button class="active" data-nav="home"><span>⌂</span>Home</button><button data-nav="gallery"><span>▧</span>Gallery</button><button data-nav="chat"><span>◌</span>Chat</button><button id="mobile-more"><span>···</span>More</button></nav>
+  <div class="mobile-more-sheet" id="mobile-more-sheet" hidden><button data-nav="calendar">Calendar</button><button data-nav="bucket">Bucket list</button><button data-nav="voices">Voice library</button><button data-nav="stickers">Stickers</button><button data-nav="saved">Saved messages</button><button data-nav="notes">Shared notes</button><button data-nav="storage">Storage</button><button data-nav="export">Export backup</button></div>
+
+  <div class="modal-backdrop" id="modal-backdrop" hidden>
+    <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-head"><div><p class="eyebrow" id="modal-eyebrow">A LITTLE DETAIL</p><h2 id="modal-title">Add something</h2></div><button class="icon-button" id="modal-close" aria-label="Close">×</button></div><div id="modal-body"></div></section>
+  </div>
+  <div class="search-overlay" id="search-overlay" hidden><div class="search-modal"><div class="search-input-row"><span>⌕</span><input id="global-search-input" placeholder="Search messages, memories, notes…" autocomplete="off"><kbd>ESC</kbd><button class="icon-button" id="close-search">×</button></div><div id="search-results" class="search-results"><p class="muted small">Start typing to search your shared space.</p></div></div></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" crossorigin="anonymous"></script>
+  <script type="module" src="supabase-app.js?v=20261205-consolidated-tables-v3"></script>
+</body>
+</html>
