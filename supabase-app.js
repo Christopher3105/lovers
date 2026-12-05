@@ -82,6 +82,21 @@ let pendingDestructiveConfirm = null;
 let chatPollingTimer = null;
 let chatRefreshInFlight = false;
 let chatForceScrollPending = false;
+let chatTopScrollLocked = false;
+let chatTopScrollUnlockTimer = null;
+
+function lockChatTopPagination() {
+  chatTopScrollLocked = true;
+  if (chatTopScrollUnlockTimer) window.clearTimeout(chatTopScrollUnlockTimer);
+}
+
+function releaseChatTopPaginationSoon(delay = 900) {
+  if (chatTopScrollUnlockTimer) window.clearTimeout(chatTopScrollUnlockTimer);
+  chatTopScrollUnlockTimer = window.setTimeout(() => {
+    chatTopScrollLocked = false;
+    chatTopScrollUnlockTimer = null;
+  },delay);
+}
 
 function settleDestructiveConfirm(confirmed) {
   const resolve = pendingDestructiveConfirm;
@@ -295,10 +310,14 @@ async function refreshChatMessages(options = {}) {
   const forceScroll = options.forceScroll === true;
   if (!state.user || !state.me || !state.partner) return;
   if (chatRefreshInFlight) {
-    if (forceScroll) chatForceScrollPending = true;
+    if (forceScroll) {
+      chatForceScrollPending = true;
+      lockChatTopPagination();
+    }
     return;
   }
 
+  if (forceScroll) lockChatTopPagination();
   chatRefreshInFlight = true;
   const panel = $("#chat-messages");
   const previousScrollTop = panel?.scrollTop || 0;
@@ -370,6 +389,8 @@ async function refreshChatMessages(options = {}) {
     if (chatForceScrollPending && state.page === "chat") {
       chatForceScrollPending = false;
       scrollChatToBottom();
+    } else if (forceScroll) {
+      releaseChatTopPaginationSoon(900);
     }
   }
 }
@@ -771,19 +792,32 @@ async function renderStickers() {
 function scrollChatToBottom() {
   const panel = $("#chat-messages");
   if (!panel) return;
+  lockChatTopPagination();
   const scrollToLatest = () => {
     if (!panel.isConnected) return;
-    panel.scrollTop = panel.scrollHeight;
+    const bottom = Math.max(0,panel.scrollHeight - panel.clientHeight);
+    panel.scrollTop = bottom;
+    if (typeof panel.scrollTo === "function") {
+      panel.scrollTo({top:bottom,left:0,behavior:"auto"});
+    }
   };
   scrollToLatest();
   requestAnimationFrame(() => {
     scrollToLatest();
     requestAnimationFrame(scrollToLatest);
   });
-  window.setTimeout(scrollToLatest,180);
+  const mobile = window.matchMedia?.("(max-width: 700px)").matches;
+  const retries = mobile ? [80,180,350,650,950] : [180];
+  retries.forEach(delay => window.setTimeout(scrollToLatest,delay));
   panel.querySelectorAll("img").forEach(image => {
-    if (!image.complete) image.addEventListener("load",scrollToLatest,{once:true});
+    if (!image.complete) {
+      image.addEventListener("load",() => {
+        const stillAtBottom = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 160;
+        if (chatTopScrollLocked || stillAtBottom) scrollToLatest();
+      },{once:true});
+    }
   });
+  releaseChatTopPaginationSoon(mobile ? 1200 : 900);
 }
 
 function currentReaction(messageId) {
@@ -1981,7 +2015,7 @@ async function submitCopyChatVoice(form) {
 }
 
 async function loadOlderMessages() {
-  if (state.olderLoading || !state.hasOlderMessages || !state.messages.length) return;
+  if (chatTopScrollLocked || chatRefreshInFlight || state.olderLoading || !state.hasOlderMessages || !state.messages.length) return;
   state.olderLoading = true;
   const first = state.messages[0].id;
   const container = $("#chat-messages");
@@ -2420,7 +2454,9 @@ function wireEvents() {
   // Chat search is handled by the global search overlay.
   $("#chat-messages").addEventListener("scroll",() => {
     closeMessageContextMenu();
-    if ($("#chat-messages").scrollTop < 40) loadOlderMessages();
+    if (!chatTopScrollLocked && !chatRefreshInFlight && $("#chat-messages").scrollTop < 40) {
+      loadOlderMessages();
+    }
   });
   document.addEventListener("visibilitychange",syncOpenChat);
   window.addEventListener("focus",syncOpenChat);
