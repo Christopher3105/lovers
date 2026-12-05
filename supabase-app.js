@@ -390,7 +390,8 @@ async function refreshChatMessages(options = {}) {
       chatForceScrollPending = false;
       scrollChatToBottom();
     } else if (forceScroll) {
-      releaseChatTopPaginationSoon(900);
+      const mobile = window.matchMedia?.("(max-width: 700px)").matches;
+      releaseChatTopPaginationSoon(mobile ? 1400 : 900);
     }
   }
 }
