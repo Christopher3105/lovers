@@ -367,3 +367,24 @@ input,textarea,select {
     box-sizing:border-box;
   }
 }
+
+
+/* Mobile navigation is a sibling of chat and private-space content so it
+   remains reachable when the private-space panel is hidden on the chat view. */
+@media (max-width:760px) {
+  #app.app-shell > .mobile-space-nav {
+    position:fixed !important;
+    z-index:1000 !important;
+    left:10px !important;
+    right:10px !important;
+    bottom:max(10px, env(safe-area-inset-bottom)) !important;
+    display:grid !important;
+    pointer-events:auto !important;
+  }
+  #app.app-shell > .mobile-more-menu {
+    position:fixed !important;
+    z-index:1001 !important;
+    bottom:calc(78px + env(safe-area-inset-bottom)) !important;
+    pointer-events:auto !important;
+  }
+}
