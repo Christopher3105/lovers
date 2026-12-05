@@ -171,12 +171,11 @@ function showPage(page) {
   state.page = page;
   $(".content")?.classList.toggle("chat-expanded",page === "chat");
   $$(".page").forEach(section => section.classList.toggle("active", section.dataset.page === page));
-  $$(".nav-item, .mobile-bottom-nav button, .mobile-more-sheet button, .quick-card").forEach(button => {
+  $(".nav-item, .quick-card").forEach(button => {
     if (button.dataset.nav) button.classList.toggle("active", button.dataset.nav === page);
   });
   $("#page-eyebrow").textContent = PAGE_META[page][0];
   $("#page-title").textContent = PAGE_META[page][1];
-  $("#mobile-more-sheet").hidden = true;
   $(".sidebar")?.classList.remove("open");
   window.scrollTo({ top:0, behavior:page === "chat" ? "auto" : "smooth" });
   if (page === "chat") {
@@ -950,9 +949,10 @@ async function renderChat(filter = "") {
       .filter(reaction => String(reaction.message_id) === String(message.id))
       .map(reaction => {
         const item = REACTION_CATALOG.find(entry => reaction.emoji === reactionValue(entry.id));
-        return item
-          ? '<img src="' + esc(item.url) + '" alt="Emoji reaction" loading="lazy">'
-          : esc(reaction.emoji);
+        const emoji = item?.emoji || reaction.emoji || "";
+        return emoji
+          ? '<span class="reaction-emoji" role="img" aria-label="' + esc(emoji) + '">' + esc(emoji) + '</span>'
+          : "";
       })
       .join("");
     const reactionMarkup = reactions ? '<span class="chat-reaction-indicator">' + reactions + '</span>' : "";
@@ -2109,7 +2109,6 @@ function wireEvents() {
     if (!action) return;
     try {
       if (action.id === "mobile-menu") { $(".sidebar")?.classList.toggle("open"); return; }
-      if (action.id === "mobile-more") { $("#mobile-more-sheet").hidden = !$("#mobile-more-sheet").hidden; return; }
       if (action.id === "open-settings" || action.id === "open-settings-top") { openProfileForm(); return; }
       if (action.hasAttribute("data-logout")) {
         const result = await sb.auth.signOut();
@@ -2358,7 +2357,6 @@ function wireEvents() {
       closeMessageContextMenu();
       hideSearch();
       if (state.user) closeModal();
-      $("#mobile-more-sheet").hidden = true;
     }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
       event.preventDefault(); showSearch();
