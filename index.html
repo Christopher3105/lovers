@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="after-hours-v3.css?v=20261204-dark-dashboard-published2">
   <link rel="stylesheet" href="after-hours-polish-v4.css?v=20261204-scroll-published2">
   <link rel="stylesheet" href="theme.css?v=20261204-unified-corner-theme2">
-  <link rel="stylesheet" href="reference-design.css?v=20261205-mobile-chat-fix1">
+  <link rel="stylesheet" href="reference-design.css?v=20261205-mobile-nav-outside1">
 
   <script type="module" src="app.js?v=20261204-single-chat-cleanup1" onerror="window.__loversShowBootError?.('The main website script could not load. Check your connection and reload Lovers.');"></script>
   <script type="module" src="features.js?v=20261204-full-design-stickers1" onerror="console.error('Lovers private-space features failed to load; chat can still work.');"></script>
@@ -808,23 +808,24 @@
 
       </div>
 
-      <div id="mobile-more-menu" class="mobile-more-menu" hidden>
-    <button type="button" data-space="calendar">Calendar</button>
-    <button type="button" data-space="bucket">Bucket list</button>
-    <button type="button" data-space="voices">Voice library</button>
-    <button type="button" data-space="stickers">Stickers</button>
-    <button type="button" data-space="saved">Saved messages</button>
-    <button type="button" data-space="notes">Shared notes</button>
-    <button type="button" data-space="storage">Storage</button>
-    <button type="button" data-space="export">Export backup</button>
-  </div>
-<nav class="mobile-space-nav" aria-label="Shared space pages">
-  <button type="button" data-space="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
-  <button type="button" data-space="gallery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg><span>Gallery</span></button>
-  <button type="button" data-space="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l-1-4.5A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8 11h8M8 14h5"/></svg><span>Chat</span></button>
-  <button id="mobile-more-toggle" type="button" aria-expanded="false" aria-controls="mobile-more-menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span>More</span></button>
-</nav>
     </main>
+        <div id="mobile-more-menu" class="mobile-more-menu" hidden>
+      <button type="button" data-space="calendar">Calendar</button>
+      <button type="button" data-space="bucket">Bucket list</button>
+      <button type="button" data-space="voices">Voice library</button>
+      <button type="button" data-space="stickers">Stickers</button>
+      <button type="button" data-space="saved">Saved messages</button>
+      <button type="button" data-space="notes">Shared notes</button>
+      <button type="button" data-space="storage">Storage</button>
+      <button type="button" data-space="export">Export backup</button>
+    </div>
+  <nav class="mobile-space-nav" aria-label="Shared space pages">
+    <button type="button" data-space="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
+    <button type="button" data-space="gallery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg><span>Gallery</span></button>
+    <button type="button" data-space="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l-1-4.5A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8 11h8M8 14h5"/></svg><span>Chat</span></button>
+    <button id="mobile-more-toggle" type="button" aria-expanded="false" aria-controls="mobile-more-menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span>More</span></button>
+  </nav>
+  
   </div>
 
 
