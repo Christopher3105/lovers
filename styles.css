@@ -1147,3 +1147,89 @@ body:has(.content.chat-expanded) { overflow:hidden; }
 .danger-button:focus-visible, .confirm-dialog .secondary-button:focus-visible {
   outline:2px solid #b8c4ff; outline-offset:2px;
 }
+
+/* Final layout fixes: scroll the full sidebar and keep the conversation compact. */
+.sidebar {
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+.sidebar > .brand,
+.sidebar > .side-label,
+.sidebar > .side-nav,
+.sidebar > .sidebar-bottom {
+  flex-shrink: 0;
+}
+.sidebar-bottom {
+  flex-shrink: 0;
+}
+
+@media (max-height: 680px) {
+  .sidebar {
+    padding-top: 16px;
+    padding-bottom: 12px;
+  }
+  .brand { margin-bottom: 22px; }
+  .side-label-spaced { margin-top: 16px; }
+}
+
+.main-area:has(.content.chat-expanded) {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+.content.chat-expanded {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+}
+.content.chat-expanded .chat-page,
+.content.chat-expanded .chat-page.active {
+  height: 100%;
+  min-height: 0;
+}
+.content.chat-expanded .chat-layout {
+  min-width: 0;
+  min-height: 0;
+}
+.content.chat-expanded .chat-conversation-head {
+  flex: 0 0 54px;
+  height: 54px;
+}
+.content.chat-expanded .chat-messages {
+  min-height: 0;
+  padding: 12px clamp(12px, 2vw, 24px);
+  gap: 8px;
+}
+.content.chat-expanded .chat-compose {
+  min-height: 48px;
+  margin: 6px 12px 10px;
+}
+
+@media (max-width: 700px) {
+  /* Reserve only the actual bottom-navigation space, not a large blank strip. */
+  .main-area:has(.content.chat-expanded) {
+    height: calc(100dvh - 45px - max(8px, env(safe-area-inset-bottom)));
+  }
+  .content.chat-expanded {
+    padding: 6px;
+  }
+  .content.chat-expanded .chat-conversation-head {
+    flex-basis: 52px;
+    height: 52px;
+    padding: 0 12px;
+  }
+  .content.chat-expanded .chat-messages {
+    padding: 10px;
+  }
+  .content.chat-expanded .chat-compose {
+    margin: 6px;
+  }
+}
