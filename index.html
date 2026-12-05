@@ -24,208 +24,12 @@
   <link rel="stylesheet" href="after-hours-v3.css?v=20261204-dark-dashboard-published2">
   <link rel="stylesheet" href="after-hours-polish-v4.css?v=20261204-scroll-published2">
   <link rel="stylesheet" href="theme.css?v=20261204-unified-corner-theme2">
-  <link rel="stylesheet" href="reference-design.css?v=20261205-neutral-preview-port3">
+  <link rel="stylesheet" href="reference-design.css?v=20261205-structure-port1">
 
   <script type="module" src="app.js?v=20261204-single-chat-cleanup1" onerror="window.__loversShowBootError?.('The main website script could not load. Check your connection and reload Lovers.');"></script>
   <script type="module" src="features.js?v=20261204-full-design-stickers1" onerror="console.error('Lovers private-space features failed to load; chat can still work.');"></script>
 
-  <style id="zip-design-inline">
-/* LOVERS — LIGHT DESIGN PORT
-   Visual language ported from the supplied local preview.
-   Production HTML, Supabase integration, IDs and feature scripts remain intact. */
-:root {
-  color-scheme: light !important;
-  --ink:#303030; --ink-2:#505050; --muted:#929292; --line:#ededed;
-  --paper:#ffffff; --canvas:#f8f8f8; --blue:#8c8c8c; --blue-dark:#727272;
-  --blue-pale:#f0f0f0; --pink:#aeaeae; --pink-dark:#939393;
-  --pink-pale:#f4f4f4; --lilac:#afafaf;
-  --shadow:0 12px 38px rgba(58, 58, 58,.055); --radius:20px;
-}
-html,body,.app,.app.space-open,.app.space-open .couple-space {
-  color-scheme:light !important; color:var(--ink) !important;
-  background:var(--canvas) !important; font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif !important;
-}
-body { background:var(--canvas) !important; }
-button,input,textarea,select { font-family:inherit !important; }
-.app.space-open { grid-template-columns:238px minmax(0,1fr) !important; }
-.app.space-open .sidebar {
-  width:238px !important; background:#ffffff !important; color:var(--ink) !important;
-  border-right:1px solid var(--line) !important; box-shadow:10px 0 28px rgba(58, 58, 58,.035) !important;
-}
-.side-head { min-height:82px !important; padding:24px 22px 17px !important; border-bottom:1px solid #f2f2f2 !important; }
-.side-title { color:#525252 !important; font-family:Inter,ui-sans-serif,system-ui,sans-serif !important; font-size:30px !important; font-weight:800 !important; letter-spacing:-1.7px !important; text-shadow:2px 2px 0 rgba(174, 174, 174,.42) !important; }
-.space-nav { padding:17px 12px 13px !important; }
-.space-nav-label,.space-nav-caption { color:#adadad !important; font-size:9px !important; font-weight:800 !important; letter-spacing:1.45px !important; }
-.space-nav-button { min-height:43px !important; margin:0 !important; padding:0 13px !important; border:0 !important; border-radius:12px !important; background:transparent !important; color:#808080 !important; font-size:12px !important; font-weight:600 !important; gap:12px !important; }
-.space-nav-button svg { width:18px !important; height:18px !important; color:#999999 !important; }
-.space-nav-button:hover { background:#f8f8f8 !important; color:var(--ink) !important; }
-.space-nav-button.active { background:#f2f2f2 !important; color:#525252 !important; box-shadow:none !important; }
-.space-nav-button.active svg { color:#525252 !important; }
-.me-row { border-top:1px solid var(--line) !important; }
-.me-btn,.me-btn:hover { background:transparent !important; color:var(--ink) !important; }
-.me-label { color:#a8a8a8 !important; } .me-name { color:var(--ink) !important; }
-.app.space-open .couple-space { background:var(--canvas) !important; }
-.app.space-open .space-topbar {
-  min-height:83px !important; height:auto !important; margin:0 !important;
-  padding:14px clamp(22px,3.3vw,48px) !important; border-bottom:1px solid var(--line) !important;
-  background:rgba(255, 255, 255,.9) !important; box-shadow:0 6px 20px rgba(58, 58, 58,.025) !important;
-  backdrop-filter:blur(14px) !important;
-}
-.space-kicker { color:#a8a8a8 !important; font-size:9px !important; letter-spacing:1.55px !important; font-weight:800 !important; }
-.space-title { color:var(--ink) !important; font-family:Inter,ui-sans-serif,system-ui,sans-serif !important; font-size:19px !important; font-weight:800 !important; letter-spacing:-.4px !important; text-shadow:none !important; }
-.space-subtitle { color:#9a9a9a !important; font-size:10px !important; }
-.privacy-pill { border:1px solid var(--line) !important; background:#ffffff !important; color:#939393 !important; }
-.top-search-button,.space-profile-button { border:1px solid var(--line) !important; background:#ffffff !important; color:#868686 !important; }
-.top-search-button:hover,.space-profile-button:hover { background:#f8f8f8 !important; color:var(--ink) !important; }
-.app.space-open .space-body { padding:34px clamp(22px,3.3vw,48px) 54px !important; scrollbar-color:#dedede transparent !important; }
-.app.space-open .space-view { max-width:1440px !important; padding-bottom:18px !important; }
-.app.space-open .space-view[hidden] { display:none !important; }
-.space-view,.space-view * { color-scheme:light; }
-.space-eyebrow,.storage-eyebrow,.dashboard-kicker,.dashboard-section-kicker { color:#9d9d9d !important; }
-.space-view h2,.space-view h3,.space-title { color:var(--ink) !important; font-family:Inter,ui-sans-serif,system-ui,sans-serif !important; letter-spacing:-.55px !important; }
-.space-view h2 { font-size:clamp(23px,2.3vw,30px) !important; font-weight:780 !important; }
-.space-view h3 { font-size:15px !important; font-weight:750 !important; }
-.space-muted,.space-view p:not(.space-eyebrow),.space-view small { color:var(--muted); }
-.space-card,.storage-panel,.calendar-grid-wrap,.calendar-selected,.voice-library-section,
-.dashboard-content-card,.saved-message-card,.shared-note-card,.tool-result,
-.export-config-card,.export-intro-card,.gallery-album-overview,.gallery-album-detail,
-.stickers-page .space-card {
-  border:1px solid #f0f0f0 !important; border-radius:19px !important;
-  background:#ffffff !important; color:var(--ink) !important; box-shadow:var(--shadow) !important;
-}
-.space-card { padding:clamp(19px,2.3vw,27px) !important; }
-.space-button,.storage-action-button {
-  min-height:39px !important; padding:0 15px !important; border:1px solid rgba(140, 140, 140,.12) !important;
-  border-radius:10px !important; background:#737373 !important; color:#ffffff !important;
-  font-size:11px !important; font-weight:750 !important; box-shadow:0 5px 12px rgba(140, 140, 140,.17) !important;
-}
-.space-button:hover,.storage-action-button:hover { background:#525252 !important; color:#ffffff !important; }
-.space-button.ghost,.space-button.secondary,.storage-stop-button { border:1px solid var(--line) !important; background:#f3f3f3 !important; color:#525252 !important; box-shadow:none !important; }
-.space-button.danger { background:#f3f3f3 !important; border-color:#dfdfdf !important; color:#767676 !important; }
-.space-field { color:var(--ink-2) !important; }
-.space-field input,.space-field textarea,.space-field select,
-input,textarea,select {
-  color:var(--ink) !important; background:#ffffff !important; border-color:#e8e8e8 !important;
-}
-.space-field input::placeholder,.space-field textarea::placeholder,input::placeholder,textarea::placeholder { color:#acacac !important; }
-.space-field input:focus,.space-field textarea:focus,.space-field select:focus,input:focus,textarea:focus,select:focus {
-  border-color:#acacac !important; box-shadow:0 0 0 3px rgba(140, 140, 140,.13) !important; outline:none !important;
-}
-/* Dashboard — pale cards and a restrained neutral anniversary gradient. */
-.dashboard-intro h2 { color:var(--ink) !important; }
-.dashboard-intro h2 span { color:#525252 !important; -webkit-text-fill-color:currentColor !important; background:none !important; }
-.dashboard-intro p:not(.dashboard-kicker),.dashboard-current-date { color:var(--muted) !important; }
-.anniversary-card {
-  border:1px solid rgba(193, 193, 193,.18) !important; border-radius:22px !important;
-  background:linear-gradient(115deg,#909090 0%,#999999 48%,#b0b0b0 100%) !important;
-  color:#ffffff !important; box-shadow:0 15px 30px rgba(143, 143, 143,.16) !important;
-}
-.anniversary-card h3,.anniversary-card strong,.anniversary-card span,.anniversary-card p { color:#ffffff !important; }
-.dashboard-card-overline,.anniversary-date,.timer-unit span { color:rgba(255, 255, 255,.78) !important; }
-.home-storage-usage-card,.dashboard-stat-card,.dashboard-shortcut,.dashboard-content-card {
-  border:1px solid #f0f0f0 !important; border-radius:15px !important; background:#ffffff !important;
-  color:var(--ink) !important; box-shadow:var(--shadow) !important;
-}
-.dashboard-storage-heading h3,.dashboard-stat-copy strong,.dashboard-shortcut strong,.dashboard-card-heading h3 { color:var(--ink) !important; }
-.dashboard-storage-total,.dashboard-storage-total strong { color:var(--ink) !important; }
-.dashboard-storage-total span,.dashboard-storage-copy>span,.dashboard-storage-copy>small,
-.dashboard-stat-copy small,.dashboard-shortcut small,.dashboard-card-heading small { color:var(--muted) !important; }
-.dashboard-text-link,.dashboard-add-link { color:#525252 !important; }
-.storage-ring { background:conic-gradient(#737373 0 13%,#a3a3a3 13% 18%,#f0f0f0 18% 100%) !important; }
-.storage-ring::after { background:#ffffff !important; }
-.storage-ring strong { color:var(--ink) !important; } .storage-ring small { color:var(--muted) !important; }
-.home-storage-progress-track { background:#f2f2f2 !important; }
-.home-storage-progress-track span { background:linear-gradient(90deg,#737373,#ababab) !important; }
-.memory-icon { background:#f0f0f0 !important; color:#525252 !important; }
-.message-icon { background:#f4f4f4 !important; color:#737373 !important; }
-.voice-icon { background:#efefef !important; color:#939393 !important; }
-.date-icon { background:#f7f7f7 !important; color:#a6a6a6 !important; }
-.home-date-badge { background:#f0f0f0 !important; color:#525252 !important; }
-.home-date-badge.pink { background:#f4f4f4 !important; color:#737373 !important; }
-.home-date-copy strong,.home-task-preview-copy strong { color:var(--ink) !important; }
-.home-date-copy small,.home-task-preview-copy small { color:var(--muted) !important; }
-/* Calendar */
-.calendar-page .calendar-toolbar,.calendar-page .calendar-grid-wrap,.calendar-page .calendar-selected {
-  border:1px solid #f0f0f0 !important; border-radius:18px !important; background:#ffffff !important; color:var(--ink) !important;
-}
-.calendar-page .calendar-toolbar h2,.calendar-selected h3 { color:var(--ink) !important; }
-.calendar-weekday { color:#adadad !important; }
-.calendar-day { color:var(--ink-2) !important; background:transparent !important; border-color:transparent !important; }
-.calendar-day:hover { background:#f9f9f9 !important; }
-.calendar-day.selected { background:#f3f3f3 !important; border-color:#e5e5e5 !important; }
-.calendar-day.today .calendar-day-number { background:#ededed !important; color:#525252 !important; }
-.calendar-day-number { color:var(--ink-2) !important; }
-.calendar-day-event { background:#f0f0f0 !important; color:#525252 !important; }
-.calendar-day-event.pink { background:#f4f4f4 !important; color:#737373 !important; }
-/* Gallery, voice library, stickers, saved messages, notes, bucket and export. */
-.gallery-album-header,.gallery-detail-top,.voice-library-section-head,.sticker-page-heading,
-.bucket-section-heading,.storage-panel-heading,.export-picker-head { color:var(--ink) !important; }
-.gallery-albums,.gallery-grid,.voice-library-grid,.sticker-page-grid,.notes-grid,.saved-message-list { color:var(--ink) !important; }
-.gallery-media-filter,.filter-chip,.sticker-page-tab,.sticker-page-tabs button {
-  border:1px solid var(--line) !important; background:#ffffff !important; color:#888888 !important;
-}
-.gallery-media-filter.active,.filter-chip.active,.sticker-page-tab.active,.sticker-page-tabs button.active {
-  background:#f2f2f2 !important; border-color:#e7e7e7 !important; color:#525252 !important;
-}
-.gallery-upload,.gallery-file-queue,.gallery-upload-progress,.voice-upload,.voice-tools,
-.sticker-page-card,.saved-message-card,.shared-note-card,.export-choice,.export-date-panel {
-  border-color:#f0f0f0 !important; background:#ffffff !important; color:var(--ink) !important;
-}
-.gallery-count,.gallery-detail-copy,.gallery-upload-help,.gallery-upload-status,.voice-library-intro p,
-.notes-intro p,.export-privacy-note,.export-date-field { color:var(--muted) !important; }
-.gallery-pagination button,.gallery-load-more { background:#f3f3f3 !important; color:#525252 !important; border-color:#e7e7e7 !important; }
-.sticker-page-empty { border-color:#e9e9e9 !important; background:#ffffff !important; }
-.sticker-page-empty>span { background:#efefef !important; color:#939393 !important; }
-.sticker-page-empty strong { color:var(--ink) !important; }
-.sticker-page-empty p,.sticker-upload-file-name { color:var(--muted) !important; }
-.bucket-progress-track,.storage-capacity-track,.storage-progress { background:#f2f2f2 !important; }
-.bucket-progress-track span,.storage-capacity-track span,.storage-progress span { background:linear-gradient(90deg,#737373,#a3a3a3) !important; }
-.export-choice,.export-config-card,.export-intro-card { color:var(--ink) !important; }
-.export-choice strong,.export-choice span,.export-category-grid label { color:var(--ink-2) !important; }
-/* Dialogs, overlays, profile and search. */
-.space-dialog,.profile-sheet,.gallery-lightbox,.reaction-picker-card,.tool-search-card {
-  color:var(--ink) !important; background:#ffffff !important; border:1px solid var(--line) !important;
-  box-shadow:0 20px 60px rgba(47, 47, 47,.16) !important;
-}
-.space-dialog h2,.space-dialog h3,.profile-sheet h2,.profile-sheet h3 { color:var(--ink) !important; }
-.space-dialog p,.profile-sheet p { color:var(--muted) !important; }
-.global-search-form,.search-query-field { background:#ffffff !important; color:var(--ink) !important; }
-.mobile-space-nav { background:rgba(255, 255, 255,.96) !important; border-top:1px solid var(--line) !important; }
-.mobile-space-nav button { color:#939393 !important; } .mobile-space-nav button.active { color:#525252 !important; }
-/* Chat remains functional; only its appearance is brought into the same palette. */
-.chat { background:var(--canvas) !important; color:var(--ink) !important; }
-.chat-head,.composer,.tray,.pinned-banner { background:#ffffff !important; border-color:var(--line) !important; color:var(--ink) !important; }
-.chat-empty { background:var(--canvas) !important; color:var(--muted) !important; }
-.chat-empty-wordmark { color:#525252 !important; text-shadow:2px 2px 0 rgba(174, 174, 174,.4) !important; }
-.messages { background:var(--canvas) !important; }
-.text-input { background:#ffffff !important; color:var(--ink) !important; border-color:var(--line) !important; }
-.icon-btn,.send-btn { color:#525252 !important; }
-.send-btn { background:#737373 !important; color:#ffffff !important; }
-.message,.message-bubble,.chat-bubble { color:var(--ink) !important; }
-.login { color:var(--ink) !important; background:var(--canvas) !important; }
-.login-art { border-right:1px solid var(--line) !important; background:linear-gradient(140deg,#909090,#999999 55%,#b0b0b0) !important; }
-.login-art .login-kicker,.login-art h2,.login-art p { color:#ffffff !important; }
-.login-card { border:1px solid #f0f0f0 !important; border-radius:22px !important; background:#ffffff !important; box-shadow:0 24px 70px rgba(58, 58, 58,.10) !important; }
-.login-brand { color:#525252 !important; text-shadow:2px 2px 0 rgba(174, 174, 174,.42) !important; }
-.login-title { color:var(--ink) !important; } .login-card .lede,.login-card .field>span { color:var(--muted) !important; }
-.login-card .field input { border:1px solid #e8e8e8 !important; border-radius:10px !important; background:#ffffff !important; color:var(--ink) !important; }
-.login-card .btn-primary { border-radius:11px !important; background:#737373 !important; color:#ffffff !important; box-shadow:0 8px 20px rgba(109, 109, 109,.16) !important; }
-@media(max-width:760px) {
-  .app.space-open .sidebar { background:#ffffff !important; }
-  .app.space-open .space-topbar { padding:12px 16px !important; }
-  .app.space-open .space-body { padding:22px 15px 90px !important; }
-  .dashboard-main-row,.calendar-page .calendar-layout { grid-template-columns:minmax(0,1fr) !important; }
-  .dashboard-stats-grid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
-  .dashboard-shortcut-grid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
-  .dashboard-bottom-grid { grid-template-columns:minmax(0,1fr) !important; }
-  .sticker-page-heading { align-items:flex-start !important; flex-direction:column !important; }
-  .sticker-page-actions { width:100%; }
-  .sticker-page-actions .space-button { width:100%; }
-  .sticker-page-grid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:9px !important; }
-}
-
-  </style>
-</head>
+  </head>
 <body>
 
   <!-- Shown for a moment while checking if you're already logged in -->
@@ -310,15 +114,15 @@ input,textarea,select {
   </main>
 
   <!-- ============ CHAT APP ============ -->
-  <div id="app" class="app" hidden>
+  <div id="app" class="app app-shell" hidden>
 
     <aside class="sidebar" aria-label="Your private space navigation">
-      <header class="side-head">
-        <span class="side-title app-name">lovers</span>
+      <header class="side-head brand">
+        <span class="side-title app-name brand-word">lovers<span class="brand-period">.</span></span><span class="brand-caption">OUR LITTLE SPACE</span>
       </header>
 
       <nav class="space-nav" aria-label="Your shared space">
-  <div class="nav-section">
+  <div class="nav-section side-nav">
     <p class="space-nav-label">YOUR SPACE</p>
     <button class="space-nav-button active" type="button" data-space="home" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg> Our corner</button>
     <button class="space-nav-button" type="button" data-space="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l-1-4.5A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8 11h8M8 14h5"/></svg> Private chat</button>
@@ -333,7 +137,7 @@ input,textarea,select {
     <button class="space-nav-button" type="button" data-space="saved"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-4-6 4z"/></svg> Saved messages</button>
     <button class="space-nav-button" type="button" data-space="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg> Shared notes</button>
   </div>
-  <div class="nav-section nav-section-bottom">
+  <div class="nav-section nav-section-bottom sidebar-bottom">
     <button class="space-nav-button" type="button" data-space="storage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5m0 14h16"/><path d="M7 15l4-4 3 2 5-7"/></svg> Storage</button>
     <button class="space-nav-button" type="button" data-space="export"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M4 17v3h16v-3"/></svg> Export backup</button>
   </div>
@@ -450,8 +254,8 @@ input,textarea,select {
       </form>
     </section>
 
-    <main id="couple-space" class="couple-space" hidden>
-      <header class="space-topbar">
+    <main id="couple-space" class="couple-space main-content" hidden>
+      <header class="space-topbar topbar">
   <div class="space-heading-group">
     <span class="space-kicker">A LITTLE PLACE FOR US</span>
     <h1 id="space-page-title" class="space-title">Our corner</h1>
@@ -464,8 +268,8 @@ input,textarea,select {
   </div>
 </header>
 
-      <div class="space-body">
-        <section id="space-home" class="space-view" hidden>
+      <div class="space-body content">
+        <section id="space-home" class="space-view page" data-page="home" hidden>
   <div class="home-dashboard-v3">
     <div class="dashboard-intro">
       <div>
@@ -547,7 +351,7 @@ input,textarea,select {
   </div>
 </section>
 
-<section id="space-calendar" class="space-view calendar-page" hidden>
+<section id="space-calendar" class="space-view calendar-page page" data-page="calendar" hidden>
           <div class="calendar-toolbar">
             <div>
               <p class="space-eyebrow">YOUR DATES, ALL IN ONE PLACE</p>
@@ -575,7 +379,7 @@ input,textarea,select {
           </div>
         </section>
 
-<section id="space-storage" class="space-view home-storage-dashboard" hidden>
+<section id="space-storage" class="space-view home-storage-dashboard page" data-page="storage" hidden>
           <div class="storage-welcome">
             <div>
               <p class="storage-eyebrow">SHARED STORAGE</p>
@@ -632,7 +436,7 @@ input,textarea,select {
 
 
 
-        <section id="space-bucket" class="space-view" hidden>
+        <section id="space-bucket" class="space-view page" data-page="bucket" hidden>
           <article class="space-card bucket-hero">
             <p class="space-eyebrow">PLANS YOU'RE KEEPING TOGETHER</p>
             <h2>A list of things to look forward to.</h2>
@@ -676,7 +480,7 @@ input,textarea,select {
           </div>
           <p id="bucket-total" class="bucket-total-note">0 things on your list</p>
         </section>
-        <section id="space-gallery" class="space-view" hidden>
+        <section id="space-gallery" class="space-view page" data-page="gallery" hidden>
           <article class="space-card">
             <p class="space-eyebrow">PRIVATE MEMORY SHELF</p>
             <h2>Keep the moments you want to revisit.</h2>
@@ -763,7 +567,7 @@ input,textarea,select {
             </section>
           </article>
         </section>
-        <section id="space-voices" class="space-view" hidden>
+        <section id="space-voices" class="space-view page" data-page="voices" hidden>
           <article class="space-card voice-library-intro">
             <p class="space-eyebrow">KEEP THE LITTLE VOICES</p>
             <h2>A place for the sounds you want to keep.</h2>
@@ -849,7 +653,7 @@ input,textarea,select {
         
 
 
-        <section id="space-stickers" class="space-view stickers-page" hidden>
+        <section id="space-stickers" class="space-view stickers-page page" data-page="stickers" hidden>
           <div class="sticker-page-heading">
             <div>
               <p class="space-eyebrow">A LITTLE EXTRA PERSONALITY</p>
@@ -866,7 +670,7 @@ input,textarea,select {
           <div id="stickers-page-grid" class="sticker-page-grid" aria-live="polite"></div>
         </section>
 
-        <section id="space-search" class="space-view" hidden>
+        <section id="space-search" class="space-view page" data-page="search" hidden>
           <article class="space-card tool-search-card">
             <p class="space-eyebrow">FIND SOMETHING AGAIN</p>
             <h2>Search your little world.</h2>
@@ -895,7 +699,7 @@ input,textarea,select {
           <div id="global-search-results" class="tool-results"></div>
         </section>
 
-        <section id="space-saved" class="space-view" hidden>
+        <section id="space-saved" class="space-view page" data-page="saved" hidden>
           <article class="space-card">
             <p class="space-eyebrow">KEEP THE IMPORTANT BITS</p>
             <h2>Your saved messages.</h2>
@@ -905,7 +709,7 @@ input,textarea,select {
           <div id="saved-message-list" class="saved-message-list"></div>
         </section>
 
-        <section id="space-notes" class="space-view" hidden>
+        <section id="space-notes" class="space-view page" data-page="notes" hidden>
           <article class="space-card notes-intro">
             <div>
               <p class="space-eyebrow">A SHARED LITTLE NOTEBOOK</p>
@@ -917,7 +721,7 @@ input,textarea,select {
           <div id="notes-list" class="notes-grid"></div>
         </section>
 
-        <section id="space-export" class="space-view" hidden>
+        <section id="space-export" class="space-view page" data-page="export" hidden>
           <div class="export-layout">
             <article class="space-card export-intro-card">
               <p class="space-eyebrow">YOUR DATA · YOUR CHOICE</p>
