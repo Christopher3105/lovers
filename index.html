@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f7f8fc">
   <meta name="description" content="A private shared space for two.">
   <title>Lovers — Our little space</title>
-  <link rel="stylesheet" href="styles.css?v=20261205-sidebar-chat-layout-fix">
+  <link rel="stylesheet" href="styles.css?v=20261205-sidebar-chat-reaction-fix">
 </head>
 <body>
   <div class="app-shell">
@@ -166,8 +166,6 @@
     </div>
   </div>
 
-  <nav class="mobile-bottom-nav" aria-label="Mobile navigation"><button class="active" data-nav="home"><span>⌂</span>Home</button><button data-nav="gallery"><span>▧</span>Gallery</button><button data-nav="chat"><span>◌</span>Chat</button><button id="mobile-more"><span>···</span>More</button></nav>
-  <div class="mobile-more-sheet" id="mobile-more-sheet" hidden><button data-nav="calendar">Calendar</button><button data-nav="bucket">Bucket list</button><button data-nav="voices">Voice library</button><button data-nav="stickers">Stickers</button><button data-nav="saved">Saved messages</button><button data-nav="notes">Shared notes</button><button data-nav="storage">Storage</button><button data-nav="export">Export backup</button></div>
 
   <div class="modal-backdrop" id="modal-backdrop" hidden>
     <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-head"><div><p class="eyebrow" id="modal-eyebrow">A LITTLE DETAIL</p><h2 id="modal-title">Add something</h2></div><button class="icon-button" id="modal-close" aria-label="Close">×</button></div><div id="modal-body"></div></section>
@@ -176,6 +174,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" crossorigin="anonymous"></script>
-  <script type="module" src="supabase-app.js?v=20261205-consolidated-tables-v3"></script>
+  <script type="module" src="supabase-app.js?v=20261205-reaction-render-v4"></script>
 </body>
 </html>
