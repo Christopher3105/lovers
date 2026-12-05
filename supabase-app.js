@@ -171,7 +171,7 @@ function showPage(page) {
   state.page = page;
   $(".content")?.classList.toggle("chat-expanded",page === "chat");
   $$(".page").forEach(section => section.classList.toggle("active", section.dataset.page === page));
-  $(".nav-item, .quick-card").forEach(button => {
+  $$(".nav-item, .quick-card").forEach(button => {
     if (button.dataset.nav) button.classList.toggle("active", button.dataset.nav === page);
   });
   $("#page-eyebrow").textContent = PAGE_META[page][0];
